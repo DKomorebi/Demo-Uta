@@ -6,13 +6,12 @@ import { useGSAP } from "@gsap/react";
 import {
   X,
   Heart,
-  ListMusic,
-  History,
   Plus,
   Trash2,
   LogOut,
   Play,
   Settings2,
+  ChevronRight,
 } from "lucide-react";
 import type {
   FavoriteRecord,
@@ -86,18 +85,18 @@ export function LibraryDrawer({
       if (open) {
         setTab(initialTab);
         gsap.set(rootRef.current, { pointerEvents: "auto" });
-        gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.26, ease: "power2.out" });
+        gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.28, ease: "power2.out" });
         gsap.fromTo(
           panelRef.current,
-          { xPercent: 106, autoAlpha: 0.5 },
-          { xPercent: 0, autoAlpha: 1, duration: 0.4, ease: "power3.out" }
+          { xPercent: 100, autoAlpha: 0.92 },
+          { xPercent: 0, autoAlpha: 1, duration: 0.44, ease: "power3.out" }
         );
       } else {
-        gsap.to(backdropRef.current, { autoAlpha: 0, duration: 0.22, ease: "power2.in" });
+        gsap.to(backdropRef.current, { autoAlpha: 0, duration: 0.24, ease: "power2.in" });
         gsap.to(panelRef.current, {
-          xPercent: 106,
-          autoAlpha: 0,
-          duration: 0.28,
+          xPercent: 100,
+          autoAlpha: 0.8,
+          duration: 0.3,
           ease: "power2.in",
           onComplete: () => {
             if (rootRef.current) gsap.set(rootRef.current, { pointerEvents: "none" });
@@ -146,51 +145,53 @@ export function LibraryDrawer({
 
   return (
     <div ref={rootRef} className="fixed inset-0 z-[80] pointer-events-none" aria-hidden={!open}>
+      {/* 柔和暗幕遮罩 */}
       <div
         ref={backdropRef}
         onClick={onClose}
-        className="absolute inset-0 bg-black/42 opacity-0 backdrop-blur-[5px]"
+        className="absolute inset-0 bg-black/52 opacity-0 transition-opacity"
       />
 
+      {/* 宽适哑光深曜石全高侧边栏（对标 Apple Music / Linear 编辑风留白） */}
       <aside
         ref={panelRef}
-        className="thin-glass absolute right-4 top-4 bottom-4 flex w-[min(420px,calc(100vw-32px))] flex-col rounded-[28px] p-5 opacity-0"
+        className="absolute right-0 top-0 bottom-0 flex w-[min(520px,92vw)] flex-col bg-[#11151e] shadow-[-28px_0_72px_rgba(0,0,0,0.62)] opacity-0"
       >
-        {/* 顶部用户栏 */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+        {/* 顶部宽适用户区 */}
+        <div className="flex items-center justify-between px-8 pb-6 pt-8">
           {user ? (
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-white/25 to-white/5 text-sm font-bold text-white ring-1 ring-white/20">
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/[0.10] text-base font-bold text-white">
                 {user.username.slice(0, 1).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <h2 className="truncate text-base font-bold tracking-tight text-white">{user.username}</h2>
-                <p className="truncate text-xs text-white/45">{user.email}</p>
+                <h2 className="truncate text-lg font-bold tracking-tight text-white">{user.username}</h2>
+                <p className="mt-0.5 truncate text-xs text-white/45">{user.email}</p>
               </div>
             </div>
           ) : (
             <div>
-              <h2 className="text-base font-bold text-white">我的音乐库</h2>
-              <p className="text-xs text-white/45">登录后解锁收藏、歌单与同步</p>
+              <h2 className="text-xl font-bold tracking-tight text-white">音乐库</h2>
+              <p className="mt-1 text-sm text-white/45">登录后管理喜爱、歌单与同步</p>
             </div>
           )}
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             {user && (
               <button
                 type="button"
                 onClick={onLogout}
                 title="退出登录"
-                className="rounded-full p-2 text-white/50 transition hover:bg-white/10 hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-white/45 transition hover:bg-white/[0.08] hover:text-white"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-[18px] w-[18px]" />
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
               aria-label="关闭曲库"
-              className="rounded-full p-2 text-white/60 transition hover:bg-white/10 hover:text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-white/55 transition hover:bg-white/[0.08] hover:text-white"
             >
               <X className="h-5 w-5" />
             </button>
@@ -198,9 +199,9 @@ export function LibraryDrawer({
         </div>
 
         {!user ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-            <p className="max-w-[240px] text-sm text-white/60">
-              登录 Demo-Uta 账号，管理你的喜爱歌曲、自建歌单与平台同步。
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 px-10 text-center">
+            <p className="max-w-[280px] text-[15px] leading-relaxed text-white/55">
+              登录 Demo-Uta 账号，随时同步你的喜爱曲目、自建歌单与历史记录。
             </p>
             <button
               type="button"
@@ -208,65 +209,64 @@ export function LibraryDrawer({
                 onClose();
                 onOpenAuth();
               }}
-              className="rounded-full bg-white px-7 py-2.5 text-sm font-bold text-[#0c101a] transition hover:scale-[1.03]"
+              className="rounded-full bg-white px-8 py-3 text-sm font-bold text-[#0c101a] transition hover:scale-[1.03]"
             >
               登录 / 注册
             </button>
           </div>
         ) : (
           <>
-            {/* 三段式分段胶囊导航 */}
-            <div className="mt-3.5 grid grid-cols-3 rounded-2xl bg-white/[0.06] p-1 text-xs font-medium">
-              <button
-                type="button"
-                onClick={() => setTab("favorites")}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
-                  tab === "favorites" ? "bg-white/16 text-white shadow-sm" : "text-white/55 hover:text-white"
-                }`}
-              >
-                <Heart className="h-3.5 w-3.5" />
-                <span>喜爱 {favorites.length}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("playlists")}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
-                  tab === "playlists" ? "bg-white/16 text-white shadow-sm" : "text-white/55 hover:text-white"
-                }`}
-              >
-                <ListMusic className="h-3.5 w-3.5" />
-                <span>歌单 {playlists.length}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("history")}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 transition ${
-                  tab === "history" ? "bg-white/16 text-white shadow-sm" : "text-white/55 hover:text-white"
-                }`}
-              >
-                <History className="h-3.5 w-3.5" />
-                <span>历史 {history.length}</span>
-              </button>
-            </div>
+            {/* 现代编辑风下划线导航栏（宽裕字距与清晰层级） */}
+            <nav className="flex items-center gap-8 border-b border-white/[0.07] px-8">
+              {(
+                [
+                  { id: "favorites", label: "喜爱", count: favorites.length },
+                  { id: "playlists", label: "歌单", count: playlists.length },
+                  { id: "history", label: "历史", count: history.length },
+                ] as const
+              ).map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`relative flex items-baseline gap-1.5 pb-4 text-[15px] font-semibold transition ${
+                      active ? "text-white" : "text-white/45 hover:text-white/80"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <span className={`text-xs font-normal ${active ? "text-white/60" : "text-white/30"}`}>
+                      {item.count}
+                    </span>
+                    {active && (
+                      <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-white" />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
 
             {feedbackMsg && (
-              <div className="mt-2 rounded-xl bg-white/12 px-3 py-1.5 text-xs text-white/95">
+              <div className="mx-8 mt-5 rounded-2xl bg-white/[0.08] px-4 py-2.5 text-xs font-medium text-white/95">
                 {feedbackMsg}
               </div>
             )}
 
-            <div className="subtle-scroll mt-3 flex-1 overflow-y-auto pr-1">
+            {/* 主滚动列表区：大留白、大封面、舒适行高 */}
+            <div className="subtle-scroll flex-1 overflow-y-auto px-6 py-6">
+              {/* 1. 喜爱 */}
               {tab === "favorites" && (
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-2.5">
                   {favorites.length === 0 ? (
-                    <p className="py-14 text-center text-sm text-white/40">暂无喜爱曲目</p>
+                    <p className="py-20 text-center text-sm text-white/35">暂无喜爱曲目</p>
                   ) : (
                     favorites.map((fav, idx) => {
                       const queue = favorites.map(toSongMeta);
                       return (
                         <div
                           key={fav.id}
-                          className="group flex items-center gap-3 rounded-2xl p-2 transition hover:bg-white/[0.08]"
+                          className="group flex items-center gap-4 rounded-2xl px-3.5 py-3 transition hover:bg-white/[0.06]"
                         >
                           <button
                             type="button"
@@ -274,25 +274,27 @@ export function LibraryDrawer({
                               onPlaySong(queue[idx], queue, idx);
                               onClose();
                             }}
-                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                            className="flex min-w-0 flex-1 items-center gap-4 text-left"
                           >
                             <img
                               src={getProxiedCoverUrl(fav.cover) || makeFallbackCover(fav.name)}
                               alt={fav.name}
-                              className="h-11 w-11 shrink-0 rounded-xl bg-white/10 object-cover"
+                              className="h-14 w-14 shrink-0 rounded-2xl bg-white/[0.06] object-cover shadow-md"
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-semibold text-white">{fav.name}</div>
-                              <div className="truncate text-xs text-white/55">{fav.artists}</div>
+                              <div className="truncate text-[15px] font-semibold leading-snug text-white">
+                                {fav.name}
+                              </div>
+                              <div className="mt-1 truncate text-[13px] text-white/50">{fav.artists}</div>
                             </div>
                           </button>
                           <button
                             type="button"
                             onClick={() => onToggleFavorite(queue[idx])}
                             title="取消喜爱"
-                            className="rounded-full p-2 text-rose-300/80 transition hover:scale-110 hover:text-rose-300"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-rose-400/85 transition hover:scale-110 hover:bg-white/[0.06] hover:text-rose-400"
                           >
-                            <Heart className="h-4 w-4 fill-current" />
+                            <Heart className="h-[18px] w-[18px] fill-current" />
                           </button>
                         </div>
                       );
@@ -301,142 +303,153 @@ export function LibraryDrawer({
                 </div>
               )}
 
+              {/* 2. 歌单 */}
               {tab === "playlists" && (
-                <div className="flex flex-col gap-3">
-                  <form onSubmit={handleCreatePlaylist} className="flex gap-2">
+                <div className="flex flex-col gap-5 px-2">
+                  <form onSubmit={handleCreatePlaylist} className="flex items-center gap-2.5">
                     <input
                       type="text"
                       value={newPlaylistName}
                       onChange={(e) => setNewPlaylistName(e.target.value)}
-                      placeholder="新建歌单..."
-                      className="min-w-0 flex-1 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 py-2 text-sm text-white placeholder:text-white/38 outline-none focus:border-white/35"
+                      placeholder="新建歌单名称..."
+                      className="h-12 min-w-0 flex-1 rounded-2xl bg-white/[0.06] px-4 text-sm text-white placeholder:text-white/35 outline-none transition focus:bg-white/[0.10]"
                     />
                     <button
                       type="submit"
-                      className="flex items-center gap-1 rounded-xl bg-white/90 px-3.5 py-2 text-xs font-bold text-[#0c101a] transition hover:bg-white"
+                      className="flex h-12 shrink-0 items-center gap-1.5 rounded-2xl bg-white px-5 text-sm font-bold text-[#0c101a] transition hover:scale-[1.02]"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-4 w-4" />
                       <span>新建</span>
                     </button>
                   </form>
 
                   {playlists.length === 0 ? (
-                    <p className="py-12 text-center text-sm text-white/40">暂无歌单</p>
+                    <p className="py-16 text-center text-sm text-white/35">暂无歌单</p>
                   ) : (
-                    playlists.map((pl) => {
-                      const isExpanded = expandedPlaylistId === pl.id;
-                      const queue = pl.songs.map(toSongMeta);
-                      return (
-                        <div key={pl.id} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setExpandedPlaylistId(isExpanded ? null : pl.id)}
-                              className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                            >
-                              <img
-                                src={getProxiedCoverUrl(pl.cover) || makeFallbackCover(pl.name)}
-                                alt={pl.name}
-                                className="h-11 w-11 shrink-0 rounded-xl bg-white/10 object-cover"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate text-sm font-semibold text-white">{pl.name}</div>
-                                <div className="text-xs text-white/50">{pl.songs.length} 首歌曲</div>
-                              </div>
-                            </button>
-
-                            <div className="flex items-center gap-1">
-                              {currentTrack && (
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    await onAddTrackToPlaylist(pl.id, currentTrack);
-                                    showToast(`已加入「${pl.name}」`);
-                                  }}
-                                  className="rounded-full px-2.5 py-1 text-xs text-white/75 transition hover:bg-white/12 hover:text-white"
-                                >
-                                  + 当前
-                                </button>
-                              )}
-                              {queue.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onPlaySong(queue[0], queue, 0);
-                                    onClose();
-                                  }}
-                                  title="播放歌单"
-                                  className="rounded-full p-2 text-white/75 transition hover:scale-110 hover:text-white"
-                                >
-                                  <Play className="h-4 w-4 fill-current" />
-                                </button>
-                              )}
+                    <div className="flex flex-col gap-3.5">
+                      {playlists.map((pl) => {
+                        const isExpanded = expandedPlaylistId === pl.id;
+                        const queue = pl.songs.map(toSongMeta);
+                        return (
+                          <div
+                            key={pl.id}
+                            className="rounded-3xl bg-white/[0.04] p-4 transition hover:bg-white/[0.06]"
+                          >
+                            <div className="flex items-center justify-between gap-3">
                               <button
                                 type="button"
-                                onClick={() => onDeletePlaylist(pl.id)}
-                                title="删除歌单"
-                                className="rounded-full p-2 text-white/40 transition hover:text-rose-300"
+                                onClick={() => setExpandedPlaylistId(isExpanded ? null : pl.id)}
+                                className="flex min-w-0 flex-1 items-center gap-4 text-left"
                               >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {isExpanded && (
-                            <div className="mt-2.5 flex flex-col gap-1 border-t border-white/10 pt-2">
-                              {pl.songs.length === 0 ? (
-                                <p className="py-3 text-center text-xs text-white/40">歌单内暂无歌曲</p>
-                              ) : (
-                                pl.songs.map((ps, sIdx) => (
-                                  <div
-                                    key={ps.id}
-                                    className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-white/[0.07]"
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        onPlaySong(queue[sIdx], queue, sIdx);
-                                        onClose();
-                                      }}
-                                      className="min-w-0 flex-1 text-left"
-                                    >
-                                      <div className="truncate text-xs font-medium text-white">{ps.name}</div>
-                                      <div className="truncate text-[11px] text-white/50">{ps.artists}</div>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => onRemoveSongFromPlaylist(pl.id, ps.songId)}
-                                      className="p-1 text-white/35 hover:text-rose-300"
-                                    >
-                                      <X className="h-3.5 w-3.5" />
-                                    </button>
+                                <img
+                                  src={getProxiedCoverUrl(pl.cover) || makeFallbackCover(pl.name)}
+                                  alt={pl.name}
+                                  className="h-16 w-16 shrink-0 rounded-2xl bg-white/[0.08] object-cover shadow-md"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-[15px] font-bold leading-snug text-white">
+                                    {pl.name}
                                   </div>
-                                ))
-                              )}
+                                  <div className="mt-1.5 text-[13px] text-white/45">
+                                    {pl.songs.length} 首歌曲
+                                  </div>
+                                </div>
+                              </button>
+
+                              <div className="flex items-center gap-1.5">
+                                {currentTrack && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await onAddTrackToPlaylist(pl.id, currentTrack);
+                                      showToast(`已加入「${pl.name}」`);
+                                    }}
+                                    className="rounded-full bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/[0.15] hover:text-white"
+                                  >
+                                    + 当前
+                                  </button>
+                                )}
+                                {queue.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onPlaySong(queue[0], queue, 0);
+                                      onClose();
+                                    }}
+                                    title="播放歌单"
+                                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.08] text-white transition hover:scale-105 hover:bg-white/[0.16]"
+                                  >
+                                    <Play className="h-4 w-4 translate-x-[1px] fill-current" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => onDeletePlaylist(pl.id)}
+                                  title="删除歌单"
+                                  className="flex h-10 w-10 items-center justify-center rounded-full text-white/35 transition hover:bg-white/[0.08] hover:text-rose-300"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
                             </div>
-                          )}
-                        </div>
-                      );
-                    })
+
+                            {isExpanded && (
+                              <div className="mt-4 flex flex-col gap-1.5 border-t border-white/[0.07] pt-3">
+                                {pl.songs.length === 0 ? (
+                                  <p className="py-5 text-center text-xs text-white/35">歌单内暂无歌曲</p>
+                                ) : (
+                                  pl.songs.map((ps, sIdx) => (
+                                    <div
+                                      key={ps.id}
+                                      className="flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-white/[0.06]"
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          onPlaySong(queue[sIdx], queue, sIdx);
+                                          onClose();
+                                        }}
+                                        className="min-w-0 flex-1 text-left"
+                                      >
+                                        <div className="truncate text-sm font-medium text-white">{ps.name}</div>
+                                        <div className="mt-0.5 truncate text-xs text-white/45">{ps.artists}</div>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => onRemoveSongFromPlaylist(pl.id, ps.songId)}
+                                        className="rounded-full p-2 text-white/35 transition hover:bg-white/[0.08] hover:text-rose-300"
+                                      >
+                                        <X className="h-4 w-4" />
+                                      </button>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               )}
 
+              {/* 3. 播放历史 */}
               {tab === "history" && (
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-2.5">
                   {history.length > 0 && (
-                    <div className="mb-1 flex justify-end">
+                    <div className="mb-1 flex justify-end px-2">
                       <button
                         type="button"
                         onClick={onClearHistory}
-                        className="text-xs text-white/45 transition hover:text-white"
+                        className="rounded-full px-3 py-1 text-xs text-white/45 transition hover:bg-white/[0.07] hover:text-white"
                       >
                         清空历史
                       </button>
                     </div>
                   )}
                   {history.length === 0 ? (
-                    <p className="py-14 text-center text-sm text-white/40">暂无播放历史</p>
+                    <p className="py-20 text-center text-sm text-white/35">暂无播放历史</p>
                   ) : (
                     history.map((item, idx) => {
                       const queue = history.map(toSongMeta);
@@ -448,16 +461,18 @@ export function LibraryDrawer({
                             onPlaySong(queue[idx], queue, idx);
                             onClose();
                           }}
-                          className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/[0.08]"
+                          className="flex w-full items-center gap-4 rounded-2xl px-3.5 py-3 text-left transition hover:bg-white/[0.06]"
                         >
                           <img
                             src={getProxiedCoverUrl(item.cover) || makeFallbackCover(item.name)}
                             alt={item.name}
-                            className="h-11 w-11 shrink-0 rounded-xl bg-white/10 object-cover"
+                            className="h-14 w-14 shrink-0 rounded-2xl bg-white/[0.06] object-cover shadow-md"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-semibold text-white">{item.name}</div>
-                            <div className="truncate text-xs text-white/55">{item.artists}</div>
+                            <div className="truncate text-[15px] font-semibold leading-snug text-white">
+                              {item.name}
+                            </div>
+                            <div className="mt-1 truncate text-[13px] text-white/50">{item.artists}</div>
                           </div>
                           <span className="shrink-0 text-xs text-white/40">
                             {formatTime(item.duration / 1000)}
@@ -470,29 +485,32 @@ export function LibraryDrawer({
               )}
             </div>
 
-            {/* 底部低调音源同步入口（已完成至少一个平台登录后视觉弱化） */}
-            <div className="mt-3 border-t border-white/10 pt-3">
+            {/* 底部低调设置栏（首次完成后弱化存在感） */}
+            <div className="border-t border-white/[0.07] px-8 py-5">
               <button
                 type="button"
                 onClick={onOpenSyncModal}
-                className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs transition ${
+                className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 text-[13px] transition ${
                   hasConnectedPlatform
-                    ? "text-white/45 hover:bg-white/[0.06] hover:text-white/80"
-                    : "bg-white/[0.07] text-white/80 hover:bg-white/[0.13]"
+                    ? "text-white/40 hover:bg-white/[0.05] hover:text-white/80"
+                    : "bg-white/[0.06] text-white/80 hover:bg-white/[0.11]"
                 }`}
               >
-                <span className="flex items-center gap-2">
-                  <Settings2 className="h-3.5 w-3.5" />
+                <span className="flex items-center gap-2.5">
+                  <Settings2 className="h-4 w-4" />
                   <span>音源与账号同步</span>
                 </span>
-                <span className="flex items-center gap-1.5 text-[11px]">
+                <span className="flex items-center gap-1.5 text-xs">
                   {hasConnectedPlatform ? (
                     <>
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/75" />
                       <span>已连接 {platformAccounts.length} 平台</span>
                     </>
                   ) : (
-                    <span className="text-white/55">去登录</span>
+                    <>
+                      <span className="text-white/55">去登录</span>
+                      <ChevronRight className="h-3.5 w-3.5 text-white/40" />
+                    </>
                   )}
                 </span>
               </button>

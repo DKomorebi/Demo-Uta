@@ -1353,7 +1353,7 @@ export function UtabiApp() {
         <div
           ref={heroHoverARef}
           className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
-          style={{ filter: "blur(4px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
+          style={{ filter: "blur(6px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
         />
         <div
           ref={heroHoverBRef}
@@ -1716,7 +1716,7 @@ export function UtabiApp() {
         aria-label="沉浸播放舞台"
         aria-hidden={view !== "player"}
       >
-        {/* 顶部栏：左上角光学对齐 [返回按钮 + 歌名/歌手/专辑]；右上角 [播放模式 / 喜爱 / 添加至歌单 / 当前播放列表 / 下载] */}
+        {/* 顶部栏：左上角 [返回图标纵向居中对齐] + 三行纵向歌曲信息（歌名/歌手/专辑）；右上角纯图标按钮组 */}
         <div className="relative z-20 flex items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3.5 md:gap-4">
             <button
@@ -1725,26 +1725,21 @@ export function UtabiApp() {
               onClick={() => transitionBackToHero()}
               aria-label="返回首页"
               title="返回首页（也可按住页面下拉）"
-              className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/60 transition duration-200 hover:-translate-x-0.5 hover:scale-110 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
+              className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/60 transition duration-200 hover:-translate-x-0.5 hover:scale-110 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
             >
               <ChevronLeft className="h-6 w-6" strokeWidth={1.85} />
             </button>
 
-            <header ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,58vw)] flex-col gap-0.5 pointer-events-none">
-              <h2 className="truncate text-[clamp(1.25rem,2.05vw,1.85rem)] font-extrabold leading-tight tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
+            <header ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,58vw)] flex-col gap-1 pointer-events-none">
+              <h2 className="truncate text-[clamp(1.45rem,2.2vw,2.05rem)] font-extrabold leading-tight tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
                 {currentTrack?.name || ""}
               </h2>
-              <div className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="truncate font-medium text-white/75">{currentTrack?.artists || ""}</span>
-                {currentTrack?.album && (
-                  <>
-                    <span className="text-white/30">·</span>
-                    <span className="truncate font-semibold tracking-[0.015em]" style={{ color: "var(--accent-lit)" }}>
-                      {currentTrack.album}
-                    </span>
-                  </>
-                )}
-              </div>
+              <p className="truncate text-base font-medium text-white/75">
+                {currentTrack?.artists || ""}
+              </p>
+              <p className="truncate text-sm font-semibold tracking-[0.02em]" style={{ color: "var(--accent-lit)" }}>
+                {currentTrack?.album || ""}
+              </p>
             </header>
           </div>
 
