@@ -1,0 +1,482 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { ArrowLeft, Check, Disc3, ListPlus, Play, Plus, X } from "lucide-react";
+import type {
+  AlbumDetailPayload,
+  ArtistDetailPayload,
+  PlaylistRecord,
+  SongMeta,
+  UserProfile,
+} from "@/types/music";
+import { formatTime, getProxiedCoverUrl, makeFallbackCover } from "@/lib/client-utils";
+
+gsap.registerPlugin(useGSAP);
+
+export type CatalogTarget =
+  | { type: "artist"; id: string; name?: string }
+  | { type: "album"; id: string; name?: string; fromArtist?: { id: string; name?: string } }
+  | null;
+
+interface CatalogModalProps {
+  target: CatalogTarget;
+  user: UserProfile | null;
+  playlists: PlaylistRecord[];
+  onClose: () => void;
+  onNavigate: (next: CatalogTarget) => void;
+  onPlaySong: (song: SongMeta, queue: SongMeta[], index: number) => void;
+  onEnqueueSong: (song: SongMeta) => void;
+  onEnqueueAll: (songs: SongMeta[]) => void;
+  onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<void>;
+  onRequireAuth: () => void;
+}
+
+export function CatalogModal({
+  target,
+  user,
+  playlists,
+  onClose,
+  onNavigate,
+  onPlaySong,
+  onEnqueueSong,
+  onEnqueueAll,
+  onAddTrackToPlaylist,
+  onRequireAuth,
+}: CatalogModalProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [artistData, setArtistData] = useState<ArtistDetailPayload | null>(null);
+  const [albumData, setAlbumData] = useState<AlbumDetailPayload | null>(null);
+  const [pickerSong, setPickerSong] = useState<SongMeta | null>(null);
+  const [toast, setToast] = useState("");
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2200);
+  };
+
+  useGSAP(
+    () => {
+      if (!backdropRef.current || !sheetRef.current || !rootRef.current) return;
+      if (target) {
+        gsap.set(rootRef.current, { pointerEvents: "auto" });
+        gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.28, ease: "power2.out" });
+        gsap.fromTo(
+          sheetRef.current,
+          { y: 28, scale: 0.96, autoAlpha: 0 },
+          { y: 0, scale: 1, autoAlpha: 1, duration: 0.4, ease: "power3.out" }
+        );
+      } else {
+        gsap.to(backdropRef.current, { autoAlpha: 0, duration: 0.2, ease: "power2.in" });
+        gsap.to(sheetRef.current, {
+          y: 18,
+          scale: 0.97,
+          autoAlpha: 0,
+          duration: 0.24,
+          ease: "power2.in",
+          onComplete: () => {
+            if (rootRef.current) gsap.set(rootRef.current, { pointerEvents: "none" });
+          },
+        });
+      }
+    },
+    { dependencies: [Boolean(target)], scope: rootRef }
+  );
+
+  useEffect(() => {
+    if (!target) return;
+    let alive = true;
+    setLoading(true);
+    setPickerSong(null);
+    const endpoint =
+      target.type === "artist"
+        ? `/api/artist/${encodeURIComponent(target.id)}`
+        : `/api/album/${encodeURIComponent(target.id)}`;
+
+    fetch(endpoint)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!alive) return;
+        if (target.type === "artist") {
+          setArtistData(d.artist ? (d as ArtistDetailPayload) : null);
+          setAlbumData(null);
+        } else {
+          setAlbumData(d.album ? (d as AlbumDetailPayload) : null);
+          setArtistData(null);
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setArtistData(null);
+        setAlbumData(null);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [target]);
+
+  const formatYear = (ts?: number) => {
+    if (!ts) return "";
+    const d = new Date(ts);
+    return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()} 年`;
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 md:p-8 pointer-events-none"
+      aria-hidden={!target}
+    >
+      <div
+        ref={backdropRef}
+        onClick={onClose}
+        className="absolute inset-0 bg-black/55 opacity-0 backdrop-blur-[10px]"
+      />
+
+      <div
+        ref={sheetRef}
+        className="thin-glass relative z-10 flex h-[min(84vh,820px)] w-full max-w-[920px] flex-col overflow-hidden rounded-[30px] opacity-0"
+      >
+        {/* 顶栏 */}
+        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+          <div className="flex items-center gap-2">
+            {target?.type === "album" && target.fromArtist && (
+              <button
+                type="button"
+                onClick={() => onNavigate({ type: "artist", id: target.fromArtist!.id, name: target.fromArtist!.name })}
+                className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/85 transition hover:bg-white/20"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>返回歌手</span>
+              </button>
+            )}
+            <span className="text-xs font-semibold tracking-wider text-white/50">
+              {target?.type === "artist" ? "歌手详情" : "专辑详情"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {toast && <span className="rounded-full bg-white/15 px-3 py-1 text-xs text-white">{toast}</span>}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭详情页"
+              className="rounded-full p-1.5 text-white/60 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* 主内容区 */}
+        <div className="subtle-scroll flex-1 overflow-y-auto px-6 py-6 md:px-8">
+          {loading ? (
+            <div className="flex h-full items-center justify-center text-sm text-white/55">加载中...</div>
+          ) : target?.type === "artist" && artistData ? (
+            <div className="flex flex-col gap-8">
+              {/* 歌手头部 */}
+              <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+                <img
+                  src={getProxiedCoverUrl(artistData.artist.avatar) || makeFallbackCover(artistData.artist.name)}
+                  alt={artistData.artist.name}
+                  className="h-28 w-28 shrink-0 rounded-full border border-white/20 object-cover shadow-[0_20px_48px_rgba(0,0,0,0.5)] md:h-32 md:w-32"
+                />
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                    {artistData.artist.name}
+                  </h2>
+                  {artistData.artist.alias && (
+                    <p className="mt-1 text-sm text-white/55">{artistData.artist.alias}</p>
+                  )}
+                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                    {artistData.hotSongs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPlaySong(artistData.hotSongs[0], artistData.hotSongs, 0);
+                          onClose();
+                        }}
+                        className="flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-bold text-[#0c101a] transition hover:scale-[1.03]"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>播放热门歌曲</span>
+                      </button>
+                    )}
+                    {artistData.hotSongs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onEnqueueAll(artistData.hotSongs);
+                          showToast(`已将 ${artistData.hotSongs.length} 首热门加入队列`);
+                        }}
+                        className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/15"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>全部加入队列</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* 专辑列表 */}
+              {artistData.albums.length > 0 && (
+                <section className="flex flex-col gap-3">
+                  <h3 className="text-sm font-bold text-white/90">专辑</h3>
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+                    {artistData.albums.map((al) => (
+                      <button
+                        key={al.id}
+                        type="button"
+                        onClick={() =>
+                          onNavigate({
+                            type: "album",
+                            id: al.id,
+                            name: al.name,
+                            fromArtist: { id: artistData.artist.id, name: artistData.artist.name },
+                          })
+                        }
+                        className="group flex flex-col gap-2 rounded-2xl p-2 text-left transition hover:bg-white/[0.07]"
+                      >
+                        <div className="aspect-square w-full overflow-hidden rounded-xl border border-white/10 bg-white/5">
+                          <img
+                            src={getProxiedCoverUrl(al.cover) || makeFallbackCover(al.name)}
+                            alt={al.name}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-semibold text-white">{al.name}</div>
+                          <div className="truncate text-[11px] text-white/50">{formatYear(al.publishTime)}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* 热门歌曲 */}
+              <section className="flex flex-col gap-2">
+                <h3 className="text-sm font-bold text-white/90">热门歌曲</h3>
+                <div className="flex flex-col gap-1">
+                  {artistData.hotSongs.map((song, idx) => (
+                    <div
+                      key={song.id}
+                      className="group flex items-center gap-3 rounded-2xl px-3 py-2 transition hover:bg-white/[0.08]"
+                    >
+                      <span className="w-5 shrink-0 text-center text-xs text-white/40">{idx + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPlaySong(song, artistData.hotSongs, idx);
+                          onClose();
+                        }}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      >
+                        <img
+                          src={getProxiedCoverUrl(song.cover) || makeFallbackCover(song.name)}
+                          alt=""
+                          className="h-10 w-10 shrink-0 rounded-xl bg-white/10 object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-white">{song.name}</div>
+                          <div className="truncate text-xs text-white/55">{song.album || song.artists}</div>
+                        </div>
+                      </button>
+                      <div className="flex items-center gap-1 opacity-75 transition group-hover:opacity-100">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onEnqueueSong(song);
+                            showToast(`已加入队列：${song.name}`);
+                          }}
+                          title="加入播放队列"
+                          className="rounded-full p-2 text-white/65 transition hover:bg-white/12 hover:text-white"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!user) {
+                              onRequireAuth();
+                              return;
+                            }
+                            setPickerSong(pickerSong?.id === song.id ? null : song);
+                          }}
+                          title="添加至歌单"
+                          className="rounded-full p-2 text-white/65 transition hover:bg-white/12 hover:text-white"
+                        >
+                          <ListPlus className="h-4 w-4" />
+                        </button>
+                        <span className="w-11 text-right text-xs text-white/45">
+                          {formatTime(song.duration / 1000)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          ) : target?.type === "album" && albumData ? (
+            <div className="flex flex-col gap-7">
+              {/* 专辑头部 */}
+              <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+                <img
+                  src={getProxiedCoverUrl(albumData.album.cover) || makeFallbackCover(albumData.album.name)}
+                  alt={albumData.album.name}
+                  className="h-32 w-32 shrink-0 rounded-2xl border border-white/15 object-cover shadow-[0_20px_50px_rgba(0,0,0,0.55)] md:h-36 md:w-36"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-xs text-white/50">
+                    <Disc3 className="h-3.5 w-3.5" />
+                    <span>{formatYear(albumData.album.publishTime)}</span>
+                    <span>· {albumData.songs.length} 首</span>
+                  </div>
+                  <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                    {albumData.album.name}
+                  </h2>
+                  <p className="mt-1 text-sm font-medium text-white/70">{albumData.album.artistName}</p>
+                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                    {albumData.songs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPlaySong(albumData.songs[0], albumData.songs, 0);
+                          onClose();
+                        }}
+                        className="flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-bold text-[#0c101a] transition hover:scale-[1.03]"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>播放专辑</span>
+                      </button>
+                    )}
+                    {albumData.songs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onEnqueueAll(albumData.songs);
+                          showToast(`已将整张专辑加入队列`);
+                        }}
+                        className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/15"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>全部加入队列</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* 专辑曲目 */}
+              <div className="flex flex-col gap-1">
+                {albumData.songs.map((song, idx) => (
+                  <div
+                    key={song.id}
+                    className="group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-white/[0.08]"
+                  >
+                    <span className="w-6 shrink-0 text-center text-xs text-white/40">{idx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onPlaySong(song, albumData.songs, idx);
+                        onClose();
+                      }}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <div className="truncate text-sm font-semibold text-white">{song.name}</div>
+                      <div className="truncate text-xs text-white/55">{song.artists}</div>
+                    </button>
+                    <div className="flex items-center gap-1 opacity-75 transition group-hover:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onEnqueueSong(song);
+                          showToast(`已加入队列：${song.name}`);
+                        }}
+                        title="加入播放队列"
+                        className="rounded-full p-2 text-white/65 transition hover:bg-white/12 hover:text-white"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) {
+                            onRequireAuth();
+                            return;
+                          }
+                          setPickerSong(pickerSong?.id === song.id ? null : song);
+                        }}
+                        title="添加至歌单"
+                        className="rounded-full p-2 text-white/65 transition hover:bg-white/12 hover:text-white"
+                      >
+                        <ListPlus className="h-4 w-4" />
+                      </button>
+                      <span className="w-11 text-right text-xs text-white/45">
+                        {formatTime(song.duration / 1000)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex h-full items-center justify-center text-sm text-white/45">暂无详情数据</div>
+          )}
+        </div>
+
+        {/* 底部快捷选择歌单浮条 */}
+        {pickerSong && (
+          <div className="border-t border-white/10 bg-[#101624]/90 px-6 py-3 backdrop-blur-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="truncate text-xs font-medium text-white/80">
+                将「{pickerSong.name}」添加到歌单：
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {playlists.length === 0 ? (
+                  <span className="text-xs text-white/45">请先在我的曲库中新建歌单</span>
+                ) : (
+                  playlists.map((pl) => {
+                    const exists = pl.songs.some((s) => s.songId === pickerSong.id);
+                    return (
+                      <button
+                        key={pl.id}
+                        type="button"
+                        onClick={async () => {
+                          await onAddTrackToPlaylist(pl.id, pickerSong);
+                          showToast(`已加入「${pl.name}」`);
+                          setPickerSong(null);
+                        }}
+                        className="flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs text-white transition hover:bg-white/20"
+                      >
+                        {exists && <Check className="h-3 w-3 text-emerald-300" />}
+                        <span>{pl.name}</span>
+                      </button>
+                    );
+                  })
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPickerSong(null)}
+                  className="rounded-full p-1 text-white/50 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
