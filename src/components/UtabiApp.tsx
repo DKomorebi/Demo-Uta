@@ -312,7 +312,7 @@ export function UtabiApp() {
       prevEl.style.opacity = "0";
       heroHoverSlotRef.current = heroHoverSlotRef.current === "a" ? "b" : "a";
       if (!reduceMotionRef.current) {
-        gsap.fromTo(nextEl, { scale: 1.09 }, { scale: 1.03, duration: 1.35, ease: "power2.out", overwrite: "auto" });
+        gsap.fromTo(nextEl, { scale: 1.02 }, { scale: 1.0, duration: 1.2, ease: "power2.out", overwrite: "auto" });
       }
     };
     img.src = proxied;
@@ -1352,13 +1352,13 @@ export function UtabiApp() {
       >
         <div
           ref={heroHoverARef}
-          className="absolute -inset-[4%] bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
-          style={{ filter: "blur(12px) saturate(132%) brightness(0.68)", transform: "scale(1.05)" }}
+          className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
+          style={{ filter: "blur(4px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
         />
         <div
           ref={heroHoverBRef}
-          className="absolute -inset-[4%] bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
-          style={{ filter: "blur(12px) saturate(132%) brightness(0.68)", transform: "scale(1.05)" }}
+          className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
+          style={{ filter: "blur(4px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
         />
         <div
           className="absolute inset-0"
