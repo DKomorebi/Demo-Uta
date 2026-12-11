@@ -22,10 +22,32 @@ body {
   user-select: none;
 }
 
-/* 彻底杜绝 Chromium SVG 元素忽略 [hidden] 的问题 */
+/* 彻底杜绝 Chromium SVG 元素忽略 [hidden] 的问题，并隐藏 Next.js 开发悬浮角标 */
 [hidden],
-svg[hidden] {
+svg[hidden],
+nextjs-portal,
+#__next-build-indicator {
   display: none !important;
+}
+
+/* 全新搜索指令舱微光学质感 */
+.search-command-shell {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.06) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 18px 46px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(42px) saturate(185%);
+  -webkit-backdrop-filter: blur(42px) saturate(185%);
+}
+
+.search-command-shell:hover,
+.search-command-shell.is-expanded {
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 24px 60px rgba(0, 0, 0, 0.44),
+    0 0 32px rgba(255, 255, 255, 0.08);
 }
 
 /* 轻透现代液态玻璃面板（无拟态凸起厚边框与顶部光照） */
@@ -53,6 +75,17 @@ svg[hidden] {
   display: inline-block;
   vertical-align: bottom;
   transition: transform 180ms var(--ease-cinema), filter 180ms var(--ease-cinema);
+}
+
+/* 英文单词保持整体不截断，词间保留自然间隔 */
+.kara-unit.is-latin {
+  white-space: nowrap;
+}
+
+.kara-space {
+  display: inline-block;
+  width: 0.34em;
+  vertical-align: bottom;
 }
 
 .reel-line.is-active .kara-unit.is-singing {

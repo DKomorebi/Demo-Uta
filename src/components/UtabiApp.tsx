@@ -9,6 +9,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Disc3,
   Download,
   Heart,
   ListMusic,
@@ -16,12 +17,18 @@ import {
   Pause,
   Play,
   Plus,
+  Repeat,
+  Repeat1,
   Search,
+  Shuffle,
   User,
   X,
 } from "lucide-react";
+import { AuthModal } from "./AuthModal";
+import { CatalogModal, type CatalogTarget } from "./CatalogModal";
 import { FluidBackground } from "./FluidBackground";
 import { LibraryDrawer, type LibraryTab } from "./LibraryDrawer";
+import { PlatformSyncModal } from "./PlatformSyncModal";
 import {
   countMoraWeight,
   extractAlbumPalette,
@@ -31,11 +38,14 @@ import {
   type AlbumPalette,
 } from "@/lib/client-utils";
 import type {
+  AlbumMeta,
+  ArtistMeta,
   FavoriteRecord,
   HistoryRecord,
   LyricLine,
   PlatformAccountInfo,
   PlaylistRecord,
+  PlayMode,
   SongMeta,
   TrackPayload,
   UserProfile,
@@ -44,7 +54,7 @@ import type {
 gsap.registerPlugin(useGSAP);
 
 interface KaraUnitModel {
-  type: "ruby" | "char";
+  type: "ruby" | "char" | "word" | "space";
   text: string;
   reading?: string;
   pStart: number;
@@ -53,6 +63,7 @@ interface KaraUnitModel {
 
 interface PreparedLyricLine extends LyricLine {
   units: KaraUnitModel[];
+  totalWeight: number;
 }
 
 const DEFAULT_PALETTE: AlbumPalette = {
@@ -65,9 +76,11 @@ const DEFAULT_PALETTE: AlbumPalette = {
 function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
   const vocal = rawLyrics.filter((l) => !l.isMeta && l.text.trim());
   const source = vocal.length ? vocal : rawLyrics;
+  const segmentRe = /([A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*)|(\s+)|([\s\S])/g;
+
   return source.map((line) => {
     const tokens = line.tokens.length ? line.tokens : [{ t: line.text }];
-    const rawUnits: Array<{ type: "ruby" | "char"; text: string; reading?: string; w: number }> = [];
+    const rawUnits: Array<{ type: KaraUnitModel["type"]; text: string; reading?: string; w: number }> = [];
     let totalW = 0;
 
     for (const tok of tokens) {
@@ -76,10 +89,24 @@ function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
         rawUnits.push({ type: "ruby", text: tok.t, reading: tok.r, w });
         totalW += w;
       } else {
-        for (const ch of Array.from(tok.t)) {
-          const w = countMoraWeight(ch);
-          rawUnits.push({ type: "char", text: ch, w });
-          totalW += w;
+        let match: RegExpExecArray | null;
+        segmentRe.lastIndex = 0;
+        while ((match = segmentRe.exec(tok.t)) !== null) {
+          if (match[1]) {
+            // 完整英文单词作为不可拆分的整体单元，避免行尾截断与字母黏连
+            const word = match[1];
+            const w = Math.max(1.1, word.length * 0.48);
+            rawUnits.push({ type: "word", text: word, w });
+            totalW += w;
+          } else if (match[2]) {
+            rawUnits.push({ type: "space", text: " ", w: 0.25 });
+            totalW += 0.25;
+          } else if (match[3]) {
+            const ch = match[3];
+            const w = countMoraWeight(ch);
+            rawUnits.push({ type: "char", text: ch, w });
+            totalW += w;
+          }
         }
       }
     }
@@ -93,7 +120,7 @@ function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
       return { type: u.type, text: u.text, reading: u.reading, pStart, pEnd };
     });
 
-    return { ...line, units };
+    return { ...line, units, totalWeight: safeTotal };
   });
 }
 
@@ -135,16 +162,31 @@ export function UtabiApp() {
     didDrag: false,
   });
 
-  // 精选曲单与搜索状态
+  // 精选曲单与多维搜索状态
   const [featuredSongs, setFeaturedSongs] = useState<SongMeta[]>([]);
   const [focusedHeroIdx, setFocusedHeroIdx] = useState(0);
   const [heroQuery, setHeroQuery] = useState("");
   const [heroResults, setHeroResults] = useState<SongMeta[]>([]);
+  const [heroArtists, setHeroArtists] = useState<ArtistMeta[]>([]);
+  const [heroAlbums, setHeroAlbums] = useState<AlbumMeta[]>([]);
   const [heroResultsOpen, setHeroResultsOpen] = useState(false);
   const [heroSearching, setHeroSearching] = useState(false);
   const [searchHovered, setSearchHovered] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const heroSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const miniVinylRef = useRef<HTMLButtonElement | null>(null);
+
+  // 播放模式（列表循环 / 单曲循环 / 随机播放）
+  const [playMode, setPlayMode] = useState<PlayMode>("list");
+  const playModeRef = useRef<PlayMode>("list");
+
+  // 独立弹窗状态（认证 / 音源同步 / 歌手专辑详情页）
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [catalogTarget, setCatalogTarget] = useState<CatalogTarget>(null);
+
+  // 高精度音频平滑时钟锚点（消除 HTML5 audio.currentTime 250ms 跳变）
+  const audioClockAnchorRef = useRef({ rawAudioSec: 0, perfMs: 0 });
 
   // 播放状态
   const [playlist, setPlaylist] = useState<SongMeta[]>([]);
@@ -277,7 +319,11 @@ export function UtabiApp() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/featured")
+    playModeRef.current = playMode;
+  }, [playMode]);
+
+  const loadFeaturedSongs = useCallback(() => {
+    fetch("/api/featured", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         const items = (d.items || []) as SongMeta[];
@@ -286,6 +332,10 @@ export function UtabiApp() {
       })
       .catch(() => {});
   }, [updateHeroHoverWallpaper]);
+
+  useEffect(() => {
+    loadFeaturedSongs();
+  }, [loadFeaturedSongs]);
 
   const applyCoverPalette = useCallback((rawCover?: string) => {
     const proxied = getProxiedCoverUrl(rawCover);
@@ -318,6 +368,19 @@ export function UtabiApp() {
       }
     },
     { scope: appRootRef }
+  );
+
+  // 首页左下角黑胶唱片切歌过渡动画
+  useGSAP(
+    () => {
+      if (!miniVinylRef.current || !currentTrack || reduceMotionRef.current) return;
+      gsap.fromTo(
+        miniVinylRef.current,
+        { scale: 0.72, rotate: -38, autoAlpha: 0.35 },
+        { scale: 1, rotate: 0, autoAlpha: 1, duration: 0.52, ease: "back.out(1.6)", overwrite: "auto" }
+      );
+    },
+    { dependencies: [currentTrack?.id], scope: appRootRef }
   );
 
   // ==================== Web Audio API 实时频谱 ====================
@@ -408,8 +471,10 @@ export function UtabiApp() {
     if (!item || !spans) return;
 
     const nextLine = lines[lineIdx + 1];
-    const rawSpan = nextLine ? nextLine.time - item.time : Math.min(8, durationRef.current - item.time);
-    const vocalSpan = Math.max(0.65, Math.min(rawSpan * 0.9, 9.2));
+    const rawSpan = nextLine ? Math.max(0.45, nextLine.time - item.time) : Math.min(7.5, Math.max(2.5, durationRef.current - item.time));
+    // 结合音拍数估算实际演唱时长，防止长间奏导致 KTV 高亮严重拖慢
+    const estimatedSingSec = Math.max(1.2, item.totalWeight * 0.28);
+    const vocalSpan = Math.max(0.55, Math.min(rawSpan * 0.92, Math.max(estimatedSingSec, rawSpan * 0.65)));
     const lineProgress = Math.min(1, Math.max(0, (curSec - item.time) / vocalSpan));
 
     item.units.forEach((u, idx) => {
@@ -418,7 +483,7 @@ export function UtabiApp() {
       const spanW = Math.max(0.0001, u.pEnd - u.pStart);
       const localP = Math.min(1, Math.max(0, (lineProgress - u.pStart) / spanW));
       span.style.setProperty("--fill", `${(localP * 100).toFixed(1)}%`);
-      const singing = localP > 0.02 && localP < 0.98;
+      const singing = u.type !== "space" && localP > 0.02 && localP < 0.98;
       if (singing !== span.classList.contains("is-singing")) {
         span.classList.toggle("is-singing", singing);
       }
@@ -437,7 +502,24 @@ export function UtabiApp() {
 
   const getCurrentSec = useCallback(() => {
     if (isDraggingRef.current) return dragPreviewSecRef.current;
-    if (hasAudioRef.current && audioRef.current) return audioRef.current.currentTime || 0;
+    if (hasAudioRef.current && audioRef.current) {
+      const raw = audioRef.current.currentTime || 0;
+      const anchor = audioClockAnchorRef.current;
+      const now = performance.now();
+      if (!isPlayingRef.current) {
+        anchor.rawAudioSec = raw;
+        anchor.perfMs = now;
+        return raw;
+      }
+      // 当浏览器推进了 audio.currentTime 或发生跳跃时重设锚点，帧间做平滑毫秒插值
+      if (Math.abs(raw - anchor.rawAudioSec) > 0.001) {
+        anchor.rawAudioSec = raw;
+        anchor.perfMs = now;
+        return raw;
+      }
+      const extra = Math.min(0.28, Math.max(0, (now - anchor.perfMs) / 1000));
+      return Math.min(durationRef.current || raw + extra, raw + extra);
+    }
     if (!isPlayingRef.current) return companionAnchorSecRef.current;
     const dt = (performance.now() - companionAnchorPerfRef.current) / 1000;
     return Math.min(durationRef.current, companionAnchorSecRef.current + dt);
@@ -471,6 +553,7 @@ export function UtabiApp() {
   const seekToSec = useCallback(
     (targetSec: number) => {
       const clamped = Math.max(0, Math.min(durationRef.current || 300, targetSec));
+      audioClockAnchorRef.current = { rawAudioSec: clamped, perfMs: performance.now() };
       if (hasAudioRef.current && audioRef.current) {
         audioRef.current.currentTime = clamped;
       } else {
@@ -881,15 +964,56 @@ export function UtabiApp() {
   });
 
   const stepPlaylist = useCallback(
-    (delta: number) => {
+    (delta: number, isAutoEnd = false) => {
       const q = playlistRef.current;
       if (!q.length) return;
+      const mode = playModeRef.current;
+
+      if (isAutoEnd && mode === "single") {
+        seekToSec(0);
+        startPlayback(false);
+        return;
+      }
+
+      if (mode === "shuffle" && q.length > 1) {
+        let next = currentIndexRef.current;
+        while (next === currentIndexRef.current) {
+          next = Math.floor(Math.random() * q.length);
+        }
+        currentIndexRef.current = next;
+        loadTrackAndPlay(q[next], true);
+        return;
+      }
+
       const next = (currentIndexRef.current + delta + q.length) % q.length;
       currentIndexRef.current = next;
       loadTrackAndPlay(q[next], true);
     },
-    [loadTrackAndPlay]
+    [loadTrackAndPlay, seekToSec, startPlayback]
   );
+
+  const cyclePlayMode = useCallback(() => {
+    setPlayMode((prev) => (prev === "list" ? "single" : prev === "single" ? "shuffle" : "list"));
+  }, []);
+
+  const handleEnqueueSong = useCallback((song: SongMeta) => {
+    setPlaylist((prev) => {
+      if (prev.some((s) => s.id === song.id)) return prev;
+      const next = [...prev, song];
+      playlistRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleEnqueueAll = useCallback((songs: SongMeta[]) => {
+    setPlaylist((prev) => {
+      const seen = new Set(prev.map((s) => s.id));
+      const added = songs.filter((s) => !seen.has(s.id));
+      const next = [...prev, ...added];
+      playlistRef.current = next;
+      return next;
+    });
+  }, []);
 
   // ==================== 播放页按住鼠标下拉 / 触摸下滑返回首页手势 ====================
   const handleStagePointerDown = (e: React.PointerEvent<HTMLElement>) => {
@@ -1012,6 +1136,25 @@ export function UtabiApp() {
         }
         return;
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (viewRef.current === "player") transitionBackToHero();
+        setSearchFocused(true);
+        setTimeout(() => heroSearchInputRef.current?.focus(), 60);
+        return;
+      }
+      if (catalogTarget) {
+        if (e.key === "Escape") setCatalogTarget(null);
+        return;
+      }
+      if (authModalOpen) {
+        if (e.key === "Escape") setAuthModalOpen(false);
+        return;
+      }
+      if (syncModalOpen) {
+        if (e.key === "Escape") setSyncModalOpen(false);
+        return;
+      }
       if (drawerOpen) {
         if (e.key === "Escape") setDrawerOpen(false);
         return;
@@ -1040,7 +1183,7 @@ export function UtabiApp() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [drawerOpen, getCurrentSec, playlistPopoverOpen, queueOpen, scrollReelTo, seekToSec, togglePlayPause, transitionBackToHero]);
+  }, [authModalOpen, catalogTarget, drawerOpen, getCurrentSec, playlistPopoverOpen, queueOpen, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
 
   // ==================== 搜歌与用户操作 ====================
   const handleHeroSearch = async (e: React.FormEvent) => {
@@ -1052,6 +1195,8 @@ export function UtabiApp() {
     try {
       const resp = await fetch(`/api/search?keyword=${encodeURIComponent(kw)}&limit=18`);
       const d = await resp.json();
+      setHeroArtists(d.artists || []);
+      setHeroAlbums(d.albums || []);
       setHeroResults(d.items || []);
     } finally {
       setHeroSearching(false);
@@ -1061,8 +1206,8 @@ export function UtabiApp() {
   const handleToggleFavorite = async (song: SongMeta) => {
     if (!user) {
       setQueueOpen(false);
-      setDrawerTab("favorites");
-      setDrawerOpen(true);
+      setPlaylistPopoverOpen(false);
+      setAuthModalOpen(true);
       return;
     }
     const already = favoriteIds.has(song.id);
@@ -1083,6 +1228,7 @@ export function UtabiApp() {
       });
     }
     await refreshUserLibrary();
+    loadFeaturedSongs();
   };
 
   const handleCreatePlaylist = async (name: string): Promise<boolean> => {
@@ -1136,6 +1282,8 @@ export function UtabiApp() {
     setPlaylists([]);
     setHistory([]);
     setPlatformAccounts([]);
+    setDrawerOpen(false);
+    loadFeaturedSongs();
   };
 
   const handleQuickCreateAndAdd = async (e: React.FormEvent) => {
@@ -1231,22 +1379,26 @@ export function UtabiApp() {
         <img ref={flipGhostImgRef} alt="" className="h-full w-full object-cover block" />
       </div>
 
-      {/* ==================== 第一幕：极致纯净无字 PS5 式全屏 Hero 选歌页 ==================== */}
+      {/* ==================== 第一幕：Demo-Uta 极致纯净全屏 Hero 选歌页（3 等分线构图） ==================== */}
       <section
         ref={heroStageRef}
-        className="fixed inset-0 z-10 flex items-center justify-center px-5 py-10 md:px-14"
+        className="fixed inset-0 z-10 flex flex-col items-center justify-between px-5 pb-[14vh] pt-[24vh] md:px-14"
         aria-label="选歌首页"
       >
-        {/* 首页右上角：仅保留极简无边框纯图标用户入口（无文字） */}
+        {/* 首页右上角：极简纯图标用户入口 */}
         <div className="fixed right-6 top-6 z-20 md:right-12 md:top-9">
           <button
             type="button"
             onClick={() => {
-              setDrawerTab("favorites");
-              setDrawerOpen(true);
+              if (!user) {
+                setAuthModalOpen(true);
+              } else {
+                setDrawerTab("favorites");
+                setDrawerOpen(true);
+              }
             }}
-            aria-label={user ? user.username : "用户中心"}
-            title={user ? user.username : "登录 / 曲库"}
+            aria-label={user ? user.username : "登录 / 用户中心"}
+            title={user ? user.username : "登录 / 注册"}
             className="relative rounded-full p-2.5 text-white/75 transition duration-200 hover:scale-110 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
           >
             <User className="h-5 w-5" strokeWidth={1.8} />
@@ -1256,159 +1408,243 @@ export function UtabiApp() {
           </button>
         </div>
 
-        <div className="flex w-full max-w-[1280px] flex-col items-center gap-10">
-          {/* 正中央：非 active 时收缩为毛玻璃胶囊，hover/active 平滑延伸展开 */}
-          <div
-            className="hero-anim-in relative z-20 flex w-full max-w-[620px] flex-col items-center"
-            onMouseEnter={() => setSearchHovered(true)}
-            onMouseLeave={() => setSearchHovered(false)}
+        {/* 上中视觉焦点：全新微光学液态玻璃指令搜索舱 */}
+        <div
+          className="hero-anim-in relative z-20 flex w-full max-w-[640px] flex-col items-center"
+          onMouseEnter={() => setSearchHovered(true)}
+          onMouseLeave={() => setSearchHovered(false)}
+        >
+          <form
+            onSubmit={handleHeroSearch}
+            onClick={() => {
+              if (!searchFocused) heroSearchInputRef.current?.focus();
+            }}
+            style={{
+              transition:
+                "width 520ms cubic-bezier(0.22, 1, 0.36, 1), padding 440ms cubic-bezier(0.22, 1, 0.36, 1), border-color 280ms ease, box-shadow 340ms ease",
+            }}
+            className={`search-command-shell flex h-[56px] items-center overflow-hidden rounded-full cursor-text ${
+              searchExpanded
+                ? "is-expanded w-full gap-3 pl-5 pr-2.5"
+                : "w-[118px] justify-center gap-2.5 px-4"
+            }`}
           >
-            <form
-              onSubmit={handleHeroSearch}
-              onClick={() => {
-                if (!searchFocused) heroSearchInputRef.current?.focus();
-              }}
-              style={{
-                transition:
-                  "width 480ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms ease, border-color 280ms ease, box-shadow 320ms ease, padding 420ms cubic-bezier(0.22, 1, 0.36, 1)",
-              }}
-              className={`flex h-[54px] items-center overflow-hidden rounded-full border backdrop-blur-[38px] cursor-text ${
+            <Search className="h-[18px] w-[18px] shrink-0 text-white/80" strokeWidth={2} />
+            {!searchExpanded && (
+              <span className="shrink-0 rounded-md border border-white/15 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-white/50">
+                ⌘K
+              </span>
+            )}
+            <input
+              ref={heroSearchInputRef}
+              type="search"
+              value={heroQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              onChange={(e) => setHeroQuery(e.target.value)}
+              aria-label="搜索歌曲、歌手或专辑"
+              className={`bg-transparent text-[15px] font-medium text-white outline-none transition-all duration-300 ${
                 searchExpanded
-                  ? "w-full gap-3 border-white/30 bg-white/[0.11] pl-6 pr-3 shadow-[0_18px_46px_rgba(0,0,0,0.34)]"
-                  : "w-[88px] justify-center gap-0 border-white/20 bg-white/[0.09] px-0 shadow-[0_12px_30px_rgba(0,0,0,0.26)]"
+                  ? "min-w-0 flex-1 opacity-100"
+                  : "w-0 min-w-0 flex-none opacity-0 pointer-events-none"
+              }`}
+            />
+            <button
+              type="submit"
+              aria-label="执行搜索"
+              tabIndex={searchExpanded ? 0 : -1}
+              className={`flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-300 hover:scale-105 hover:bg-white/25 ${
+                searchExpanded
+                  ? "h-9 w-9 opacity-100 scale-100"
+                  : "h-0 w-0 opacity-0 scale-75 overflow-hidden pointer-events-none"
               }`}
             >
-              <Search
-                className={`h-[19px] w-[19px] shrink-0 transition-colors duration-300 ${
-                  searchExpanded ? "text-white/75" : "text-white/80"
-                }`}
-              />
-              <input
-                ref={heroSearchInputRef}
-                type="search"
-                value={heroQuery}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setSearchFocused(false)}
-                onChange={(e) => setHeroQuery(e.target.value)}
-                aria-label="搜索歌曲"
-                className={`bg-transparent text-base font-medium text-white outline-none transition-all duration-300 ${
-                  searchExpanded
-                    ? "min-w-0 flex-1 opacity-100"
-                    : "w-0 min-w-0 flex-none opacity-0 pointer-events-none"
-                }`}
-              />
-              <button
-                type="submit"
-                aria-label="执行搜索"
-                tabIndex={searchExpanded ? 0 : -1}
-                className={`shrink-0 rounded-full text-white/75 transition-all duration-300 hover:scale-110 hover:text-white ${
-                  searchExpanded
-                    ? "w-9 p-2 opacity-100 scale-100"
-                    : "w-0 p-0 opacity-0 scale-75 overflow-hidden pointer-events-none"
-                }`}
-              >
-                <ArrowRight className="h-5 w-5" strokeWidth={1.9} />
-              </button>
-            </form>
+              <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+          </form>
 
-            {heroResultsOpen && (
-              <div className="thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex max-h-[min(46vh,380px)] flex-col gap-1 overflow-hidden rounded-3xl p-2.5">
-                <div className="flex justify-end px-1">
-                  <button
-                    type="button"
-                    onClick={() => setHeroResultsOpen(false)}
-                    aria-label="关闭结果"
-                    className="rounded-full p-1 text-white/55 transition hover:text-white"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="subtle-scroll flex flex-col gap-0.5 overflow-y-auto">
-                  {heroSearching ? (
-                    <div className="px-3 py-4 text-sm text-white/60">...</div>
-                  ) : (
-                    heroResults.map((item, idx) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onMouseEnter={() => item.cover && updateHeroHoverWallpaper(item.cover)}
-                        onClick={(ev) => {
-                          const img = ev.currentTarget.querySelector("img");
-                          transitionToPlayer(item, heroResults, idx, img);
-                        }}
-                        className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-white/90 transition hover:bg-white/10 hover:text-white"
-                      >
-                        <img
-                          src={getProxiedCoverUrl(item.cover) || makeFallbackCover(item.name)}
-                          alt=""
-                          className="h-11 w-11 shrink-0 rounded-xl bg-white/10 object-cover"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-base font-semibold">
-                            {item.tns ? `${item.name} (${item.tns})` : item.name}
-                          </div>
-                          <div className="truncate text-sm text-white/65">
-                            {[item.artists, item.source === "qq" ? "QQ" : ""].filter(Boolean).join(" · ")}
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-sm text-white/50">
-                          {formatTime(item.duration / 1000)}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
+          {/* 专业音乐软件式多维搜索结果面板：歌手 / 专辑优先 + 单曲 */}
+          {heroResultsOpen && (
+            <div className="thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex max-h-[min(54vh,460px)] flex-col gap-2 overflow-hidden rounded-[26px] p-3">
+              <div className="flex items-center justify-between px-2">
+                <span className="text-[11px] font-semibold tracking-wider text-white/45">
+                  {heroSearching ? "搜索中..." : "搜索结果"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHeroResultsOpen(false)}
+                  aria-label="关闭结果"
+                  className="rounded-full p-1 text-white/55 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            )}
-          </div>
 
-          {/* PS5 横向高清专辑封面流（极致纯净，无下方冗余文字） */}
-          <div className="hero-anim-in flex w-full flex-col items-center">
-            <div
-              className="no-scrollbar flex w-full items-center justify-start gap-4 overflow-x-auto px-6 py-7 md:justify-center md:gap-5"
-              role="listbox"
-              aria-label="精选日语曲目"
-            >
-              {featuredSongs.map((song, idx) => {
-                const isFocused = idx === focusedHeroIdx;
-                return (
-                  <button
-                    key={song.id}
-                    type="button"
-                    onMouseEnter={() => {
-                      setFocusedHeroIdx(idx);
-                      if (song.cover) updateHeroHoverWallpaper(song.cover);
-                    }}
-                    onFocus={() => {
-                      setFocusedHeroIdx(idx);
-                      if (song.cover) updateHeroHoverWallpaper(song.cover);
-                    }}
-                    onClick={(ev) => {
-                      const img = ev.currentTarget.querySelector("img");
-                      transitionToPlayer(song, featuredSongs, idx, img);
-                    }}
-                    aria-label={song.name}
-                    className={`relative aspect-square w-[94px] shrink-0 overflow-hidden rounded-[18px] border bg-white/5 transition-transform duration-300 ease-cinema md:w-[clamp(96px,8.2vw,118px)] ${
-                      isFocused
-                        ? "-translate-y-1.5 scale-[1.12] border-white/70 shadow-[0_24px_54px_rgba(0,0,0,0.58),0_0_28px_rgba(255,255,255,0.16)]"
-                        : "scale-[0.96] border-white/15 shadow-[0_16px_36px_rgba(0,0,0,0.4)] hover:border-white/35"
-                    }`}
-                  >
-                    <img
-                      src={getProxiedCoverUrl(song.cover) || makeFallbackCover(song.name)}
-                      alt={song.name}
-                      className="block h-full w-full object-cover"
-                    />
-                  </button>
-                );
-              })}
+              <div className="subtle-scroll flex flex-col gap-3 overflow-y-auto px-1 pb-1">
+                {heroSearching ? (
+                  <div className="px-3 py-6 text-center text-sm text-white/55">...</div>
+                ) : (
+                  <>
+                    {/* 优先展示：匹配的歌手与专辑 */}
+                    {(heroArtists.length > 0 || heroAlbums.length > 0) && (
+                      <div className="flex flex-col gap-2">
+                        {heroArtists.length > 0 && (
+                          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                            {heroArtists.map((ar) => (
+                              <button
+                                key={ar.id}
+                                type="button"
+                                onMouseEnter={() => ar.avatar && updateHeroHoverWallpaper(ar.avatar)}
+                                onClick={() => {
+                                  setHeroResultsOpen(false);
+                                  setCatalogTarget({ type: "artist", id: ar.id, name: ar.name });
+                                }}
+                                className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
+                              >
+                                <img
+                                  src={getProxiedCoverUrl(ar.avatar) || makeFallbackCover(ar.name)}
+                                  alt={ar.name}
+                                  className="h-10 w-10 rounded-full object-cover"
+                                />
+                                <div className="min-w-0 max-w-[140px]">
+                                  <div className="truncate text-xs font-bold text-white">{ar.name}</div>
+                                  <div className="text-[10px] text-white/50">歌手</div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {heroAlbums.length > 0 && (
+                          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                            {heroAlbums.map((al) => (
+                              <button
+                                key={al.id}
+                                type="button"
+                                onMouseEnter={() => al.cover && updateHeroHoverWallpaper(al.cover)}
+                                onClick={() => {
+                                  setHeroResultsOpen(false);
+                                  setCatalogTarget({ type: "album", id: al.id, name: al.name });
+                                }}
+                                className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
+                              >
+                                <img
+                                  src={getProxiedCoverUrl(al.cover) || makeFallbackCover(al.name)}
+                                  alt={al.name}
+                                  className="h-10 w-10 rounded-xl object-cover"
+                                />
+                                <div className="min-w-0 max-w-[160px]">
+                                  <div className="truncate text-xs font-semibold text-white">{al.name}</div>
+                                  <div className="flex items-center gap-1 truncate text-[10px] text-white/50">
+                                    <Disc3 className="h-2.5 w-2.5 shrink-0" />
+                                    <span className="truncate">{al.artistName || "专辑"}</span>
+                                  </div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 单曲列表 */}
+                    <div className="flex flex-col gap-0.5">
+                      {heroResults.map((item, idx) => (
+                        <div
+                          key={item.id}
+                          onMouseEnter={() => item.cover && updateHeroHoverWallpaper(item.cover)}
+                          className="group flex w-full items-center gap-2 rounded-2xl px-2 py-1.5 text-white/90 transition hover:bg-white/10 hover:text-white"
+                        >
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              const img = ev.currentTarget.querySelector("img");
+                              transitionToPlayer(item, heroResults, idx, img);
+                            }}
+                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          >
+                            <img
+                              src={getProxiedCoverUrl(item.cover) || makeFallbackCover(item.name)}
+                              alt=""
+                              className="h-10 w-10 shrink-0 rounded-xl bg-white/10 object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-sm font-semibold">
+                                {item.tns ? `${item.name} (${item.tns})` : item.name}
+                              </div>
+                              <div className="truncate text-xs text-white/60">
+                                {[item.artists, item.source === "qq" ? "QQ" : ""].filter(Boolean).join(" · ")}
+                              </div>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEnqueueSong(item)}
+                            title="加入播放列表"
+                            className="rounded-full p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/15 hover:text-white"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="shrink-0 pr-1 text-xs text-white/45">
+                            {formatTime(item.duration / 1000)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
+          )}
+        </div>
+
+        {/* 下三分之一线：PS5 横向高清专辑封面流（8 曲智能推荐） */}
+        <div className="hero-anim-in flex w-full max-w-[1280px] flex-col items-center">
+          <div
+            className="no-scrollbar flex w-full items-center justify-start gap-4 overflow-x-auto px-6 py-6 md:justify-center md:gap-5"
+            role="listbox"
+            aria-label="精选推荐曲目"
+          >
+            {featuredSongs.map((song, idx) => {
+              const isFocused = idx === focusedHeroIdx;
+              return (
+                <button
+                  key={song.id}
+                  type="button"
+                  onMouseEnter={() => {
+                    setFocusedHeroIdx(idx);
+                    if (song.cover) updateHeroHoverWallpaper(song.cover);
+                  }}
+                  onFocus={() => {
+                    setFocusedHeroIdx(idx);
+                    if (song.cover) updateHeroHoverWallpaper(song.cover);
+                  }}
+                  onClick={(ev) => {
+                    const img = ev.currentTarget.querySelector("img");
+                    transitionToPlayer(song, featuredSongs, idx, img);
+                  }}
+                  aria-label={song.name}
+                  className={`relative aspect-square w-[94px] shrink-0 overflow-hidden rounded-[18px] border bg-white/5 transition-transform duration-300 ease-cinema md:w-[clamp(96px,8.2vw,118px)] ${
+                    isFocused
+                      ? "-translate-y-1.5 scale-[1.12] border-white/70 shadow-[0_24px_54px_rgba(0,0,0,0.58),0_0_28px_rgba(255,255,255,0.16)]"
+                      : "scale-[0.96] border-white/15 shadow-[0_16px_36px_rgba(0,0,0,0.4)] hover:border-white/35"
+                  }`}
+                >
+                  <img
+                    src={getProxiedCoverUrl(song.cover) || makeFallbackCover(song.name)}
+                    alt={song.name}
+                    className="block h-full w-full object-cover"
+                  />
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* 首页左下角：当前有歌曲播放/驻留时，显示旋转黑胶唱片最小化播放器，点击无缝返回播放页 */}
+        {/* 首页左下角：旋转黑胶唱片最小化播放器（切歌带 GSAP 旋转弹入动效） */}
         {currentTrack && !audioUnavailable && (
           <button
+            ref={miniVinylRef}
             type="button"
             onClick={(ev) => resumePlayerFromMiniDisc(ev.currentTarget)}
             aria-label={`返回播放：${currentTrack.name}`}
@@ -1480,33 +1716,60 @@ export function UtabiApp() {
         aria-label="沉浸播放舞台"
         aria-hidden={view !== "player"}
       >
-        {/* 顶部栏：左上角 [返回首页图标] + 歌名/歌手/专辑；右上角 [当前播放列表图标] + [下载图标] */}
-        <div className="relative z-20 flex items-start justify-between gap-4">
-          <div className="flex items-start gap-2 md:gap-3">
+        {/* 顶部栏：左上角光学对齐 [返回按钮 + 歌名/歌手/专辑]；右上角 [播放模式 / 喜爱 / 添加至歌单 / 当前播放列表 / 下载] */}
+        <div className="relative z-20 flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3.5 md:gap-4">
             <button
               type="button"
               data-stop-stage-click
               onClick={() => transitionBackToHero()}
               aria-label="返回首页"
               title="返回首页（也可按住页面下拉）"
-              className="mt-1 shrink-0 rounded-full p-2 text-white/55 transition duration-200 hover:scale-115 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
+              className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/70 backdrop-blur-xl transition duration-200 hover:-translate-x-0.5 hover:border-white/25 hover:bg-white/[0.14] hover:text-white"
             >
-              <ChevronLeft className="h-6 w-6" strokeWidth={1.8} />
+              <ChevronLeft className="h-5 w-5 transition-transform duration-200 group-hover:-translate-x-0.5" strokeWidth={1.9} />
             </button>
 
-            <header ref={metaGroupRef} className="flex max-w-[min(560px,64vw)] flex-col gap-1 pointer-events-none">
-              <h2 className="text-[clamp(1.5rem,2.3vw,2.1rem)] font-extrabold leading-tight tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
+            <header ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,58vw)] flex-col gap-0.5 pointer-events-none">
+              <h2 className="truncate text-[clamp(1.25rem,2.05vw,1.85rem)] font-extrabold leading-tight tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
                 {currentTrack?.name || ""}
               </h2>
-              <p className="text-base font-medium text-white/75">{currentTrack?.artists || ""}</p>
-              <p className="text-sm font-semibold tracking-[0.02em]" style={{ color: "var(--accent-lit)" }}>
-                {currentTrack?.album || ""}
-              </p>
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <span className="truncate font-medium text-white/75">{currentTrack?.artists || ""}</span>
+                {currentTrack?.album && (
+                  <>
+                    <span className="text-white/30">·</span>
+                    <span className="truncate font-semibold tracking-[0.015em]" style={{ color: "var(--accent-lit)" }}>
+                      {currentTrack.album}
+                    </span>
+                  </>
+                )}
+              </div>
             </header>
           </div>
 
-          {/* 右上角：纯图标无边框按钮组（喜爱 / 添加至歌单 / 当前播放列表 / 下载） */}
-          <div data-stop-stage-click className="relative flex items-center gap-1.5 pt-1 cursor-default">
+          {/* 右上角：纯图标无边框按钮组（播放模式 / 喜爱 / 添加至歌单 / 当前播放列表 / 下载） */}
+          <div data-stop-stage-click className="relative flex items-center gap-1.5 cursor-default">
+            <button
+              type="button"
+              onClick={cyclePlayMode}
+              aria-label={
+                playMode === "single" ? "单曲循环" : playMode === "shuffle" ? "列表随机" : "列表循环"
+              }
+              title={playMode === "single" ? "单曲循环" : playMode === "shuffle" ? "列表随机" : "列表循环"}
+              className={`rounded-full p-2.5 text-white transition duration-200 hover:scale-115 hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.48)] ${
+                playMode === "list" ? "opacity-45 hover:opacity-100" : "opacity-95"
+              }`}
+            >
+              {playMode === "single" ? (
+                <Repeat1 className="h-5 w-5" strokeWidth={1.85} />
+              ) : playMode === "shuffle" ? (
+                <Shuffle className="h-5 w-5" strokeWidth={1.85} />
+              ) : (
+                <Repeat className="h-5 w-5" strokeWidth={1.85} />
+              )}
+            </button>
+
             {currentTrack && (
               <button
                 type="button"
@@ -1526,8 +1789,7 @@ export function UtabiApp() {
                 type="button"
                 onClick={() => {
                   if (!user) {
-                    setDrawerTab("playlists");
-                    setDrawerOpen(true);
+                    setAuthModalOpen(true);
                     return;
                   }
                   setQueueOpen(false);
@@ -1783,8 +2045,8 @@ export function UtabiApp() {
                 <button
                   type="button"
                   onClick={() => {
-                    setDrawerTab("platforms");
-                    setDrawerOpen(true);
+                    if (!user) setAuthModalOpen(true);
+                    else setSyncModalOpen(true);
                   }}
                   className="rounded-full bg-white/90 px-5 py-2 text-xs font-bold text-[#0c101a] transition hover:bg-white"
                 >
@@ -1821,27 +2083,41 @@ export function UtabiApp() {
                           : "pointer-events-none"
                       }`}
                     >
-                      <div className="text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [overflow-wrap:anywhere] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
-                        {line.units.map((u, uIdx) => (
-                          <span
-                            key={uIdx}
-                            ref={(sp) => {
-                              if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
-                              unitSpanRefs.current[lineIdx][uIdx] = sp;
-                            }}
-                            className="kara-unit"
-                            style={{ ["--fill" as string]: "0%" }}
-                          >
-                            {u.type === "ruby" ? (
-                              <ruby>
+                      <div className="text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
+                        {line.units.map((u, uIdx) =>
+                          u.type === "space" ? (
+                            <span
+                              key={uIdx}
+                              ref={(sp) => {
+                                if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
+                                unitSpanRefs.current[lineIdx][uIdx] = sp;
+                              }}
+                              className="kara-space"
+                              aria-hidden="true"
+                            >
+                              {" "}
+                            </span>
+                          ) : (
+                            <span
+                              key={uIdx}
+                              ref={(sp) => {
+                                if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
+                                unitSpanRefs.current[lineIdx][uIdx] = sp;
+                              }}
+                              className={`kara-unit ${u.type === "word" ? "is-latin" : ""}`}
+                              style={{ ["--fill" as string]: "0%" }}
+                            >
+                              {u.type === "ruby" ? (
+                                <ruby>
+                                  <span className="kara-text">{u.text}</span>
+                                  <rt>{u.reading}</rt>
+                                </ruby>
+                              ) : (
                                 <span className="kara-text">{u.text}</span>
-                                <rt>{u.reading}</rt>
-                              </ruby>
-                            ) : (
-                              <span className="kara-text">{u.text}</span>
-                            )}
-                          </span>
-                        ))}
+                              )}
+                            </span>
+                          )
+                        )}
                       </div>
 
                       {line.trans && <div className="reel-trans">{line.trans}</div>}
@@ -1939,7 +2215,7 @@ export function UtabiApp() {
         )}
       </div>
 
-      {/* 用户认证、个人曲库与多平台音源同步抽屉 */}
+      {/* 我的音乐库侧边栏 */}
       <LibraryDrawer
         open={drawerOpen}
         initialTab={drawerTab}
@@ -1950,9 +2226,10 @@ export function UtabiApp() {
         platformAccounts={platformAccounts}
         currentTrack={currentTrack}
         onClose={() => setDrawerOpen(false)}
-        onAuthSuccess={(loggedInUser) => {
-          setUser(loggedInUser);
-          refreshUserLibrary();
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenSyncModal={() => {
+          setDrawerOpen(false);
+          setSyncModalOpen(true);
         }}
         onLogout={handleLogout}
         onPlaySong={(song, queue, idx) => transitionToPlayer(song, queue, idx, null)}
@@ -1962,7 +2239,41 @@ export function UtabiApp() {
         onAddTrackToPlaylist={handleAddTrackToPlaylist}
         onRemoveSongFromPlaylist={handleRemoveSongFromPlaylist}
         onClearHistory={handleClearHistory}
-        onRefreshLibrary={refreshUserLibrary}
+      />
+
+      {/* 独立居中登录 / 注册弹窗 */}
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={(loggedInUser) => {
+          setUser(loggedInUser);
+          refreshUserLibrary().then(() => loadFeaturedSongs());
+        }}
+      />
+
+      {/* 独立居中音源与账号同步弹窗 */}
+      <PlatformSyncModal
+        open={syncModalOpen}
+        platformAccounts={platformAccounts}
+        onClose={() => setSyncModalOpen(false)}
+        onRefreshLibrary={async () => {
+          await refreshUserLibrary();
+          loadFeaturedSongs();
+        }}
+      />
+
+      {/* 歌手 / 专辑沉浸式详情视图 */}
+      <CatalogModal
+        target={catalogTarget}
+        user={user}
+        playlists={playlists}
+        onClose={() => setCatalogTarget(null)}
+        onNavigate={(next) => setCatalogTarget(next)}
+        onPlaySong={(song, queue, idx) => transitionToPlayer(song, queue, idx, null)}
+        onEnqueueSong={handleEnqueueSong}
+        onEnqueueAll={handleEnqueueAll}
+        onAddTrackToPlaylist={handleAddTrackToPlaylist}
+        onRequireAuth={() => setAuthModalOpen(true)}
       />
 
       <audio
@@ -1984,7 +2295,7 @@ export function UtabiApp() {
             setProgressVisual(getCurrentSec());
           }
         }}
-        onEnded={() => stepPlaylist(1)}
+        onEnded={() => stepPlaylist(1, true)}
       />
     </div>
   );
