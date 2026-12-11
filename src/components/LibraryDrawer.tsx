@@ -478,7 +478,7 @@ export function LibraryDrawer({
                 className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs transition ${
                   hasConnectedPlatform
                     ? "text-white/45 hover:bg-white/[0.06] hover:text-white/80"
-                    : "border border-white/12 bg-white/[0.05] text-white/80 hover:bg-white/[0.10]"
+                    : "bg-white/[0.07] text-white/80 hover:bg-white/[0.13]"
                 }`}
               >
                 <span className="flex items-center gap-2">

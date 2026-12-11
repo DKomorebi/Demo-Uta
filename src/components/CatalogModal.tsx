@@ -218,7 +218,7 @@ export function CatalogModal({
                           onEnqueueAll(artistData.hotSongs);
                           showToast(`已将 ${artistData.hotSongs.length} 首热门加入队列`);
                         }}
-                        className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/15"
+                        className="flex items-center gap-1.5 rounded-full bg-white/[0.09] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/18"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>全部加入队列</span>
@@ -367,7 +367,7 @@ export function CatalogModal({
                           onEnqueueAll(albumData.songs);
                           showToast(`已将整张专辑加入队列`);
                         }}
-                        className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/15"
+                        className="flex items-center gap-1.5 rounded-full bg-white/[0.09] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/18"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>全部加入队列</span>
@@ -457,7 +457,7 @@ export function CatalogModal({
                           showToast(`已加入「${pl.name}」`);
                           setPickerSong(null);
                         }}
-                        className="flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs text-white transition hover:bg-white/20"
+                        className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs text-white transition hover:bg-white/20"
                       >
                         {exists && <Check className="h-3 w-3 text-emerald-300" />}
                         <span>{pl.name}</span>

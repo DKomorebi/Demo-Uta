@@ -1431,7 +1431,7 @@ export function UtabiApp() {
           >
             <Search className="h-[18px] w-[18px] shrink-0 text-white/80" strokeWidth={2} />
             {!searchExpanded && (
-              <span className="shrink-0 rounded-md border border-white/15 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-white/50">
+              <span className="shrink-0 rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-white/50">
                 ⌘K
               </span>
             )}
@@ -1725,9 +1725,9 @@ export function UtabiApp() {
               onClick={() => transitionBackToHero()}
               aria-label="返回首页"
               title="返回首页（也可按住页面下拉）"
-              className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/70 backdrop-blur-xl transition duration-200 hover:-translate-x-0.5 hover:border-white/25 hover:bg-white/[0.14] hover:text-white"
+              className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/60 transition duration-200 hover:-translate-x-0.5 hover:scale-110 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
             >
-              <ChevronLeft className="h-5 w-5 transition-transform duration-200 group-hover:-translate-x-0.5" strokeWidth={1.9} />
+              <ChevronLeft className="h-6 w-6" strokeWidth={1.85} />
             </button>
 
             <header ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,58vw)] flex-col gap-0.5 pointer-events-none">
@@ -2038,7 +2038,7 @@ export function UtabiApp() {
                 <button
                   type="button"
                   onClick={() => transitionBackToHero()}
-                  className="rounded-full border border-white/20 bg-white/10 px-5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+                  className="rounded-full bg-white/10 px-5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
                 >
                   返回选歌
                 </button>
