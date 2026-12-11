@@ -1421,12 +1421,12 @@ export function UtabiApp() {
             }}
             style={{
               transition:
-                "width 520ms cubic-bezier(0.22, 1, 0.36, 1), padding 440ms cubic-bezier(0.22, 1, 0.36, 1), border-color 280ms ease, box-shadow 340ms ease",
+                "width 780ms cubic-bezier(0.22, 1, 0.36, 1), padding 680ms cubic-bezier(0.22, 1, 0.36, 1), background-color 420ms ease, box-shadow 500ms ease",
             }}
             className={`search-command-shell flex h-[56px] items-center overflow-hidden rounded-full cursor-text ${
               searchExpanded
                 ? "is-expanded w-full gap-3 pl-5 pr-2.5"
-                : "w-[118px] justify-center gap-2.5 px-4"
+                : "w-[210px] justify-center gap-3 px-6"
             }`}
           >
             <Search className="h-[18px] w-[18px] shrink-0 text-white/80" strokeWidth={2} />
@@ -1443,7 +1443,7 @@ export function UtabiApp() {
               onBlur={() => setSearchFocused(false)}
               onChange={(e) => setHeroQuery(e.target.value)}
               aria-label="搜索歌曲、歌手或专辑"
-              className={`bg-transparent text-[15px] font-medium text-white outline-none transition-all duration-300 ${
+              className={`bg-transparent text-[15px] font-medium text-white outline-none transition-all duration-500 ${
                 searchExpanded
                   ? "min-w-0 flex-1 opacity-100"
                   : "w-0 min-w-0 flex-none opacity-0 pointer-events-none"
@@ -1453,7 +1453,7 @@ export function UtabiApp() {
               type="submit"
               aria-label="执行搜索"
               tabIndex={searchExpanded ? 0 : -1}
-              className={`flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-300 hover:scale-105 hover:bg-white/25 ${
+              className={`flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-500 hover:scale-105 hover:bg-white/25 ${
                 searchExpanded
                   ? "h-9 w-9 opacity-100 scale-100"
                   : "h-0 w-0 opacity-0 scale-75 overflow-hidden pointer-events-none"
