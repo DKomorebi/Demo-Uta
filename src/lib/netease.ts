@@ -1,5 +1,12 @@
 import crypto from "crypto";
-import type { AudioResolution, SongMeta } from "@/types/music";
+import type {
+  AlbumDetailPayload,
+  AlbumMeta,
+  ArtistDetailPayload,
+  ArtistMeta,
+  AudioResolution,
+  SongMeta,
+} from "@/types/music";
 
 const CLOUDSEARCH_URL = "https://music.163.com/api/cloudsearch/pc";
 const SONG_DETAIL_URL = "https://music.163.com/api/song/detail";
@@ -33,6 +40,14 @@ export const FEATURED_JP_SONGS: SongMeta[] = [
   { id: "30569513", name: "オレンジ (Acoustic Ver.)", artists: "7!!", album: "オレンジ", cover: "", duration: 352000, fee: 0, playableHint: true },
   { id: "642186", name: "プラチナ", artists: "坂本真綾", album: "シングルコレクション+ ニコパチ", cover: "", duration: 250000, fee: 8, playableHint: true },
   { id: "1853505908", name: "unravel (TV Edit)", artists: "TK from 凛として時雨", album: "unravel", cover: "", duration: 90000, fee: 0, playableHint: true },
+  { id: "426881500", name: "なんでもないや (movie ver.)", artists: "RADWIMPS", album: "君の名は。", cover: "", duration: 344000, fee: 0, playableHint: true },
+  { id: "26113988", name: "Butter-Fly", artists: "和田光司", album: "DIGIMON HISTORY", cover: "", duration: 258000, fee: 0, playableHint: true },
+  { id: "22706997", name: "残酷な天使のテーゼ", artists: "高橋洋子", album: "NEON GENESIS EVANGELION", cover: "", duration: 245000, fee: 0, playableHint: true },
+  { id: "33211676", name: "光るなら", artists: "Goose house", album: "光るなら", cover: "", duration: 253000, fee: 0, playableHint: true },
+  { id: "440208476", name: "前前前世 (movie ver.)", artists: "RADWIMPS", album: "君の名は。", cover: "", duration: 285000, fee: 0, playableHint: true },
+  { id: "1397345903", name: "夜に駆ける", artists: "YOASOBI", album: "THE BOOK", cover: "", duration: 261000, fee: 0, playableHint: true },
+  { id: "28793052", name: "God knows...", artists: "平野綾", album: "涼宮ハルヒの詰合", cover: "", duration: 279000, fee: 0, playableHint: true },
+  { id: "4872122", name: "青鳥 (ブルーバード)", artists: "いきものがかり", album: "My song Your song", cover: "", duration: 215000, fee: 0, playableHint: true },
 ];
 
 let featuredHydrated = false;
@@ -96,7 +111,7 @@ function parseSongItem(s: Record<string, unknown>): SongMeta {
   };
 }
 
-export async function getFeaturedSongs(): Promise<SongMeta[]> {
+export async function getFeaturedSongs(count = 8): Promise<SongMeta[]> {
   if (!featuredHydrated) {
     await Promise.all(
       FEATURED_JP_SONGS.map(async (item) => {
@@ -116,7 +131,167 @@ export async function getFeaturedSongs(): Promise<SongMeta[]> {
     );
     featuredHydrated = true;
   }
-  return FEATURED_JP_SONGS.map((s) => ({ ...s }));
+  const pool = FEATURED_JP_SONGS.map((s) => ({ ...s }));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.min(count, pool.length));
+}
+
+export async function searchArtists(keyword: string, limit = 4): Promise<ArtistMeta[]> {
+  try {
+    const body = new URLSearchParams({ s: keyword, type: "100", limit: String(limit), offset: "0" });
+    const resp = await fetch(CLOUDSEARCH_URL, {
+      method: "POST",
+      headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      cache: "no-store",
+    });
+    const data = (await resp.json()) as { result?: { artists?: Array<Record<string, unknown>> } };
+    return (data.result?.artists || []).map((a) => {
+      const pic = String(a.img1v1Url || a.picUrl || "").replace(/^http:\/\//i, "https://");
+      const aliasArr = Array.isArray(a.alias) ? (a.alias as string[]) : [];
+      return {
+        id: String(a.id ?? ""),
+        name: String(a.name ?? ""),
+        alias: aliasArr[0] || "",
+        avatar: pic,
+        avatarProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
+        albumSize: Number(a.albumSize || 0),
+        musicSize: Number(a.musicSize || 0),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function searchAlbums(keyword: string, limit = 5): Promise<AlbumMeta[]> {
+  try {
+    const body = new URLSearchParams({ s: keyword, type: "10", limit: String(limit), offset: "0" });
+    const resp = await fetch(CLOUDSEARCH_URL, {
+      method: "POST",
+      headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      cache: "no-store",
+    });
+    const data = (await resp.json()) as { result?: { albums?: Array<Record<string, unknown>> } };
+    return (data.result?.albums || []).map((al) => {
+      const pic = String(al.picUrl || "").replace(/^http:\/\//i, "https://");
+      const artist = (al.artist || {}) as { id?: number; name?: string };
+      return {
+        id: String(al.id ?? ""),
+        name: String(al.name ?? ""),
+        artistName: String(artist.name || ""),
+        artistId: artist.id ? String(artist.id) : "",
+        cover: pic,
+        coverProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
+        publishTime: Number(al.publishTime || 0),
+        size: Number(al.size || 0),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function getArtistDetail(artistId: string): Promise<ArtistDetailPayload | null> {
+  try {
+    const [artistResp, albumsResp] = await Promise.all([
+      fetch(`https://music.163.com/api/v1/artist/${encodeURIComponent(artistId)}`, {
+        headers: NETEASE_HEADERS,
+        cache: "no-store",
+      }),
+      fetch(`https://music.163.com/api/artist/albums/${encodeURIComponent(artistId)}?limit=12&offset=0`, {
+        headers: NETEASE_HEADERS,
+        cache: "no-store",
+      }),
+    ]);
+    const artistData = (await artistResp.json()) as {
+      artist?: Record<string, unknown>;
+      hotSongs?: Array<Record<string, unknown>>;
+    };
+    const albumsData = (await albumsResp.json()) as {
+      hotAlbums?: Array<Record<string, unknown>>;
+    };
+    const a = artistData.artist;
+    if (!a) return null;
+    const avatar = String(a.picUrl || a.img1v1Url || "").replace(/^http:\/\//i, "https://");
+    const aliasArr = Array.isArray(a.alias) ? (a.alias as string[]) : [];
+    const hotSongs = (artistData.hotSongs || []).slice(0, 30).map(parseSongItem);
+    const albums: AlbumMeta[] = (albumsData.hotAlbums || []).map((al) => {
+      const pic = String(al.picUrl || "").replace(/^http:\/\//i, "https://");
+      return {
+        id: String(al.id ?? ""),
+        name: String(al.name ?? ""),
+        artistName: String(a.name ?? ""),
+        artistId: String(a.id ?? ""),
+        cover: pic,
+        coverProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
+        publishTime: Number(al.publishTime || 0),
+        size: Number(al.size || 0),
+      };
+    });
+    return {
+      artist: {
+        id: String(a.id ?? artistId),
+        name: String(a.name ?? ""),
+        alias: aliasArr[0] || "",
+        avatar,
+        avatarProxy: avatar ? `/api/cover-proxy?url=${encodeURIComponent(avatar)}` : "",
+        albumSize: Number(a.albumSize || albums.length),
+        musicSize: Number(a.musicSize || hotSongs.length),
+        briefDesc: String(a.briefDesc || ""),
+      },
+      hotSongs,
+      albums,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getAlbumDetail(albumId: string): Promise<AlbumDetailPayload | null> {
+  try {
+    const resp = await fetch(`https://music.163.com/api/v1/album/${encodeURIComponent(albumId)}`, {
+      headers: NETEASE_HEADERS,
+      cache: "no-store",
+    });
+    const data = (await resp.json()) as {
+      album?: Record<string, unknown>;
+      songs?: Array<Record<string, unknown>>;
+    };
+    const al = data.album;
+    if (!al) return null;
+    const pic = String(al.picUrl || "").replace(/^http:\/\//i, "https://");
+    const artist = (al.artist || {}) as { id?: number; name?: string };
+    const songs = (data.songs || []).map((s) => {
+      const parsed = parseSongItem(s);
+      if (!parsed.cover && pic) {
+        parsed.cover = pic;
+        parsed.coverProxy = `/api/cover-proxy?url=${encodeURIComponent(pic)}`;
+      }
+      if (!parsed.album) parsed.album = String(al.name || "");
+      return parsed;
+    });
+    return {
+      album: {
+        id: String(al.id ?? albumId),
+        name: String(al.name ?? ""),
+        artistName: String(artist.name || ""),
+        artistId: artist.id ? String(artist.id) : "",
+        cover: pic,
+        coverProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
+        publishTime: Number(al.publishTime || 0),
+        size: Number(al.size || songs.length),
+        description: String(al.description || ""),
+      },
+      songs,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function searchSongs(keyword: string, page = 1, limit = 20): Promise<SongMeta[]> {

@@ -1,3 +1,37 @@
+export type PlayMode = "list" | "single" | "shuffle";
+
+export interface ArtistMeta {
+  id: string;
+  name: string;
+  alias?: string;
+  avatar: string;
+  avatarProxy?: string;
+  albumSize?: number;
+  musicSize?: number;
+}
+
+export interface AlbumMeta {
+  id: string;
+  name: string;
+  artistName: string;
+  artistId?: string;
+  cover: string;
+  coverProxy?: string;
+  publishTime?: number;
+  size?: number;
+}
+
+export interface ArtistDetailPayload {
+  artist: ArtistMeta & { briefDesc?: string };
+  hotSongs: SongMeta[];
+  albums: AlbumMeta[];
+}
+
+export interface AlbumDetailPayload {
+  album: AlbumMeta & { description?: string };
+  songs: SongMeta[];
+}
+
 export interface SongMeta {
   id: string;
   name: string;

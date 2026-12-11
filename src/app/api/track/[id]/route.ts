@@ -76,12 +76,8 @@ export async function GET(
       userCookie
     );
 
-    let rawLyrics = rawLyricsInitial;
-    if (!rawLyrics.lrc && audio.fallbackId) {
-      rawLyrics = await getRawLyrics(audio.fallbackId);
-    }
-
-    const lyrics = await buildBilingualLyrics(rawLyrics.lrc, rawLyrics.tlyric);
+    // 严格保证歌词源与当前歌曲源完全一致，不使用其他曲目歌词替代
+    const lyrics = await buildBilingualLyrics(rawLyricsInitial.lrc, rawLyricsInitial.tlyric);
 
     return NextResponse.json({
       code: 0,
