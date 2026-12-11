@@ -1,0 +1,183 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --accent-lit: #ffd98a;
+  --accent-soft: rgba(255, 217, 138, 0.24);
+  --accent-glow: rgba(255, 217, 138, 0.52);
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: #121724;
+  color: #ffffff;
+  font-family: "Plus Jakarta Sans", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* 彻底杜绝 Chromium SVG 元素忽略 [hidden] 的问题 */
+[hidden],
+svg[hidden] {
+  display: none !important;
+}
+
+/* 轻透现代液态玻璃面板（无拟态凸起厚边框与顶部光照） */
+.thin-glass {
+  background: rgba(20, 26, 38, 0.50);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+}
+
+/* 胶片微粒质感层 */
+.cinema-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 播放页连续垂直滚动歌词视口上下柔化羽化遮罩 */
+.lyrics-reel-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
+}
+
+/* KTV 逐字连续扫光高亮（汉字与上方 <rt> 假名同步从左至右扫光） */
+.kara-unit {
+  display: inline-block;
+  vertical-align: bottom;
+  transition: transform 180ms var(--ease-cinema), filter 180ms var(--ease-cinema);
+}
+
+.reel-line.is-active .kara-unit.is-singing {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 18px var(--accent-glow));
+}
+
+.kara-unit ruby {
+  ruby-align: center;
+  ruby-position: over;
+  margin: 0 0.055em;
+}
+
+.kara-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--accent-lit) 0%,
+    var(--accent-lit) var(--fill, 0%),
+    rgba(255, 255, 255, 0.94) var(--fill, 0%),
+    rgba(255, 255, 255, 0.94) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.kara-unit rt {
+  font-size: 0.33em;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.22;
+  padding-bottom: 0.12em;
+  background-image: linear-gradient(
+    90deg,
+    var(--accent-lit) 0%,
+    var(--accent-lit) var(--fill, 0%),
+    rgba(255, 255, 255, 0.70) var(--fill, 0%),
+    rgba(255, 255, 255, 0.70) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* 中文翻译：纯净无装饰样式，紧贴主歌词，仅在当前句展开 */
+.reel-trans {
+  margin-top: 8px;
+  font-size: clamp(1.24rem, 1.78vw, 1.62rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: 0.05em;
+  line-height: 1.45;
+  max-width: 64ch;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  overflow: hidden;
+  transition:
+    opacity 300ms var(--ease-cinema),
+    max-height 300ms var(--ease-cinema),
+    margin-top 300ms var(--ease-cinema);
+}
+
+.reel-line:not(.is-active) .reel-trans {
+  opacity: 0;
+  max-height: 0;
+  margin-top: 0;
+}
+
+.reel-line.is-active .reel-trans {
+  opacity: 1;
+  max-height: 4.5em;
+}
+
+/* 细滚动条样式 */
+.subtle-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.subtle-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.subtle-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 首页左下角最小化旋转黑胶唱片动画 */
+@keyframes spin-vinyl {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-disc-spin {
+  animation: spin-vinyl 12s linear infinite;
+  animation-play-state: running;
+}
+
+.vinyl-disc-paused {
+  animation: spin-vinyl 12s linear infinite;
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

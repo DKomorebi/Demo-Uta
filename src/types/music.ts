@@ -1,0 +1,99 @@
+export interface SongMeta {
+  id: string;
+  name: string;
+  tns?: string;
+  artists: string;
+  album: string;
+  cover: string;
+  coverProxy?: string;
+  duration: number;
+  fee?: number;
+  playableHint?: boolean;
+  source?: "netease" | "qq";
+}
+
+export interface PlatformAccountInfo {
+  platform: "netease" | "qq";
+  nickname: string;
+  externalUid: string;
+  updatedAt: string;
+}
+
+export interface FuriganaToken {
+  t: string;
+  r?: string;
+}
+
+export interface LyricLine {
+  time: number;
+  text: string;
+  isMeta: boolean;
+  tokens: FuriganaToken[];
+  trans: string;
+}
+
+export interface AudioResolution {
+  playable: boolean;
+  audioUrl: string;
+  rawCdnUrl: string;
+  isFallback: boolean;
+  fallbackId?: string;
+  fallbackTitle?: string;
+  message: string;
+}
+
+export interface TrackPayload {
+  track: SongMeta;
+  audio: AudioResolution;
+  lyrics: LyricLine[];
+}
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface FavoriteRecord {
+  id: number;
+  songId: string;
+  name: string;
+  artists: string;
+  album: string;
+  cover: string;
+  duration: number;
+  createdAt: string;
+}
+
+export interface PlaylistSongRecord {
+  id: number;
+  songId: string;
+  name: string;
+  artists: string;
+  album: string;
+  cover: string;
+  duration: number;
+  addedAt: string;
+}
+
+export interface PlaylistRecord {
+  id: number;
+  name: string;
+  description: string;
+  cover: string;
+  createdAt: string;
+  updatedAt: string;
+  songs: PlaylistSongRecord[];
+}
+
+export interface HistoryRecord {
+  id: number;
+  songId: string;
+  name: string;
+  artists: string;
+  album: string;
+  cover: string;
+  duration: number;
+  playedAt: string;
+}

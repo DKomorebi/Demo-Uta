@@ -1,0 +1,23 @@
+# 严禁提交私人凭证、本地数据库与环境变量
+.env
+.env.*
+!.env.example
+prisma/*.db
+prisma/*.db-journal
+*.pem
+*.key
+
+# Next.js 与依赖产物
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# 系统与编辑器缓存
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

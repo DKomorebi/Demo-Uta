@@ -1,0 +1,405 @@
+import crypto from "crypto";
+import type { AudioResolution, SongMeta } from "@/types/music";
+
+const CLOUDSEARCH_URL = "https://music.163.com/api/cloudsearch/pc";
+const SONG_DETAIL_URL = "https://music.163.com/api/song/detail";
+const LYRIC_URL = "https://music.163.com/api/song/lyric";
+const PLAY_URL = "https://music.163.com/weapi/song/enhance/player/url/v1";
+
+const NONCE = Buffer.from("0CoJUm6Qyw8W8jud", "utf-8");
+const IV = Buffer.from("0102030405060708", "utf-8");
+const PUBKEY_EXP = BigInt("0x010001");
+const PUBKEY_MOD = BigInt(
+  "0x00e0b509f6259df8642dbc35662901477df22677ec152b5ff68ace615bb7b725" +
+    "152b3ab17a876aea8a5aa76d2e417629ec4ee341f56135fccf695280104e0312" +
+    "ecbda92557c93870114af6c9d05c4f7f0c3685b7a46bee255932575cce10b424" +
+    "d813cfe4875d3e82047b97ddef52741d546b8e289dc6935b3ece0462db0a22b8e7"
+);
+
+export const NETEASE_HEADERS: Record<string, string> = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+  Referer: "https://music.163.com/",
+  "X-Real-IP": "116.25.146.177",
+  "X-Forwarded-For": "116.25.146.177",
+};
+
+export const FEATURED_JP_SONGS: SongMeta[] = [
+  { id: "496869422", name: "打上花火", artists: "Daoko / 米津玄師", album: "打上花火", cover: "", duration: 289000, fee: 0, playableHint: true },
+  { id: "1459710910", name: "紅蓮華 (THE FIRST TAKE Studio Ver.)", artists: "LiSA", album: "紅蓮華 - From THE FIRST TAKE", cover: "", duration: 238000, fee: 0, playableHint: true },
+  { id: "22817150", name: "secret base 〜君がくれたもの〜 (10 years after Ver.)", artists: "茅野愛衣 / 戸松遥 / 早見沙織", album: "ZONEトリビュート〜君がくれたもの〜", cover: "", duration: 352000, fee: 0, playableHint: true },
+  { id: "3453847201", name: "群青 (5th ANNIVERSARY DOME LIVE)", artists: "YOASOBI", album: "YOASOBI DOME LIVE", cover: "", duration: 265000, fee: 8, playableHint: true },
+  { id: "22781103", name: "小さな恋のうた", artists: "MONGOL800", album: "MESSAGE", cover: "", duration: 222000, fee: 0, playableHint: true },
+  { id: "30569513", name: "オレンジ (Acoustic Ver.)", artists: "7!!", album: "オレンジ", cover: "", duration: 352000, fee: 0, playableHint: true },
+  { id: "642186", name: "プラチナ", artists: "坂本真綾", album: "シングルコレクション+ ニコパチ", cover: "", duration: 250000, fee: 8, playableHint: true },
+  { id: "1853505908", name: "unravel (TV Edit)", artists: "TK from 凛として時雨", album: "unravel", cover: "", duration: 90000, fee: 0, playableHint: true },
+];
+
+let featuredHydrated = false;
+
+function modPow(base: bigint, exp: bigint, mod: bigint): bigint {
+  let result = 1n;
+  let b = base % mod;
+  let e = exp;
+  while (e > 0n) {
+    if (e & 1n) result = (result * b) % mod;
+    e >>= 1n;
+    b = (b * b) % mod;
+  }
+  return result;
+}
+
+function aesEncrypt(text: string, key: Buffer): string {
+  const cipher = crypto.createCipheriv("aes-128-cbc", key, IV);
+  let enc = cipher.update(text, "utf-8", "base64");
+  enc += cipher.final("base64");
+  return enc;
+}
+
+function rsaEncrypt(secretKey: string): string {
+  const revHex = Buffer.from(secretKey, "utf-8").reverse().toString("hex");
+  const num = BigInt("0x" + revHex);
+  const enc = modPow(num, PUBKEY_EXP, PUBKEY_MOD);
+  return enc.toString(16).padStart(256, "0");
+}
+
+function buildWeapiPayload(payload: Record<string, unknown>): URLSearchParams {
+  const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  let secretKey = "";
+  for (let i = 0; i < 16; i++) {
+    secretKey += chars[crypto.randomInt(chars.length)];
+  }
+  const first = aesEncrypt(JSON.stringify(payload), NONCE);
+  const params = aesEncrypt(first, Buffer.from(secretKey, "utf-8"));
+  const encSecKey = rsaEncrypt(secretKey);
+  return new URLSearchParams({ params, encSecKey });
+}
+
+function parseSongItem(s: Record<string, unknown>): SongMeta {
+  const arList = (s.ar || s.artists || []) as Array<{ name?: string }>;
+  const artists = arList.map((a) => a.name || "").filter(Boolean).join(" / ");
+  const al = (s.al || s.album || {}) as { name?: string; picUrl?: string };
+  const rawPic = String(al.picUrl || s.picUrl || "").replace(/^http:\/\//i, "https://");
+  const tnsArr = Array.isArray(s.tns) ? (s.tns as string[]) : [];
+  const fee = Number(s.fee ?? 0);
+  return {
+    id: String(s.id ?? ""),
+    name: String(s.name ?? ""),
+    tns: tnsArr[0] || "",
+    artists,
+    album: String(al.name ?? ""),
+    cover: rawPic,
+    coverProxy: rawPic ? `/api/cover-proxy?url=${encodeURIComponent(rawPic)}` : "",
+    duration: Number(s.dt || s.duration || 0),
+    fee,
+    playableHint: fee === 0 || fee === 8,
+  };
+}
+
+export async function getFeaturedSongs(): Promise<SongMeta[]> {
+  if (!featuredHydrated) {
+    await Promise.all(
+      FEATURED_JP_SONGS.map(async (item) => {
+        if (item.cover) return;
+        try {
+          const detail = await getSongDetail(item.id);
+          if (detail?.cover) {
+            item.cover = detail.cover;
+            item.coverProxy = detail.coverProxy;
+            if (detail.duration) item.duration = detail.duration;
+            if (detail.album) item.album = detail.album;
+          }
+        } catch {
+          // 单个封面失败不阻塞整体列表
+        }
+      })
+    );
+    featuredHydrated = true;
+  }
+  return FEATURED_JP_SONGS.map((s) => ({ ...s }));
+}
+
+export async function searchSongs(keyword: string, page = 1, limit = 20): Promise<SongMeta[]> {
+  const offset = Math.max(0, (page - 1) * limit);
+  const body = new URLSearchParams({
+    s: keyword,
+    type: "1",
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const resp = await fetch(CLOUDSEARCH_URL, {
+    method: "POST",
+    headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+    cache: "no-store",
+  });
+  const data = (await resp.json()) as { result?: { songs?: Array<Record<string, unknown>> } };
+  const songs = data.result?.songs || [];
+  return songs.map(parseSongItem);
+}
+
+export async function getSongDetail(songId: string): Promise<SongMeta | null> {
+  const url = `${SONG_DETAIL_URL}?id=${encodeURIComponent(songId)}&ids=[${encodeURIComponent(songId)}]`;
+  const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store" });
+  const data = (await resp.json()) as { songs?: Array<Record<string, unknown>> };
+  if (!data.songs?.length) return null;
+  return parseSongItem(data.songs[0]);
+}
+
+export async function getRawLyrics(songId: string): Promise<{ lrc: string; tlyric: string }> {
+  const url = `${LYRIC_URL}?id=${encodeURIComponent(songId)}&lv=1&kv=1&tv=1`;
+  const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store" });
+  const data = (await resp.json()) as {
+    lrc?: { lyric?: string };
+    tlyric?: { lyric?: string };
+  };
+  return {
+    lrc: data.lrc?.lyric || "",
+    tlyric: data.tlyric?.lyric || "",
+  };
+}
+
+export async function fetchDirectPlayUrl(
+  songId: string,
+  userCookie?: string
+): Promise<{ url: string | null; fee: number }> {
+  const cookie = (userCookie || process.env.NETEASE_COOKIE || "").trim();
+  const mergedCookie = cookie ? mergeCookieStrings(NETEASE_CLIENT_COOKIE, cookie) : NETEASE_CLIENT_COOKIE;
+  let endpoint = PLAY_URL;
+  const csrfMatch = mergedCookie.match(/__csrf=([^;]+)/);
+  if (csrfMatch?.[1]) {
+    endpoint = `${PLAY_URL}?csrf_token=${encodeURIComponent(csrfMatch[1])}`;
+  }
+
+  // 按当前用户合法权益依次尝试 exhigh -> standard（避免高音质无权限时直接返回空）
+  for (const level of ["exhigh", "standard"] as const) {
+    const body = buildWeapiPayload({
+      ids: `[${Number(songId)}]`,
+      level,
+      encodeType: "mp3",
+    });
+    const headers: Record<string, string> = {
+      ...NETEASE_HEADERS,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: mergedCookie,
+    };
+
+    const resp = await fetch(endpoint, { method: "POST", headers, body, cache: "no-store" });
+    const data = (await resp.json()) as { data?: Array<{ url?: string; fee?: number }> };
+    const first = data.data?.[0];
+    if (first?.url) {
+      return {
+        url: first.url,
+        fee: Number(first.fee ?? -1),
+      };
+    }
+    if (level === "standard") {
+      return { url: null, fee: Number(first?.fee ?? -1) };
+    }
+  }
+  return { url: null, fee: -1 };
+}
+
+export async function resolveAudioUrl(
+  songId: string,
+  _songName = "",
+  _artists = "",
+  userCookie?: string
+): Promise<AudioResolution> {
+  const direct = await fetchDirectPlayUrl(songId, userCookie);
+  if (direct.url) {
+    return {
+      playable: true,
+      audioUrl: `/api/audio-proxy?url=${encodeURIComponent(direct.url)}`,
+      rawCdnUrl: direct.url,
+      isFallback: false,
+      message: "",
+    };
+  }
+
+  // 不再强行回退播放其他版本或其他歌曲，直接明确提示找不到对应音源
+  return {
+    playable: false,
+    audioUrl: "",
+    rawCdnUrl: "",
+    isFallback: false,
+    message: "找不到对应音源",
+  };
+}
+
+/** 网易云 weapi 通用 POST 请求辅助（用于扫码登录与账密登录，返回 JSON 与 Set-Cookie） */
+export async function postNeteaseWeapi(
+  endpoint: string,
+  payload: Record<string, unknown>,
+  extraCookie = ""
+): Promise<{ json: Record<string, unknown>; cookies: string }> {
+  const body = buildWeapiPayload(payload);
+  const headers: Record<string, string> = {
+    ...NETEASE_HEADERS,
+    "Content-Type": "application/x-www-form-urlencoded",
+  };
+  if (extraCookie) headers.Cookie = extraCookie;
+
+  const resp = await fetch(endpoint, { method: "POST", headers, body, cache: "no-store" });
+  const json = (await resp.json()) as Record<string, unknown>;
+
+  // Node 22 fetch 支持 getSetCookie() 获取全部 Set-Cookie
+  const rawSetCookies =
+    typeof resp.headers.getSetCookie === "function"
+      ? resp.headers.getSetCookie()
+      : [resp.headers.get("set-cookie") || ""].filter(Boolean);
+
+  const cookiePairs = rawSetCookies
+    .map((c) => c.split(";")[0]?.trim())
+    .filter(Boolean);
+
+  return { json, cookies: cookiePairs.join("; ") };
+}
+
+/** 网易云手机号+密码登录（MD5 加密密码并提取返回的登录 Cookie） */
+export async function loginNeteaseByCellphone(
+  phone: string,
+  password: string,
+  countrycode = "86"
+): Promise<{ ok: boolean; cookie?: string; message?: string }> {
+  const md5Pass = crypto.createHash("md5").update(password).digest("hex");
+  const { json, cookies } = await postNeteaseWeapi(
+    "https://music.163.com/weapi/login/cellphone",
+    {
+      phone: phone.trim(),
+      countrycode,
+      password: md5Pass,
+      rememberLogin: "true",
+    }
+  );
+  const code = Number(json.code ?? -1);
+  if (code === 200 && cookies.includes("MUSIC_U=")) {
+    return { ok: true, cookie: cookies };
+  }
+  const msg = String(json.message || json.msg || "");
+  if (code === 8821 || code === 400 || msg.includes("验证")) {
+    return {
+      ok: false,
+      message: "网易云风控触发了安全验证，建议直接使用「扫码登录」一键自动获取授权",
+    };
+  }
+  return {
+    ok: false,
+    message: msg || `登录未通过（状态码 ${code}），建议使用「扫码登录」`,
+  };
+}
+
+const NETEASE_CLIENT_COOKIE = "os=pc; appver=3.0.18.203152; channel=netease";
+
+function mergeCookieStrings(base: string, incoming: string): string {
+  const map = new Map<string, string>();
+  for (const src of [base, incoming]) {
+    for (const part of src.split(";")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const idx = trimmed.indexOf("=");
+      if (idx > 0) {
+        map.set(trimmed.slice(0, idx).trim(), trimmed.slice(idx + 1).trim());
+      }
+    }
+  }
+  return Array.from(map.entries())
+    .map(([k, v]) => `${k}=${v}`)
+    .join("; ");
+}
+
+/** 获取网易云官方登录二维码 unikey（携带新版客户端标识并保留会话 Cookie） */
+export async function createNeteaseQrKey(): Promise<{ unikey: string; sessionCookie: string } | null> {
+  const { json, cookies } = await postNeteaseWeapi(
+    "https://music.163.com/weapi/login/qrcode/unikey",
+    { type: 3 },
+    NETEASE_CLIENT_COOKIE
+  );
+  if (typeof json.unikey !== "string") return null;
+  return {
+    unikey: json.unikey,
+    sessionCookie: mergeCookieStrings(NETEASE_CLIENT_COOKIE, cookies),
+  };
+}
+
+/** 轮询网易云二维码扫码状态：800 过期 / 801 待扫码 / 802 待确认 / 803 授权成功并携带 Cookie */
+export async function checkNeteaseQrStatus(
+  key: string,
+  sessionCookie = ""
+): Promise<{ code: number; message: string; cookie: string; sessionCookie: string }> {
+  const reqCookie = mergeCookieStrings(NETEASE_CLIENT_COOKIE, sessionCookie);
+  const { json, cookies } = await postNeteaseWeapi(
+    "https://music.163.com/weapi/login/qrcode/client/login",
+    { key, type: 3, noCheckToken: true },
+    reqCookie
+  );
+  const nextSession = mergeCookieStrings(reqCookie, cookies);
+  return {
+    code: Number(json.code ?? 800),
+    message: String(json.message || ""),
+    cookie: cookies,
+    sessionCookie: nextSession,
+  };
+}
+
+/** 校验用户提供的网易云 Cookie，获取账号昵称与 UID */
+export async function verifyNeteaseCookie(
+  cookie: string
+): Promise<{ uid: string; nickname: string } | null> {
+  try {
+    const resp = await fetch("https://music.163.com/api/nuser/account/get", {
+      headers: { ...NETEASE_HEADERS, Cookie: cookie },
+      cache: "no-store",
+    });
+    const data = (await resp.json()) as {
+      profile?: { userId?: number; nickname?: string };
+      account?: { id?: number };
+    };
+    const uid = data.profile?.userId || data.account?.id;
+    if (!uid) return null;
+    return {
+      uid: String(uid),
+      nickname: data.profile?.nickname || `网易云用户_${uid}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 拉取网易云用户歌单及其曲目，用于一键同步到本地 Prisma */
+export async function fetchNeteaseUserPlaylistsWithSongs(
+  uid: string,
+  cookie: string,
+  maxPlaylists = 8
+): Promise<Array<{ name: string; cover: string; songs: SongMeta[] }>> {
+  const listResp = await fetch(
+    `https://music.163.com/api/user/playlist?uid=${encodeURIComponent(uid)}&limit=${maxPlaylists}&offset=0`,
+    { headers: { ...NETEASE_HEADERS, Cookie: cookie }, cache: "no-store" }
+  );
+  const listData = (await listResp.json()) as {
+    playlist?: Array<{ id: number; name: string; coverImgUrl?: string }>;
+  };
+  const playlists = listData.playlist || [];
+
+  const results: Array<{ name: string; cover: string; songs: SongMeta[] }> = [];
+  for (const pl of playlists.slice(0, maxPlaylists)) {
+    try {
+      const detailResp = await fetch(
+        `https://music.163.com/api/v6/playlist/detail?id=${pl.id}&n=40`,
+        { headers: { ...NETEASE_HEADERS, Cookie: cookie }, cache: "no-store" }
+      );
+      const detailData = (await detailResp.json()) as {
+        playlist?: { tracks?: Array<Record<string, unknown>> };
+      };
+      const tracks = (detailData.playlist?.tracks || []).slice(0, 40).map(parseSongItem);
+      results.push({
+        name: pl.name,
+        cover: (pl.coverImgUrl || "").replace(/^http:\/\//i, "https://"),
+        songs: tracks,
+      });
+    } catch {
+      // 单个歌单失败不中断整体同步
+    }
+  }
+  return results;
+}
