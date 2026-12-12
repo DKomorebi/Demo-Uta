@@ -324,7 +324,7 @@ export async function getSongDetail(songId: string): Promise<SongMeta | null> {
 export async function getRawLyrics(
   songId: string
 ): Promise<{ lrc: string; tlyric: string; yrc: string }> {
-  const url = `https://music.163.com/api/song/lyric/new?id=${encodeURIComponent(
+  const url = `${LYRIC_URL}/v1?id=${encodeURIComponent(
     songId
   )}&cp=false&tv=1&lv=1&rv=0&kv=0&yv=1&ytv=1&yrv=0`;
   const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store" });
