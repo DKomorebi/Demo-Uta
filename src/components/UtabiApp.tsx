@@ -1429,7 +1429,14 @@ export function UtabiApp() {
                 : "w-[210px] justify-center gap-3 px-6"
             }`}
           >
-            <Search className="h-[18px] w-[18px] shrink-0 text-white/80" strokeWidth={2} />
+            <Search
+              className={`shrink-0 text-white/80 transition-all duration-500 ${
+                searchExpanded
+                  ? "h-[18px] w-[18px] opacity-100 scale-100"
+                  : "h-[18px] w-0 opacity-0 scale-75 overflow-hidden pointer-events-none"
+              }`}
+              strokeWidth={2}
+            />
             <input
               ref={heroSearchInputRef}
               type="search"
