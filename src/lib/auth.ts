@@ -6,7 +6,8 @@ import { prisma } from "./prisma";
 export const SESSION_COOKIE_NAME = "utabi_session";
 
 function getSecretKey(): Uint8Array {
-  const secret = process.env.JWT_SECRET || "utabi-dev-fallback-secret-key-2026";
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) throw new Error("请配置 JWT_SECRET");
   return new TextEncoder().encode(secret);
 }
 

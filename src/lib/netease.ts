@@ -1,3 +1,4 @@
+import type { RemotePlaylist } from "./import-playlist";
 import crypto from "crypto";
 import type {
   AlbumDetailPayload,
@@ -313,9 +314,9 @@ export async function searchSongs(keyword: string, page = 1, limit = 20): Promis
   return songs.map(parseSongItem);
 }
 
-export async function getSongDetail(songId: string): Promise<SongMeta | null> {
+export async function getSongDetail(songId: string, signal?: AbortSignal): Promise<SongMeta | null> {
   const url = `${SONG_DETAIL_URL}?id=${encodeURIComponent(songId)}&ids=[${encodeURIComponent(songId)}]`;
-  const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store" });
+  const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store", signal });
   const data = (await resp.json()) as { songs?: Array<Record<string, unknown>> };
   if (!data.songs?.length) return null;
   return parseSongItem(data.songs[0]);
@@ -323,20 +324,17 @@ export async function getSongDetail(songId: string): Promise<SongMeta | null> {
 
 export async function getRawLyrics(
   songId: string
-): Promise<{ lrc: string; tlyric: string; yrc: string }> {
-  const url = `https://music.163.com/api/song/lyric/new?id=${encodeURIComponent(
+): Promise<{ lrc: string; yrc: string }> {
+  const url = `${LYRIC_URL}/v1?id=${encodeURIComponent(
     songId
-  )}&cp=false&tv=1&lv=1&rv=0&kv=0&yv=1&ytv=1&yrv=0`;
+  )}&cp=false&tv=0&lv=1&rv=0&kv=0&yv=1&ytv=0&yrv=0`;
   const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store" });
   const data = (await resp.json()) as {
     lrc?: { lyric?: string };
-    tlyric?: { lyric?: string };
     yrc?: { lyric?: string };
-    ytlrc?: { lyric?: string };
   };
   return {
     lrc: data.lrc?.lyric || "",
-    tlyric: data.ytlrc?.lyric || data.tlyric?.lyric || "",
     yrc: data.yrc?.lyric || "",
   };
 }
@@ -553,7 +551,7 @@ export async function fetchNeteaseUserPlaylistsWithSongs(
   uid: string,
   cookie: string,
   maxPlaylists = 8
-): Promise<Array<{ name: string; cover: string; songs: SongMeta[] }>> {
+): Promise<RemotePlaylist[]> {
   const listResp = await fetch(
     `https://music.163.com/api/user/playlist?uid=${encodeURIComponent(uid)}&limit=${maxPlaylists}&offset=0`,
     { headers: { ...NETEASE_HEADERS, Cookie: cookie }, cache: "no-store" }
@@ -561,10 +559,12 @@ export async function fetchNeteaseUserPlaylistsWithSongs(
   const listData = (await listResp.json()) as {
     playlist?: Array<{ id: number; name: string; coverImgUrl?: string }>;
   };
-  const playlists = listData.playlist || [];
+  if (!listResp.ok || !Array.isArray(listData.playlist)) throw new Error("无法获取平台歌单");
+  const playlists = listData.playlist;
 
-  const results: Array<{ name: string; cover: string; songs: SongMeta[] }> = [];
+  const results: RemotePlaylist[] = [];
   for (const pl of playlists.slice(0, maxPlaylists)) {
+    if (!pl.id) continue;
     try {
       const detailResp = await fetch(
         `https://music.163.com/api/v6/playlist/detail?id=${pl.id}&n=40`,
@@ -575,6 +575,7 @@ export async function fetchNeteaseUserPlaylistsWithSongs(
       };
       const tracks = (detailData.playlist?.tracks || []).slice(0, 40).map(parseSongItem);
       results.push({
+        id: String(pl.id),
         name: pl.name,
         cover: (pl.coverImgUrl || "").replace(/^http:\/\//i, "https://"),
         songs: tracks,

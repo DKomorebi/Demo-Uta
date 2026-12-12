@@ -1,3 +1,4 @@
+import type { RemotePlaylist } from "./import-playlist";
 import type { AudioResolution, SongMeta } from "@/types/music";
 
 const QQ_MUSICU_URL = "https://u.y.qq.com/cgi-bin/musicu.fcg";
@@ -13,7 +14,7 @@ function extractQqUin(cookie: string): string {
   return m?.[1] || "0";
 }
 
-export async function searchQqSongs(keyword: string, limit = 10): Promise<SongMeta[]> {
+export async function searchQqSongs(keyword: string, limit = 10, page = 1): Promise<SongMeta[]> {
   try {
     const payload = {
       req_1: {
@@ -21,7 +22,7 @@ export async function searchQqSongs(keyword: string, limit = 10): Promise<SongMe
         module: "music.search.SearchCgiService",
         param: {
           num_per_page: limit,
-          page_num: 1,
+          page_num: page,
           query: keyword,
           search_type: 0,
         },
@@ -62,19 +63,18 @@ export async function searchQqSongs(keyword: string, limit = 10): Promise<SongMe
   }
 }
 
-export async function getQqLyrics(songMid: string): Promise<{ lrc: string; tlyric: string }> {
+export async function getQqLyrics(songMid: string): Promise<{ lrc: string }> {
   try {
     const url = `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${encodeURIComponent(
       songMid
     )}&format=json&nobase64=1`;
     const resp = await fetch(url, { headers: QQ_HEADERS, cache: "no-store" });
-    const data = (await resp.json()) as { lyric?: string; trans?: string };
+    const data = (await resp.json()) as { lyric?: string };
     return {
       lrc: data.lyric || "",
-      tlyric: data.trans || "",
     };
   } catch {
-    return { lrc: "", tlyric: "" };
+    return { lrc: "" };
   }
 }
 
@@ -356,7 +356,7 @@ export async function fetchQqUserPlaylistsWithSongs(
   uid: string,
   cookie: string,
   maxPlaylists = 8
-): Promise<Array<{ name: string; cover: string; songs: SongMeta[] }>> {
+): Promise<RemotePlaylist[]> {
   const safeUid = uid || extractQqUin(cookie);
   if (!safeUid || safeUid === "0") return [];
 
@@ -408,7 +408,7 @@ export async function fetchQqUserPlaylistsWithSongs(
   }
 
   console.log("[QQ:Sync] 发现歌单数:", dissList.length);
-  const results: Array<{ name: string; cover: string; songs: SongMeta[] }> = [];
+  const results: RemotePlaylist[] = [];
 
   for (const pl of dissList.slice(0, maxPlaylists)) {
     try {
@@ -457,6 +457,7 @@ export async function fetchQqUserPlaylistsWithSongs(
         });
 
       results.push({
+        id: String(pl.id),
         name: cd?.dissname || pl.name,
         cover: ((cd?.logo || pl.cover || "").replace(/^http:\/\//i, "https://")),
         songs,

@@ -12,7 +12,7 @@ interface PlatformSyncModalProps {
   open: boolean;
   platformAccounts: PlatformAccountInfo[];
   onClose: () => void;
-  onRefreshLibrary: () => Promise<void>;
+  onRefreshLibrary: (synced?: boolean) => Promise<void>;
 }
 
 export function PlatformSyncModal({
@@ -275,7 +275,7 @@ export function PlatformSyncModal({
       const data = await resp.json();
       if (!resp.ok) showToast(data.message || "同步失败");
       else {
-        await onRefreshLibrary();
+        await onRefreshLibrary(true);
         showToast(data.message || "同步完成");
       }
     } catch {
@@ -554,7 +554,7 @@ export function PlatformSyncModal({
         </div>
 
         <p className="px-1 text-[11px] text-white/40">
-          登录后自动保存 Cookie，点击上方「同步歌单」导入曲库。
+          登录后自动保存 Cookie，每次最多导入 8 个歌单、每单 40 首。保留本地已有歌曲。
         </p>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchAlbums, searchArtists, searchSongs } from "@/lib/netease";
-import { searchQqSongs } from "@/lib/qqmusic";
+import { searchAlbums, searchArtists } from "@/lib/netease";
+import { providers } from "@/lib/providers";
 
 export async function GET(request: NextRequest) {
   const keyword = (request.nextUrl.searchParams.get("keyword") || "").trim();
@@ -14,12 +14,12 @@ export async function GET(request: NextRequest) {
 
   try {
     if (source === "qq") {
-      const qqItems = await searchQqSongs(keyword, limit);
+      const qqItems = await providers.qq.search(keyword, page, limit);
       return NextResponse.json({ code: 0, items: qqItems, artists: [], albums: [], keyword });
     }
     if (source === "netease") {
       const [neItems, artists, albums] = await Promise.all([
-        searchSongs(keyword, page, limit),
+        providers.netease.search(keyword, page, limit),
         page === 1 ? searchArtists(keyword, 3) : Promise.resolve([]),
         page === 1 ? searchAlbums(keyword, 4) : Promise.resolve([]),
       ]);
@@ -30,8 +30,8 @@ export async function GET(request: NextRequest) {
     const [artists, albums, neItems, qqItems] = await Promise.all([
       page === 1 ? searchArtists(keyword, 3) : Promise.resolve([]),
       page === 1 ? searchAlbums(keyword, 4) : Promise.resolve([]),
-      searchSongs(keyword, page, Math.min(limit, 14)),
-      searchQqSongs(keyword, 6),
+      providers.netease.search(keyword, page, Math.min(limit, 14)),
+      providers.qq.search(keyword, page, 6),
     ]);
     return NextResponse.json({
       code: 0,

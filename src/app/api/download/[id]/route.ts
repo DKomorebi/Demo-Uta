@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { NETEASE_HEADERS, resolveAudioUrl } from "@/lib/netease";
+import { resolveAudioUrl } from "@/lib/netease";
+import { proxyMedia } from "@/lib/media-proxy";
 
 export async function GET(
   request: NextRequest,
@@ -14,15 +15,16 @@ export async function GET(
     if (!resolved.rawCdnUrl) {
       return NextResponse.json({ message: "该曲目暂不支持导出" }, { status: 404 });
     }
-    const upstream = await fetch(resolved.rawCdnUrl, { headers: NETEASE_HEADERS, cache: "no-store" });
+    const upstream = await proxyMedia(request, "audio", resolved.rawCdnUrl);
     if (!upstream.ok) {
       return NextResponse.json({ message: "音频抓取失败" }, { status: 502 });
     }
 
     const safeFile = name.replace(/[\\/:*?"<>|]/g, "").trim() || songId;
     return new NextResponse(upstream.body, {
-      status: 200,
+      status: upstream.status,
       headers: {
+        ...Object.fromEntries(upstream.headers),
         "Content-Type": "audio/mpeg",
         "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(safeFile)}.mp3`,
       },

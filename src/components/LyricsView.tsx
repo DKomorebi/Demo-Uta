@@ -1,0 +1,121 @@
+import { AlertCircle } from "lucide-react";
+import type { useLyrics } from "@/hooks/useLyrics";
+import type { useLyricTimeline } from "@/hooks/useLyricTimeline";
+
+interface Props {
+  lyrics: ReturnType<typeof useLyrics>;
+  timeline: ReturnType<typeof useLyricTimeline>;
+  audioUnavailableMsg: string;
+  onBack: () => void;
+  onBind: () => void;
+  onSeek: (index: number) => void;
+}
+
+export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onBack, onBind, onSeek }: Props) {
+  const { preparedLyrics, hint } = lyrics;
+  const { lyricsViewportRef, lyricsReelRef, reelLineRefs, unitSpanRefs, activeLyricIdx,
+    handleLyricsWheel, exitManualBrowse, isBrowsingLyrics } = timeline;
+  return (
+    <section
+      ref={lyricsViewportRef}
+      onWheel={handleLyricsWheel}
+      className="lyrics-reel-mask relative z-[3] min-h-0 flex-1 overflow-hidden px-2 pb-14 md:px-20"
+      aria-live="polite"
+    >
+      {audioUnavailableMsg ? (
+        <div
+          data-stop-stage-click
+          className="flex h-full w-full flex-col items-center justify-center gap-4 text-center cursor-default"
+        >
+          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/75 backdrop-blur-xl">
+            <AlertCircle className="h-7 w-7" strokeWidth={1.6} />
+          </div>
+          <div className="text-2xl font-bold tracking-wide text-white md:text-3xl">
+            {audioUnavailableMsg || "找不到对应音源"}
+          </div>
+          <p className="max-w-md text-sm text-white/55">
+            请检查网络或平台账号，或尝试其他歌曲
+          </p>
+          <div className="mt-2 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onBack}
+              className="rounded-full bg-white/10 px-5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+            >
+              返回选歌
+            </button>
+            <button type="button" onClick={onBind}
+              className="rounded-full bg-white/90 px-5 py-2 text-xs font-bold text-[#0c101a] transition hover:bg-white"
+            >
+              绑定平台会员音源
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div ref={lyricsReelRef} className="relative flex w-full flex-col items-center gap-7 will-change-transform">
+          {preparedLyrics.length === 0 ? (
+            <div className="pt-[30vh] text-2xl font-semibold text-white/55">{hint}</div>
+          ) : (
+            preparedLyrics.map((line, lineIdx) => {
+              const isActive = lineIdx === activeLyricIdx;
+              const isNext = lineIdx === activeLyricIdx + 1;
+              return (
+                <button type="button"
+                  key={`${line.time}-${lineIdx}`}
+                  ref={(el) => {
+                    reelLineRefs.current[lineIdx] = el;
+                  }}
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    exitManualBrowse(false);
+                    onSeek(lineIdx);
+                  }}
+                  className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform cursor-pointer transition-opacity ${
+                    isActive
+                      ? "is-active pointer-events-auto"
+                      : isNext
+                      ? "is-next pointer-events-auto"
+                      : isBrowsingLyrics
+                      ? "pointer-events-auto hover:!opacity-95"
+                      : "pointer-events-auto"
+                  }`}
+                >
+                  <div className="text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
+                    {line.units.map((u, uIdx) =>
+                      u.type === "space" ? (
+                        <span
+                          key={uIdx}
+                          ref={(sp) => {
+                            if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
+                            unitSpanRefs.current[lineIdx][uIdx] = sp;
+                          }}
+                          className="kara-space"
+                          aria-hidden="true"
+                        >
+                          {" "}
+                        </span>
+                      ) : (
+                        <span
+                          key={uIdx}
+                          ref={(sp) => {
+                            if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
+                            unitSpanRefs.current[lineIdx][uIdx] = sp;
+                          }}
+                          className={`kara-unit ${u.type === "word" ? "is-latin" : ""}`}
+                          style={{ ["--fill" as string]: "0%" }}
+                        >
+                          <span className="kara-text">{u.text}</span>
+                        </span>
+                      )
+                    )}
+                  </div>
+
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

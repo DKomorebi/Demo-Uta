@@ -4,26 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
-  AlertCircle,
-  ArrowRight,
   ChevronLeft,
-  ChevronRight,
-  Disc3,
   Pause,
   Play,
-  Plus,
-  Search,
-  User,
-  X,
 } from "lucide-react";
 import { AuthModal } from "./AuthModal";
 import { CatalogModal, type CatalogTarget } from "./CatalogModal";
 import { FluidBackground } from "./FluidBackground";
 import { LibraryDrawer, type LibraryTab } from "./LibraryDrawer";
 import { PlatformSyncModal } from "./PlatformSyncModal";
+import { TrackNavigation } from "./TrackNavigation";
 import { PlayerControlDock } from "./PlayerControlDock";
 import {
-  countMoraWeight,
   extractAlbumPalette,
   formatTime,
   getProxiedCoverUrl,
@@ -31,37 +23,20 @@ import {
   type AlbumPalette,
 } from "@/lib/client-utils";
 import type {
-  AlbumMeta,
-  ArtistMeta,
-  FavoriteRecord,
-  HistoryRecord,
-  LyricLine,
-  PlatformAccountInfo,
-  PlaylistRecord,
   PlayMode,
   SongMeta,
-  TrackPayload,
-  UserProfile,
 } from "@/types/music";
 
+import { HomeActions } from "./HomeActions";
+import { SongSearch } from "./SongSearch";
+import { LyricsView } from "./LyricsView";
+import { useAudioPlayer } from "@/hooks/useAudioPlayer";
+import { useLibrary } from "@/hooks/useLibrary";
+import { useLyrics } from "@/hooks/useLyrics";
+import { useLyricTimeline } from "@/hooks/useLyricTimeline";
+
+import { lineLoop } from "@/lib/lyric-timeline";
 gsap.registerPlugin(useGSAP);
-
-interface KaraUnitModel {
-  type: "ruby" | "char" | "word" | "space";
-  text: string;
-  reading?: string;
-  pStart: number;
-  pEnd: number;
-  /** 可选：来自官方 YRC 的精确起止秒数 */
-  s?: number;
-  e?: number;
-}
-
-interface PreparedLyricLine extends LyricLine {
-  units: KaraUnitModel[];
-  totalWeight: number;
-  hasWordTiming: boolean;
-}
 
 const DEFAULT_PALETTE: AlbumPalette = {
   c1: [76, 138, 224],
@@ -69,80 +44,6 @@ const DEFAULT_PALETTE: AlbumPalette = {
   c3: [38, 72, 124],
   accent: [255, 217, 138],
 };
-
-function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
-  const vocal = rawLyrics.filter((l) => !l.isMeta && l.text.trim());
-  const source = vocal.length ? vocal : rawLyrics;
-  const segmentRe = /([A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*)|(\s+)|([\s\S])/g;
-
-  return source.map((line) => {
-    const tokens = line.tokens.length ? line.tokens : [{ t: line.text }];
-    const rawUnits: Array<{
-      type: KaraUnitModel["type"];
-      text: string;
-      reading?: string;
-      w: number;
-      s?: number;
-      e?: number;
-    }> = [];
-    let totalW = 0;
-    let hasWordTiming = false;
-
-    for (const tok of tokens) {
-      const hasTokTime = typeof tok.s === "number" && typeof tok.e === "number";
-      if (hasTokTime) hasWordTiming = true;
-
-      if (tok.r) {
-        const w = countMoraWeight(tok.r);
-        rawUnits.push({ type: "ruby", text: tok.t, reading: tok.r, w, s: tok.s, e: tok.e });
-        totalW += w;
-      } else {
-        const pieces: Array<{ type: KaraUnitModel["type"]; text: string; w: number }> = [];
-        let match: RegExpExecArray | null;
-        segmentRe.lastIndex = 0;
-        while ((match = segmentRe.exec(tok.t)) !== null) {
-          if (match[1]) {
-            const word = match[1];
-            pieces.push({ type: "word", text: word, w: Math.max(1.1, word.length * 0.48) });
-          } else if (match[2]) {
-            // 句中空格给予停顿权重，减小无 YRC 时的停顿偏移
-            pieces.push({ type: "space", text: " ", w: 0.72 });
-          } else if (match[3]) {
-            const ch = match[3];
-            // 逗号、顿号、长音符给予更高停顿/拖音权重
-            const extraPause = /[、,，。．！？!?]/.test(ch) ? 1.35 : ch === "ー" ? 1.45 : countMoraWeight(ch);
-            pieces.push({ type: "char", text: ch, w: extraPause });
-          }
-        }
-        const pieceSum = Math.max(0.01, pieces.reduce((acc, p) => acc + p.w, 0));
-        let subAcc = 0;
-        for (const p of pieces) {
-          let s: number | undefined;
-          let e: number | undefined;
-          if (hasTokTime) {
-            const span = Math.max(0.04, tok.e! - tok.s!);
-            s = tok.s! + (subAcc / pieceSum) * span;
-            e = tok.s! + ((subAcc + p.w) / pieceSum) * span;
-          }
-          subAcc += p.w;
-          rawUnits.push({ ...p, s, e });
-          totalW += p.w;
-        }
-      }
-    }
-
-    const safeTotal = Math.max(1, totalW);
-    let acc = 0;
-    const units: KaraUnitModel[] = rawUnits.map((u) => {
-      const pStart = acc / safeTotal;
-      acc += u.w;
-      const pEnd = acc / safeTotal;
-      return { type: u.type, text: u.text, reading: u.reading, pStart, pEnd, s: u.s, e: u.e };
-    });
-
-    return { ...line, units, totalWeight: safeTotal, hasWordTiming };
-  });
-}
 
 export function UtabiApp() {
   const appRootRef = useRef<HTMLDivElement | null>(null);
@@ -154,10 +55,6 @@ export function UtabiApp() {
   const flipGhostRef = useRef<HTMLDivElement | null>(null);
   const flipGhostImgRef = useRef<HTMLImageElement | null>(null);
   const metaGroupRef = useRef<HTMLElement | null>(null);
-  const lyricsViewportRef = useRef<HTMLElement | null>(null);
-  const lyricsReelRef = useRef<HTMLDivElement | null>(null);
-  const reelLineRefs = useRef<Array<HTMLElement | null>>([]);
-  const unitSpanRefs = useRef<Array<Array<HTMLSpanElement | null>>>([]);
 
   const playbackToastRef = useRef<HTMLDivElement | null>(null);
   const progressHitRef = useRef<HTMLDivElement | null>(null);
@@ -165,7 +62,6 @@ export function UtabiApp() {
   const progressThumbRef = useRef<HTMLDivElement | null>(null);
   const progressTipRef = useRef<HTMLDivElement | null>(null);
   const clockRef = useRef<HTMLSpanElement | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // 视图与过渡状态
   const [view, setView] = useState<"hero" | "player">("hero");
@@ -185,24 +81,10 @@ export function UtabiApp() {
   // 精选曲单与多维搜索状态
   const [featuredSongs, setFeaturedSongs] = useState<SongMeta[]>([]);
   const [focusedHeroIdx, setFocusedHeroIdx] = useState(0);
-  const [heroQuery, setHeroQuery] = useState("");
-  const [heroResults, setHeroResults] = useState<SongMeta[]>([]);
-  const [heroArtists, setHeroArtists] = useState<ArtistMeta[]>([]);
-  const [heroAlbums, setHeroAlbums] = useState<AlbumMeta[]>([]);
   const [heroResultsOpen, setHeroResultsOpen] = useState(false);
-  const [heroSearching, setHeroSearching] = useState(false);
-  const [searchHovered, setSearchHovered] = useState(false);
-  const [searchFocused, setSearchFocused] = useState(false);
   const heroSearchInputRef = useRef<HTMLInputElement | null>(null);
   const heroCarouselRef = useRef<HTMLDivElement | null>(null);
 
-  // 播放页滚轮自由浏览歌词状态（3.5s 无操作自动回到当前歌词）
-  const manualBrowseRef = useRef<{ active: boolean; currentY: number; timer: number | null }>({
-    active: false,
-    currentY: 0,
-    timer: null,
-  });
-  const [isBrowsingLyrics, setIsBrowsingLyrics] = useState(false);
 
   // 播放模式（列表循环 / 单曲循环 / 随机播放）
   const [playMode, setPlayMode] = useState<PlayMode>("list");
@@ -213,79 +95,29 @@ export function UtabiApp() {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [catalogTarget, setCatalogTarget] = useState<CatalogTarget>(null);
 
-  // 高精度音频平滑时钟锚点（消除 HTML5 audio.currentTime 250ms 跳变）
-  const audioClockAnchorRef = useRef({ rawAudioSec: 0, perfMs: 0 });
-
   // 播放状态
   const [playlist, setPlaylist] = useState<SongMeta[]>([]);
   const playlistRef = useRef<SongMeta[]>([]);
   const currentIndexRef = useRef(0);
-  const [currentTrack, setCurrentTrack] = useState<SongMeta | null>(null);
-  const [statusHint, setStatusHint] = useState("");
-  const [preparedLyrics, setPreparedLyrics] = useState<PreparedLyricLine[]>([]);
-  const lyricsRef = useRef<PreparedLyricLine[]>([]);
-  const activeLyricIdxRef = useRef(-1);
-  const [activeLyricIdx, setActiveLyricIdx] = useState(-1);
 
   const [albumCoverUrl, setAlbumCoverUrl] = useState("");
   const [albumPalette, setAlbumPalette] = useState<AlbumPalette>(DEFAULT_PALETTE);
   const [toastPlaying, setToastPlaying] = useState(true);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [audioUnavailable, setAudioUnavailable] = useState(false);
-  const [audioUnavailableMsg, setAudioUnavailableMsg] = useState("");
-
-  const isPlayingRef = useRef(false);
-  const hasAudioRef = useRef(false);
-  const durationRef = useRef(240);
-  const isDraggingRef = useRef(false);
-  const dragPreviewSecRef = useRef(0);
-  const companionAnchorPerfRef = useRef(0);
-  const companionAnchorSecRef = useRef(0);
-
-  // Web Audio 与指针实时数据
-  const bassRef = useRef(0);
-  const highRef = useRef(0);
   const pointerRef = useRef({ x: 0.5, y: 0.4 });
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const freqDataRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
-  const audioConnectedRef = useRef(false);
-
   // 播放页右下角集成控制面板 & 音量
   const [dockOpen, setDockOpen] = useState(false);
-  const [volume, setVolume] = useState(1);
+  const closeDock = useCallback(() => setDockOpen(false), []);
 
   // Hero 悬停壁纸双缓冲
   const heroHoverSlotRef = useRef<"a" | "b">("a");
   const lastHeroHoverUrlRef = useRef("");
 
-  // 用户系统与 Prisma 数据
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [favorites, setFavorites] = useState<FavoriteRecord[]>([]);
-  const [playlists, setPlaylists] = useState<PlaylistRecord[]>([]);
-  const [history, setHistory] = useState<HistoryRecord[]>([]);
-  const [platformAccounts, setPlatformAccounts] = useState<PlatformAccountInfo[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<LibraryTab>("favorites");
-
-  const favoriteIds = useMemo(() => new Set(favorites.map((f) => f.songId)), [favorites]);
-  const isCurrentFavorite = currentTrack ? favoriteIds.has(currentTrack.id) : false;
-  const hasActivePlayback = Boolean(currentTrack && !audioUnavailable);
-
-  // 有歌曲播放时：当前歌曲置为首位，其余顺延后移、最后一首自然挤出（总计保持 8 首）
-  const displayHeroSongs = useMemo(() => {
-    if (!hasActivePlayback || !currentTrack) return featuredSongs.slice(0, 8);
-    const others = featuredSongs.filter((s) => s.id !== currentTrack.id).slice(0, 7);
-    return [currentTrack, ...others];
-  }, [hasActivePlayback, currentTrack, featuredSongs]);
 
   useEffect(() => {
     playlistRef.current = playlist;
   }, [playlist]);
-
-  useEffect(() => {
-    lyricsRef.current = preparedLyrics;
-  }, [preparedLyrics]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -297,36 +129,6 @@ export function UtabiApp() {
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-
-  // ==================== 加载用户会话与 Prisma 个人曲库 ====================
-  const refreshUserLibrary = useCallback(async () => {
-    try {
-      const [favRes, plRes, hisRes, platRes] = await Promise.all([
-        fetch("/api/favorites"),
-        fetch("/api/playlists"),
-        fetch("/api/history"),
-        fetch("/api/platforms"),
-      ]);
-      if (favRes.ok) setFavorites((await favRes.json()).items || []);
-      if (plRes.ok) setPlaylists((await plRes.json()).items || []);
-      if (hisRes.ok) setHistory((await hisRes.json()).items || []);
-      if (platRes.ok) setPlatformAccounts((await platRes.json()).items || []);
-    } catch {
-      // 忽略瞬时波动
-    }
-  }, []);
-
-  useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.user) {
-          setUser(d.user);
-          refreshUserLibrary();
-        }
-      })
-      .catch(() => {});
-  }, [refreshUserLibrary]);
 
   // ==================== Hero 伪 PS5 悬停壁纸双缓冲 ====================
   const updateHeroHoverWallpaper = useCallback((rawCover?: string) => {
@@ -353,15 +155,15 @@ export function UtabiApp() {
   }, []);
 
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume;
-  }, [volume]);
-
-  useEffect(() => {
     playModeRef.current = playMode;
   }, [playMode]);
 
+  const featuredRequest = useRef<AbortController | null>(null);
   const loadFeaturedSongs = useCallback(() => {
-    fetch("/api/featured", { cache: "no-store" })
+    featuredRequest.current?.abort();
+    const controller = new AbortController();
+    featuredRequest.current = controller;
+    fetch("/api/featured", { cache: "no-store", signal: controller.signal })
       .then((r) => r.json())
       .then((d) => {
         const items = (d.items || []) as SongMeta[];
@@ -373,6 +175,7 @@ export function UtabiApp() {
 
   useEffect(() => {
     loadFeaturedSongs();
+    return () => featuredRequest.current?.abort();
   }, [loadFeaturedSongs]);
 
   const applyCoverPalette = useCallback((rawCover?: string) => {
@@ -392,6 +195,7 @@ export function UtabiApp() {
       document.documentElement.style.setProperty("--accent-glow", `rgba(${ar}, ${ag}, ${ab}, 0.52)`);
     };
     img.src = proxied;
+    return () => { img.onload = null; };
   }, []);
 
   // ==================== GSAP 初始化与 Context-Safe 动画 ====================
@@ -407,6 +211,51 @@ export function UtabiApp() {
     },
     { scope: appRootRef }
   );
+
+  // ==================== 顶层 z-[70] 瞬态单图标播放/暂停反馈 ====================
+  const flashPlaybackToast = contextSafe((playing: boolean) => {
+    if (viewRef.current !== "player" || !playbackToastRef.current) return;
+    setToastPlaying(playing);
+    const el = playbackToastRef.current;
+    gsap.killTweensOf(el);
+    if (reduceMotionRef.current) {
+      gsap.fromTo(el, { autoAlpha: 0.94 }, { autoAlpha: 0, duration: 0.4 });
+      return;
+    }
+    gsap
+      .timeline()
+      .fromTo(el, { scale: 0.78, autoAlpha: 0 }, { scale: 1, autoAlpha: 0.96, duration: 0.16, ease: "power2.out" })
+      .to(el, { scale: 1.16, autoAlpha: 0, duration: 0.34, delay: 0.14, ease: "power2.in" });
+  });
+
+  const library = useLibrary();
+  const { user, setUser, favorites, playlists, history, platformAccounts, favoriteIds,
+    refreshUserLibrary, handleDeletePlaylist, handleAddTrackToPlaylist,
+    handleRemoveSongFromPlaylist, handleClearHistory } = library;
+  const player = useAudioPlayer(library.recordPlayback, flashPlaybackToast);
+  const { audioRef, isPlaying, audioUnavailableMsg, statusHint, getCurrentSec, startPlayback,
+    togglePlayPause, loadTrackAndPlay, currentTrack, durationRef, isDraggingRef, dragPreviewSecRef,
+    volume, setVolume, bassRef, highRef } = player;
+  const audioUnavailable = Boolean(audioUnavailableMsg);
+  const lyrics = useLyrics(player.lyricsId);
+  const { preparedLyrics } = lyrics;
+  const isCurrentFavorite = currentTrack ? favoriteIds.has(currentTrack.id) : false;
+  const hasActivePlayback = Boolean(currentTrack && !audioUnavailable);
+
+  useEffect(() => {
+    if (currentTrack?.cover) return applyCoverPalette(currentTrack.cover);
+    setAlbumCoverUrl("");
+    setAlbumPalette(DEFAULT_PALETTE);
+    for (const key of ["--accent-lit", "--accent-soft", "--accent-glow"]) {
+      document.documentElement.style.removeProperty(key);
+    }
+  }, [currentTrack?.cover, applyCoverPalette]);
+  // 有歌曲播放时：当前歌曲置为首位，其余顺延后移、最后一首自然挤出（总计保持 8 首）
+  const displayHeroSongs = useMemo(() => {
+    if (!hasActivePlayback || !currentTrack) return featuredSongs.slice(0, 8);
+    const others = featuredSongs.filter((s) => s.id !== currentTrack.id).slice(0, 7);
+    return [currentTrack, ...others];
+  }, [hasActivePlayback, currentTrack, featuredSongs]);
 
   // 首页歌曲栏顺延与首位高亮入场动效（当前歌曲置顶，其余向后顺延）
   useGSAP(
@@ -430,200 +279,6 @@ export function UtabiApp() {
     { dependencies: [currentTrack?.id, hasActivePlayback], scope: appRootRef }
   );
 
-  // ==================== Web Audio API 实时频谱 ====================
-  const ensureAudioAnalyser = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audioConnectedRef.current) {
-      if (audioCtxRef.current?.state === "suspended") audioCtxRef.current.resume().catch(() => {});
-      return;
-    }
-    try {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = new Ctx();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.82;
-      const src = ctx.createMediaElementSource(audio);
-      src.connect(analyser);
-      analyser.connect(ctx.destination);
-      audioCtxRef.current = ctx;
-      analyserRef.current = analyser;
-      freqDataRef.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-      audioConnectedRef.current = true;
-    } catch {
-      // 降级包络
-    }
-  }, []);
-
-  // ==================== GSAP 连续垂直平滑滚动歌词与 Mora KTV 逐字扫光 ====================
-  const resetLineSweep = useCallback((lineIdx: number, fillPct: string) => {
-    const units = unitSpanRefs.current[lineIdx];
-    if (!units) return;
-    for (const span of units) {
-      if (!span) continue;
-      span.style.setProperty("--fill", fillPct);
-      span.classList.remove("is-singing");
-    }
-  }, []);
-
-  const scrollReelTo = useCallback(
-    (nextIdx: number, animate = true) => {
-      const reel = lyricsReelRef.current;
-      const viewport = lyricsViewportRef.current;
-      const lines = reelLineRefs.current;
-      if (!reel || !viewport || !lines.length || nextIdx < 0 || nextIdx >= lines.length) return;
-
-      const prevIdx = activeLyricIdxRef.current;
-      activeLyricIdxRef.current = nextIdx;
-      setActiveLyricIdx(nextIdx);
-
-      lines.forEach((_, i) => {
-        if (i < nextIdx) resetLineSweep(i, "100%");
-        else if (i > nextIdx) resetLineSweep(i, "0%");
-      });
-
-      const activeEl = lines[nextIdx];
-      if (!activeEl) return;
-      const vpH = viewport.clientHeight || window.innerHeight * 0.68;
-      const targetCenterY = vpH * 0.41;
-      const lineCenterY = activeEl.offsetTop + activeEl.offsetHeight * 0.5;
-      const targetReelY = targetCenterY - lineCenterY;
-
-      const dur = animate && !reduceMotionRef.current ? 0.66 : 0;
-
-      // 若用户正在用滚轮自由浏览其他歌词，不强行抢回滚动位置
-      if (!manualBrowseRef.current.active) {
-        manualBrowseRef.current.currentY = targetReelY;
-        gsap.to(reel, { y: targetReelY, duration: dur, ease: "power3.out", overwrite: "auto" });
-
-        lines.forEach((el, i) => {
-          if (!el) return;
-          if (i === nextIdx) {
-            gsap.to(el, { scale: 1, autoAlpha: 1, duration: dur ? 0.6 : 0, ease: "power3.out", overwrite: "auto" });
-          } else if (i === nextIdx + 1) {
-            gsap.to(el, { scale: 0.68, autoAlpha: 0.56, duration: dur ? 0.62 : 0, ease: "power3.out", overwrite: "auto" });
-          } else if (i === prevIdx || i === nextIdx - 1) {
-            gsap.to(el, { scale: 0.84, autoAlpha: 0, duration: dur ? 0.44 : 0, ease: "power2.out", overwrite: "auto" });
-          } else {
-            gsap.set(el, { scale: 0.72, autoAlpha: 0 });
-          }
-        });
-      }
-    },
-    [resetLineSweep]
-  );
-
-  const exitManualBrowse = useCallback(
-    (animate = true) => {
-      if (manualBrowseRef.current.timer !== null) {
-        window.clearTimeout(manualBrowseRef.current.timer);
-        manualBrowseRef.current.timer = null;
-      }
-      if (!manualBrowseRef.current.active) return;
-      manualBrowseRef.current.active = false;
-      setIsBrowsingLyrics(false);
-      if (activeLyricIdxRef.current >= 0) {
-        scrollReelTo(activeLyricIdxRef.current, animate);
-      }
-    },
-    [scrollReelTo]
-  );
-
-  const handleLyricsWheel = useCallback(
-    (e: React.WheelEvent<HTMLElement>) => {
-      const reel = lyricsReelRef.current;
-      const viewport = lyricsViewportRef.current;
-      const lines = reelLineRefs.current;
-      if (!reel || !viewport || !lines.length || audioUnavailable) return;
-
-      e.stopPropagation();
-      const vpH = viewport.clientHeight || window.innerHeight * 0.68;
-      const maxScrollY = vpH * 0.42;
-      const lastEl = lines[lines.length - 1];
-      const minScrollY = lastEl ? vpH * 0.42 - (lastEl.offsetTop + lastEl.offsetHeight * 0.5) : -vpH;
-
-      const wasActive = manualBrowseRef.current.active;
-      manualBrowseRef.current.active = true;
-      if (!wasActive) {
-        setIsBrowsingLyrics(true);
-        // 展开所有歌词以便上下自由浏览
-        lines.forEach((el, i) => {
-          if (!el) return;
-          const isCur = i === activeLyricIdxRef.current;
-          gsap.to(el, {
-            scale: isCur ? 1 : 0.84,
-            autoAlpha: isCur ? 1 : 0.62,
-            duration: 0.34,
-            ease: "power2.out",
-            overwrite: "auto",
-          });
-        });
-      }
-
-      const nextY = Math.max(minScrollY, Math.min(maxScrollY, manualBrowseRef.current.currentY - e.deltaY * 0.92));
-      manualBrowseRef.current.currentY = nextY;
-      gsap.to(reel, { y: nextY, duration: 0.28, ease: "power2.out", overwrite: "auto" });
-
-      if (manualBrowseRef.current.timer !== null) {
-        window.clearTimeout(manualBrowseRef.current.timer);
-      }
-      manualBrowseRef.current.timer = window.setTimeout(() => {
-        exitManualBrowse(true);
-      }, 3500);
-    },
-    [audioUnavailable, exitManualBrowse]
-  );
-
-  const updateKtvSweep = useCallback((curSec: number, lineIdx: number) => {
-    const lines = lyricsRef.current;
-    const item = lines[lineIdx];
-    const spans = unitSpanRefs.current[lineIdx];
-    if (!item || !spans) return;
-
-    // 1. 若有官方 YRC 逐字精确时间戳，按每字真实起止时间驱动（句中停顿与长音零偏移）
-    if (item.hasWordTiming) {
-      item.units.forEach((u, idx) => {
-        const span = spans[idx];
-        if (!span) return;
-        const s = u.s ?? item.time;
-        const e = u.e ?? s + 0.25;
-        const localP = Math.min(1, Math.max(0, (curSec - s) / Math.max(0.04, e - s)));
-        span.style.setProperty("--fill", `${(localP * 100).toFixed(1)}%`);
-        const singing = u.type !== "space" && localP > 0.02 && localP < 0.98;
-        if (singing !== span.classList.contains("is-singing")) {
-          span.classList.toggle("is-singing", singing);
-        }
-      });
-      return;
-    }
-
-    // 2. 无 YRC 时：结合行时长与音拍权重估算实际演唱区间
-    const nextLine = lines[lineIdx + 1];
-    const rawSpan =
-      item.duration && item.duration > 0.4
-        ? item.duration
-        : nextLine
-        ? Math.max(0.45, nextLine.time - item.time)
-        : Math.min(7.5, Math.max(2.5, durationRef.current - item.time));
-    const estimatedSingSec = Math.max(1.1, item.totalWeight * 0.27);
-    const vocalSpan = Math.max(0.55, Math.min(rawSpan * 0.92, Math.max(estimatedSingSec, rawSpan * 0.62)));
-    const lineProgress = Math.min(1, Math.max(0, (curSec - item.time) / vocalSpan));
-
-    item.units.forEach((u, idx) => {
-      const span = spans[idx];
-      if (!span) return;
-      const spanW = Math.max(0.0001, u.pEnd - u.pStart);
-      const localP = Math.min(1, Math.max(0, (lineProgress - u.pStart) / spanW));
-      span.style.setProperty("--fill", `${(localP * 100).toFixed(1)}%`);
-      const singing = u.type !== "space" && localP > 0.02 && localP < 0.98;
-      if (singing !== span.classList.contains("is-singing")) {
-        span.classList.toggle("is-singing", singing);
-      }
-    });
-  }, []);
-
   const setProgressVisual = useCallback((sec: number) => {
     const total = durationRef.current > 0 ? durationRef.current : 1;
     const ratio = Math.min(1, Math.max(0, sec / total));
@@ -634,255 +289,13 @@ export function UtabiApp() {
     if (clockRef.current) clockRef.current.textContent = `${formatTime(sec)} / ${formatTime(total)}`;
   }, []);
 
-  const getCurrentSec = useCallback(() => {
-    if (isDraggingRef.current) return dragPreviewSecRef.current;
-    if (hasAudioRef.current && audioRef.current) {
-      const raw = audioRef.current.currentTime || 0;
-      const anchor = audioClockAnchorRef.current;
-      const now = performance.now();
-      if (!isPlayingRef.current) {
-        anchor.rawAudioSec = raw;
-        anchor.perfMs = now;
-        return raw;
-      }
-      // 当浏览器推进了 audio.currentTime 或发生跳跃时重设锚点，帧间做平滑毫秒插值
-      if (Math.abs(raw - anchor.rawAudioSec) > 0.001) {
-        anchor.rawAudioSec = raw;
-        anchor.perfMs = now;
-        return raw;
-      }
-      const extra = Math.min(0.28, Math.max(0, (now - anchor.perfMs) / 1000));
-      return Math.min(durationRef.current || raw + extra, raw + extra);
-    }
-    if (!isPlayingRef.current) return companionAnchorSecRef.current;
-    const dt = (performance.now() - companionAnchorPerfRef.current) / 1000;
-    return Math.min(durationRef.current, companionAnchorSecRef.current + dt);
-  }, []);
-
-  const syncLyricsFrame = useCallback(
-    (curSec: number, forceJump = false) => {
-      setProgressVisual(curSec);
-      const lines = lyricsRef.current;
-      if (!lines.length) return;
-
-      let nextIdx = 0;
-      for (let i = 0; i < lines.length; i++) {
-        if (curSec + 0.08 >= lines[i].time) nextIdx = i;
-        else break;
-      }
-
-      if (nextIdx !== activeLyricIdxRef.current || forceJump) {
-        scrollReelTo(nextIdx, !forceJump);
-      }
-
-      if (curSec + 0.08 >= lines[nextIdx].time) {
-        updateKtvSweep(curSec, nextIdx);
-      } else {
-        resetLineSweep(nextIdx, "0%");
-      }
-    },
-    [resetLineSweep, scrollReelTo, setProgressVisual, updateKtvSweep]
-  );
-
-  const seekToSec = useCallback(
-    (targetSec: number) => {
-      const clamped = Math.max(0, Math.min(durationRef.current || 300, targetSec));
-      audioClockAnchorRef.current = { rawAudioSec: clamped, perfMs: performance.now() };
-      if (hasAudioRef.current && audioRef.current) {
-        audioRef.current.currentTime = clamped;
-      } else {
-        companionAnchorSecRef.current = clamped;
-        companionAnchorPerfRef.current = performance.now();
-      }
-      syncLyricsFrame(clamped, true);
-    },
-    [syncLyricsFrame]
-  );
-
-  // ==================== 顶层 z-[70] 瞬态单图标播放/暂停反馈 ====================
-  const flashPlaybackToast = contextSafe((playing: boolean) => {
-    if (viewRef.current !== "player" || !playbackToastRef.current) return;
-    setToastPlaying(playing);
-    const el = playbackToastRef.current;
-    gsap.killTweensOf(el);
-    if (reduceMotionRef.current) {
-      gsap.fromTo(el, { autoAlpha: 0.94 }, { autoAlpha: 0, duration: 0.4 });
-      return;
-    }
-    gsap
-      .timeline()
-      .fromTo(el, { scale: 0.78, autoAlpha: 0 }, { scale: 1, autoAlpha: 0.96, duration: 0.16, ease: "power2.out" })
-      .to(el, { scale: 1.16, autoAlpha: 0, duration: 0.34, delay: 0.14, ease: "power2.in" });
-  });
-
-  const startPlayback = useCallback(
-    (showFeedback = true) => {
-      if (!hasAudioRef.current || !audioRef.current) {
-        isPlayingRef.current = false;
-        setIsPlaying(false);
-        setStatusHint(audioUnavailableMsg || "找不到对应音源");
-        return;
-      }
-      ensureAudioAnalyser();
-      audioRef.current
-        .play()
-        .then(() => {
-          isPlayingRef.current = true;
-          setIsPlaying(true);
-          if (showFeedback) flashPlaybackToast(true);
-        })
-        .catch(() => {
-          isPlayingRef.current = false;
-          setIsPlaying(false);
-        });
-    },
-    [audioUnavailableMsg, ensureAudioAnalyser, flashPlaybackToast]
-  );
-
-  const pausePlayback = useCallback(
-    (showFeedback = true) => {
-      if (hasAudioRef.current && audioRef.current) {
-        audioRef.current.pause();
-      } else if (isPlayingRef.current) {
-        companionAnchorSecRef.current = getCurrentSec();
-      }
-      isPlayingRef.current = false;
-      setIsPlaying(false);
-      if (showFeedback) flashPlaybackToast(false);
-    },
-    [flashPlaybackToast, getCurrentSec]
-  );
-
-  const togglePlayPause = useCallback(() => {
-    if (!hasAudioRef.current) {
-      setStatusHint(audioUnavailableMsg || "找不到对应音源");
-      return;
-    }
-    if (isPlayingRef.current) pausePlayback(true);
-    else startPlayback(true);
-  }, [audioUnavailableMsg, pausePlayback, startPlayback]);
-
-  // ==================== 曲目加载 + 自动记录播放历史 ====================
-  const loadSeqRef = useRef(0);
-
-  const loadTrackAndPlay = useCallback(
-    async (songMeta: SongMeta, autoPlay = true) => {
-      const seq = ++loadSeqRef.current;
-      pausePlayback(false);
-
-      setCurrentTrack(songMeta);
-      setStatusHint("");
-      setAudioUnavailable(false);
-      setAudioUnavailableMsg("");
-      durationRef.current = songMeta.duration ? songMeta.duration / 1000 : 240;
-      companionAnchorSecRef.current = 0;
-      companionAnchorPerfRef.current = performance.now();
-      setProgressVisual(0);
-
-      if (songMeta.cover) applyCoverPalette(songMeta.cover);
-
-      try {
-        const qs = new URLSearchParams({
-          name: songMeta.name,
-          artists: songMeta.artists,
-          album: songMeta.album || "",
-          cover: songMeta.cover || "",
-        });
-        const resp = await fetch(`/api/track/${encodeURIComponent(songMeta.id)}?${qs.toString()}`);
-        const data = (await resp.json()) as TrackPayload;
-        if (seq !== loadSeqRef.current) return;
-
-        const rawTrack = data.track || songMeta;
-        const track: SongMeta = {
-          ...rawTrack,
-          name: rawTrack.name || songMeta.name,
-          artists: rawTrack.artists || songMeta.artists,
-          album: rawTrack.album || songMeta.album || "",
-          cover: rawTrack.cover || songMeta.cover || "",
-        };
-        setCurrentTrack(track);
-
-        const resolvedCover = track.coverProxy || track.cover || songMeta.cover || "";
-        if (resolvedCover) applyCoverPalette(resolvedCover);
-
-        if (track.duration) {
-          durationRef.current = track.duration / 1000;
-          setProgressVisual(0);
-        }
-
-        const prepped = prepareLyrics(data.lyrics || []);
-        reelLineRefs.current = [];
-        unitSpanRefs.current = [];
-        activeLyricIdxRef.current = -1;
-        setActiveLyricIdx(-1);
-        setPreparedLyrics(prepped);
-
-        if (!track.duration && prepped.length) {
-          durationRef.current = prepped[prepped.length - 1].time + 16;
-        }
-
-        const audioInfo = data.audio;
-        if (audioInfo?.playable && audioInfo.audioUrl && audioRef.current) {
-          hasAudioRef.current = true;
-          setAudioUnavailable(false);
-          setAudioUnavailableMsg("");
-          audioRef.current.src = audioInfo.audioUrl;
-          setStatusHint("");
-          if (autoPlay) startPlayback(false);
-        } else {
-          hasAudioRef.current = false;
-          isPlayingRef.current = false;
-          setIsPlaying(false);
-          if (audioRef.current) {
-            audioRef.current.pause();
-            audioRef.current.removeAttribute("src");
-            audioRef.current.load();
-          }
-          const msg = audioInfo?.message || "找不到对应音源";
-          setAudioUnavailable(true);
-          setAudioUnavailableMsg(msg);
-          setStatusHint(msg);
-        }
-
-        fetch("/api/history", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            songId: track.id,
-            name: track.name,
-            artists: track.artists,
-            album: track.album,
-            cover: track.cover || songMeta.cover || "",
-            duration: track.duration || songMeta.duration || 0,
-          }),
-        })
-          .then((r) => {
-            if (r.status === 201) refreshUserLibrary();
-          })
-          .catch(() => {});
-      } catch {
-        if (seq !== loadSeqRef.current) return;
-        hasAudioRef.current = false;
-        isPlayingRef.current = false;
-        setIsPlaying(false);
-        setAudioUnavailable(true);
-        setAudioUnavailableMsg("找不到对应音源");
-        setStatusHint("网络波动，找不到对应音源");
-      }
-    },
-    [applyCoverPalette, pausePlayback, refreshUserLibrary, setProgressVisual, startPlayback]
-  );
-
-  useEffect(() => {
-    if (!preparedLyrics.length) return;
-    const raf = requestAnimationFrame(() => {
-      const els = reelLineRefs.current.filter(Boolean) as HTMLElement[];
-      if (els.length) gsap.set(els, { scale: 0.72, autoAlpha: 0 });
-      syncLyricsFrame(getCurrentSec(), true);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [preparedLyrics, getCurrentSec, syncLyricsFrame]);
-
+  const timeline = useLyricTimeline(preparedLyrics, player, view === "player", reduceMotionRef, setProgressVisual);
+  const { activeLyricIdxRef, scrollReelTo, syncLyricsFrame } = timeline;
+  const seekToSec = useCallback((sec: number) => {
+    player.seek(sec);
+    syncLyricsFrame(getCurrentSec(), true);
+  }, [player.seek, syncLyricsFrame, getCurrentSec]);
+  useEffect(() => { setProgressVisual(getCurrentSec()); }, [currentTrack, setProgressVisual, getCurrentSec]);
   // ==================== 双向对称 GSAP 仪式感空间转场 ====================
   const transitionToPlayer = contextSafe((songMeta: SongMeta, queue: SongMeta[], index: number, sourceImgEl?: HTMLImageElement | null) => {
     if (transitioningRef.current) return;
@@ -890,13 +303,16 @@ export function UtabiApp() {
     playlistRef.current = queue;
     currentIndexRef.current = index;
 
-    if (songMeta.cover) applyCoverPalette(songMeta.cover);
-    loadTrackAndPlay(songMeta, true);
+    void loadTrackAndPlay(songMeta, true);
+    showPlayer(songMeta, sourceImgEl);
+  });
 
-    if (viewRef.current === "player") return;
+  const showPlayer = contextSafe((songMeta: SongMeta, sourceImgEl?: HTMLImageElement | null) => {
+    if (viewRef.current === "player" || transitioningRef.current) return;
 
     transitioningRef.current = true;
     viewRef.current = "player";
+    setDockOpen(false);
     setView("player");
     setHeroResultsOpen(false);
 
@@ -968,83 +384,11 @@ export function UtabiApp() {
         0.34
       )
       .fromTo(
-        lyricsViewportRef.current,
+        timeline.lyricsViewportRef.current,
         { y: 26, autoAlpha: 0 },
         { y: 0, autoAlpha: 1, duration: 0.58, ease: "power3.out" },
         0.36
       );
-  });
-
-  // 点击首页左下角旋转唱片无缝返回播放页（不中断当前播放进度）
-  const resumePlayerFromMiniDisc = contextSafe((sourceEl?: HTMLElement | null) => {
-    if (viewRef.current === "player" || transitioningRef.current || !currentTrack) return;
-
-    transitioningRef.current = true;
-    viewRef.current = "player";
-    setView("player");
-    setHeroResultsOpen(false);
-
-    if (reduceMotionRef.current) {
-      gsap.set([heroStageRef.current, heroBgRef.current], { autoAlpha: 0, pointerEvents: "none" });
-      gsap.set(playerStageRef.current, { y: 0, scale: 1, autoAlpha: 1, pointerEvents: "auto" });
-      transitioningRef.current = false;
-      return;
-    }
-
-    const tl = gsap.timeline({
-      onComplete: () => {
-        transitioningRef.current = false;
-        if (activeLyricIdxRef.current >= 0) scrollReelTo(activeLyricIdxRef.current, false);
-      },
-    });
-
-    if (sourceEl && flipGhostRef.current && flipGhostImgRef.current) {
-      const rect = sourceEl.getBoundingClientRect();
-      flipGhostImgRef.current.src = getProxiedCoverUrl(currentTrack.cover) || makeFallbackCover(currentTrack.name);
-      gsap.set(flipGhostRef.current, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-        x: 0,
-        y: 0,
-        scale: 1,
-        borderRadius: 999,
-        filter: "blur(0px)",
-        autoAlpha: 0.92,
-      });
-
-      tl.to(
-        flipGhostRef.current,
-        {
-          x: window.innerWidth * 0.5 - (rect.left + rect.width * 0.5),
-          y: window.innerHeight * 0.48 - (rect.top + rect.height * 0.5),
-          scale: 5.2,
-          autoAlpha: 0,
-          filter: "blur(34px)",
-          duration: 0.72,
-          ease: "expo.inOut",
-        },
-        0
-      );
-    }
-
-    tl.to(
-      heroStageRef.current,
-      {
-        scale: 0.94,
-        autoAlpha: 0,
-        duration: 0.38,
-        ease: "power3.inOut",
-        onComplete: () => {
-          if (heroStageRef.current) heroStageRef.current.style.pointerEvents = "none";
-        },
-      },
-      0
-    )
-      .to(heroBgRef.current, { autoAlpha: 0, duration: 0.68, ease: "power2.inOut" }, 0.08)
-      .set(playerStageRef.current, { y: 0, scale: 1, pointerEvents: "auto" }, 0.24)
-      .fromTo(playerStageRef.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.44, ease: "power2.out" }, 0.24);
   });
 
   const transitionBackToHero = contextSafe(() => {
@@ -1124,6 +468,16 @@ export function UtabiApp() {
     },
     [loadTrackAndPlay, seekToSec, startPlayback]
   );
+
+  const dockQueue = playlist.length ? playlist : featuredSongs;
+  function selectDockTrack(song: SongMeta, index: number) {
+    if (!playlist.length) {
+      setPlaylist(dockQueue);
+      playlistRef.current = dockQueue;
+    }
+    currentIndexRef.current = index;
+    void loadTrackAndPlay(song);
+  }
 
   const cyclePlayMode = useCallback(() => {
     setPlayMode((prev) => (prev === "list" ? "single" : prev === "single" ? "shuffle" : "list"));
@@ -1211,43 +565,6 @@ export function UtabiApp() {
     }
   };
 
-  // ==================== 主 RAF 循环 ====================
-  useEffect(() => {
-    let rafId = 0;
-    const loop = (nowMs: number) => {
-      const nowSec = nowMs * 0.001;
-      if (analyserRef.current && freqDataRef.current && isPlayingRef.current && hasAudioRef.current) {
-        analyserRef.current.getByteFrequencyData(freqDataRef.current);
-        let b = 0;
-        for (let i = 0; i < 10; i++) b += freqDataRef.current[i];
-        let h = 0;
-        for (let i = 14; i < 56; i++) h += freqDataRef.current[i];
-        bassRef.current += (Math.min(1, b / (10 * 230)) - bassRef.current) * 0.22;
-        highRef.current += (Math.min(1, h / (42 * 195)) - highRef.current) * 0.18;
-      } else if (isPlayingRef.current) {
-        const sb = 0.22 + 0.12 * Math.sin(nowSec * 2.5);
-        const sh = 0.15 + 0.07 * Math.cos(nowSec * 3.2);
-        bassRef.current += (sb - bassRef.current) * 0.1;
-        highRef.current += (sh - highRef.current) * 0.1;
-      } else {
-        bassRef.current += (0.07 - bassRef.current) * 0.06;
-        highRef.current += (0.04 - highRef.current) * 0.06;
-      }
-
-      if (isPlayingRef.current && !isDraggingRef.current) {
-        const cur = getCurrentSec();
-        syncLyricsFrame(cur, false);
-        if (!hasAudioRef.current && cur >= durationRef.current) {
-          pausePlayback(false);
-          seekToSec(0);
-        }
-      }
-      rafId = requestAnimationFrame(loop);
-    };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [getCurrentSec, pausePlayback, seekToSec, syncLyricsFrame]);
-
   useEffect(() => {
     const onPointer = (e: PointerEvent) => {
       pointerRef.current = {
@@ -1262,7 +579,7 @@ export function UtabiApp() {
     };
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName || "";
-      if (tag === "INPUT" || tag === "TEXTAREA") {
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tag === "BUTTON" && e.code === "Space")) {
         if (e.key === "Escape") {
           (e.target as HTMLElement).blur();
           setHeroResultsOpen(false);
@@ -1272,7 +589,6 @@ export function UtabiApp() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (viewRef.current === "player") transitionBackToHero();
-        setSearchFocused(true);
         setTimeout(() => heroSearchInputRef.current?.focus(), 60);
         return;
       }
@@ -1292,13 +608,16 @@ export function UtabiApp() {
         if (e.key === "Escape") setDrawerOpen(false);
         return;
       }
+      if (dockOpen && e.key === "Escape") {
+        setDockOpen(false);
+        return;
+      }
       if (viewRef.current === "player") {
         if (e.code === "Space") {
           e.preventDefault();
           togglePlayPause();
         } else if (e.key === "Escape") {
-          if (dockOpen) setDockOpen(false);
-          else transitionBackToHero();
+          transitionBackToHero();
         } else if (e.code === "ArrowRight") {
           seekToSec(getCurrentSec() + 5);
         } else if (e.code === "ArrowLeft") {
@@ -1317,127 +636,26 @@ export function UtabiApp() {
     };
   }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, getCurrentSec, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
 
-  // ==================== 搜歌与用户操作 ====================
-  const handleHeroSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const kw = heroQuery.trim();
-    if (!kw) return;
-    setHeroResultsOpen(true);
-    setHeroSearching(true);
-    try {
-      const resp = await fetch(`/api/search?keyword=${encodeURIComponent(kw)}&limit=18`);
-      const d = await resp.json();
-      setHeroArtists(d.artists || []);
-      setHeroAlbums(d.albums || []);
-      setHeroResults(d.items || []);
-    } finally {
-      setHeroSearching(false);
-    }
-  };
-
   const handleToggleFavorite = async (song: SongMeta) => {
-    if (!user) {
-      setDockOpen(false);
-      setAuthModalOpen(true);
-      return;
-    }
-    const already = favoriteIds.has(song.id);
-    if (already) {
-      await fetch(`/api/favorites?songId=${encodeURIComponent(song.id)}`, { method: "DELETE" });
-    } else {
-      await fetch("/api/favorites", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          songId: song.id,
-          name: song.name,
-          artists: song.artists,
-          album: song.album,
-          cover: song.cover,
-          duration: song.duration,
-        }),
-      });
-    }
-    await refreshUserLibrary();
+    if (!user) { setDockOpen(false); setAuthModalOpen(true); return; }
+    await library.toggleFavorite(song);
     loadFeaturedSongs();
   };
-
-  const handleCreatePlaylist = async (name: string): Promise<boolean> => {
-    const resp = await fetch("/api/playlists", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    if (resp.ok) {
-      await refreshUserLibrary();
-      return true;
-    }
-    return false;
-  };
-
-  const handleDeletePlaylist = async (playlistId: number) => {
-    await fetch(`/api/playlists/${playlistId}`, { method: "DELETE" });
-    await refreshUserLibrary();
-  };
-
-  const handleAddTrackToPlaylist = async (playlistId: number, song: SongMeta) => {
-    await fetch(`/api/playlists/${playlistId}/songs`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        songId: song.id,
-        name: song.name,
-        artists: song.artists,
-        album: song.album,
-        cover: song.cover,
-        duration: song.duration,
-      }),
-    });
-    await refreshUserLibrary();
-  };
-
-  const handleRemoveSongFromPlaylist = async (playlistId: number, songId: string) => {
-    await fetch(`/api/playlists/${playlistId}/songs?songId=${encodeURIComponent(songId)}`, { method: "DELETE" });
-    await refreshUserLibrary();
-  };
-
-  const handleClearHistory = async () => {
-    await fetch("/api/history", { method: "DELETE" });
-    setHistory([]);
-  };
-
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
-    setFavorites([]);
-    setPlaylists([]);
-    setHistory([]);
-    setPlatformAccounts([]);
+    await library.logout();
     setDrawerOpen(false);
     loadFeaturedSongs();
   };
-
-  const handleQuickCreateAndAdd = async (name: string): Promise<number | undefined> => {
-    const trimmed = name.trim();
-    if (!trimmed || !currentTrack) return undefined;
-    const resp = await fetch("/api/playlists", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: trimmed }),
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      const createdId = data.item?.id as number | undefined;
-      if (createdId) {
-        await handleAddTrackToPlaylist(createdId, currentTrack);
-        return createdId;
-      }
-      await refreshUserLibrary();
-    }
-    return undefined;
+  const handleQuickCreateAndAdd = async (name: string) => {
+    if (!currentTrack) return;
+    const id = await library.createPlaylist(name);
+    if (id) await handleAddTrackToPlaylist(id, currentTrack);
+    return id;
   };
-
-  const searchExpanded = searchHovered || searchFocused || heroQuery.trim().length > 0 || heroResultsOpen;
+  const refreshPlatforms = useCallback(async (synced = false) => {
+    await refreshUserLibrary(synced ? ["playlists"] : ["platforms"]);
+    if (synced) loadFeaturedSongs();
+  }, [refreshUserLibrary, loadFeaturedSongs]);
 
   // ==================== 底部进度条拖动 ====================
   const getProgressRatio = (clientX: number) => {
@@ -1513,227 +731,24 @@ export function UtabiApp() {
         className="fixed inset-0 z-10 flex flex-col items-center justify-between px-5 pb-[14vh] pt-[24vh] md:px-14"
         aria-label="选歌首页"
       >
-        {/* 首页右上角：极简纯图标用户入口 */}
-        <div className="fixed right-6 top-6 z-20 md:right-12 md:top-9">
-          <button
-            type="button"
-            onClick={() => {
-              if (!user) {
-                setAuthModalOpen(true);
-              } else {
-                setDrawerTab("favorites");
-                setDrawerOpen(true);
-              }
-            }}
-            aria-label={user ? user.username : "登录 / 用户中心"}
-            title={user ? user.username : "登录 / 注册"}
-            className="relative rounded-full p-2.5 text-white/75 transition duration-200 hover:scale-110 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
-          >
-            <User className="h-5 w-5" strokeWidth={1.8} />
-            {user && (
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]" />
-            )}
-          </button>
-        </div>
-
-        {/* 上中视觉焦点：全新微光学液态玻璃指令搜索舱 */}
-        <div
-          className="hero-anim-in relative z-20 flex w-full max-w-[640px] flex-col items-center"
-          onMouseEnter={() => setSearchHovered(true)}
-          onMouseLeave={() => setSearchHovered(false)}
-        >
-          <form
-            onSubmit={handleHeroSearch}
-            onClick={() => {
-              if (!searchFocused) heroSearchInputRef.current?.focus();
-            }}
-            style={{
-              transition:
-                "width 780ms cubic-bezier(0.22, 1, 0.36, 1), padding 680ms cubic-bezier(0.22, 1, 0.36, 1), background-color 420ms ease, box-shadow 500ms ease",
-            }}
-            className={`search-command-shell flex h-[56px] items-center overflow-hidden rounded-full cursor-text ${
-              searchExpanded
-                ? "is-expanded w-full gap-3 pl-5 pr-2.5"
-                : `w-[210px] justify-center gap-3 px-6 ${hasActivePlayback ? "is-dimmed" : ""}`
-            }`}
-          >
-            <Search
-              className={`shrink-0 text-white/80 transition-all duration-500 ${
-                searchExpanded
-                  ? "h-[18px] w-[18px] opacity-100 scale-100"
-                  : "h-[18px] w-0 opacity-0 scale-75 overflow-hidden pointer-events-none"
-              }`}
-              strokeWidth={2}
-            />
-            <input
-              ref={heroSearchInputRef}
-              type="search"
-              value={heroQuery}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              onChange={(e) => setHeroQuery(e.target.value)}
-              aria-label="搜索歌曲、歌手或专辑"
-              className={`bg-transparent text-[15px] font-medium text-white outline-none transition-all duration-500 ${
-                searchExpanded
-                  ? "min-w-0 flex-1 opacity-100"
-                  : "w-0 min-w-0 flex-none opacity-0 pointer-events-none"
-              }`}
-            />
-            <button
-              type="submit"
-              aria-label="执行搜索"
-              tabIndex={searchExpanded ? 0 : -1}
-              className={`flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-500 hover:scale-105 hover:bg-white/25 ${
-                searchExpanded
-                  ? "h-9 w-9 opacity-100 scale-100"
-                  : "h-0 w-0 opacity-0 scale-75 overflow-hidden pointer-events-none"
-              }`}
-            >
-              <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
-            </button>
-          </form>
-
-          {/* 专业音乐软件式多维搜索结果面板：歌手 / 专辑优先 + 单曲 */}
-          {heroResultsOpen && (
-            <div className="thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex max-h-[min(54vh,460px)] flex-col gap-2 overflow-hidden rounded-[26px] p-3">
-              <div className="flex items-center justify-between px-2">
-                <span className="text-[11px] font-semibold tracking-wider text-white/45">
-                  {heroSearching ? "搜索中..." : "搜索结果"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setHeroResultsOpen(false)}
-                  aria-label="关闭结果"
-                  className="rounded-full p-1 text-white/55 transition hover:bg-white/10 hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="subtle-scroll flex flex-col gap-3 overflow-y-auto px-1 pb-1">
-                {heroSearching ? (
-                  <div className="px-3 py-6 text-center text-sm text-white/55">...</div>
-                ) : (
-                  <>
-                    {/* 优先展示：匹配的歌手与专辑 */}
-                    {(heroArtists.length > 0 || heroAlbums.length > 0) && (
-                      <div className="flex flex-col gap-2">
-                        {heroArtists.length > 0 && (
-                          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                            {heroArtists.map((ar) => (
-                              <button
-                                key={ar.id}
-                                type="button"
-                                onMouseEnter={() => ar.avatar && updateHeroHoverWallpaper(ar.avatar)}
-                                onClick={() => {
-                                  setHeroResultsOpen(false);
-                                  setCatalogTarget({ type: "artist", id: ar.id, name: ar.name });
-                                }}
-                                className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
-                              >
-                                <img
-                                  src={getProxiedCoverUrl(ar.avatar) || makeFallbackCover(ar.name)}
-                                  alt={ar.name}
-                                  className="h-10 w-10 rounded-full object-cover"
-                                />
-                                <div className="min-w-0 max-w-[140px]">
-                                  <div className="truncate text-xs font-bold text-white">{ar.name}</div>
-                                  <div className="text-[10px] text-white/50">歌手</div>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {heroAlbums.length > 0 && (
-                          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                            {heroAlbums.map((al) => (
-                              <button
-                                key={al.id}
-                                type="button"
-                                onMouseEnter={() => al.cover && updateHeroHoverWallpaper(al.cover)}
-                                onClick={() => {
-                                  setHeroResultsOpen(false);
-                                  setCatalogTarget({ type: "album", id: al.id, name: al.name });
-                                }}
-                                className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
-                              >
-                                <img
-                                  src={getProxiedCoverUrl(al.cover) || makeFallbackCover(al.name)}
-                                  alt={al.name}
-                                  className="h-10 w-10 rounded-xl object-cover"
-                                />
-                                <div className="min-w-0 max-w-[160px]">
-                                  <div className="truncate text-xs font-semibold text-white">{al.name}</div>
-                                  <div className="flex items-center gap-1 truncate text-[10px] text-white/50">
-                                    <Disc3 className="h-2.5 w-2.5 shrink-0" />
-                                    <span className="truncate">{al.artistName || "专辑"}</span>
-                                  </div>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* 单曲列表 */}
-                    <div className="flex flex-col gap-0.5">
-                      {heroResults.map((item, idx) => (
-                        <div
-                          key={item.id}
-                          onMouseEnter={() => item.cover && updateHeroHoverWallpaper(item.cover)}
-                          className="group flex w-full items-center gap-2 rounded-2xl px-2 py-1.5 text-white/90 transition hover:bg-white/10 hover:text-white"
-                        >
-                          <button
-                            type="button"
-                            onClick={(ev) => {
-                              const img = ev.currentTarget.querySelector("img");
-                              transitionToPlayer(item, heroResults, idx, img);
-                            }}
-                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                          >
-                            <img
-                              src={getProxiedCoverUrl(item.cover) || makeFallbackCover(item.name)}
-                              alt=""
-                              className="h-10 w-10 shrink-0 rounded-xl bg-white/10 object-cover"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-semibold">
-                                {item.tns ? `${item.name} (${item.tns})` : item.name}
-                              </div>
-                              <div className="truncate text-xs text-white/60">
-                                {[item.artists, item.source === "qq" ? "QQ" : ""].filter(Boolean).join(" · ")}
-                              </div>
-                            </div>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleEnqueueSong(item)}
-                            title="加入播放列表"
-                            className="rounded-full p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/15 hover:text-white"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="shrink-0 pr-1 text-xs text-white/45">
-                            {formatTime(item.duration / 1000)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+        <HomeActions user={user}
+          onAccount={() => {
+            if (!user) setAuthModalOpen(true);
+            else { setDrawerTab("favorites"); setDrawerOpen(true); }
+          }}
+        />
+        <SongSearch heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
+          setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback}
+          updateHeroHoverWallpaper={updateHeroHoverWallpaper} setCatalogTarget={setCatalogTarget}
+          transitionToPlayer={transitionToPlayer} handleEnqueueSong={handleEnqueueSong}
+        />
 
         {/* 下三分之一线：PS5 横向高清专辑封面流（播放时当前曲目置顶首位高亮+声波律动，其余后移淡出） */}
         <div className="hero-anim-in flex w-full max-w-[1280px] flex-col items-center">
           <div
             ref={heroCarouselRef}
             className="no-scrollbar flex w-full items-center justify-start gap-4 overflow-x-auto px-6 py-6 md:justify-center md:gap-5"
-            role="listbox"
+            role="group"
             aria-label="精选推荐曲目"
           >
             {displayHeroSongs.map((song, idx) => {
@@ -1754,25 +769,17 @@ export function UtabiApp() {
                   onClick={(ev) => {
                     const img = ev.currentTarget.querySelector("img");
                     if (isNowPlayingCard) {
-                      resumePlayerFromMiniDisc(ev.currentTarget);
+                      showPlayer(song, img);
                     } else {
                       transitionToPlayer(song, displayHeroSongs, idx, img);
                     }
                   }}
                   aria-label={isNowPlayingCard ? `返回播放：${song.name}` : song.name}
-                  style={
-                    isNowPlayingCard
-                      ? {
-                          boxShadow:
-                            "0 24px 58px rgba(0,0,0,0.62), 0 0 34px var(--accent-glow), 0 0 0 2px var(--accent-lit)",
-                        }
-                      : undefined
-                  }
                   className={`relative aspect-square w-[94px] shrink-0 overflow-hidden rounded-[18px] bg-white/5 transition-transform duration-300 ease-cinema md:w-[clamp(96px,8.2vw,118px)] ${
                     isNowPlayingCard
                       ? "-translate-y-2 scale-[1.14]"
                       : isFocused
-                      ? "-translate-y-1.5 scale-[1.10] shadow-[0_24px_54px_rgba(0,0,0,0.58),0_0_24px_rgba(255,255,255,0.16)]"
+                      ? "-translate-y-1.5 scale-[1.10] shadow-[0_24px_54px_rgba(0,0,0,0.58)]"
                       : "scale-[0.96] shadow-[0_16px_36px_rgba(0,0,0,0.4)]"
                   }`}
                 >
@@ -1864,184 +871,57 @@ export function UtabiApp() {
           </div>
         </div>
 
-        {/* 右下角集成悬浮控制面板（点击按钮弹出，集成封面 / 播放模式 / 喜爱 / 音量 / 队列 / 添加歌单 / 下载） */}
-        <PlayerControlDock
-          open={dockOpen}
-          onToggleOpen={() => setDockOpen((v) => !v)}
-          onClose={() => setDockOpen(false)}
-          currentTrack={currentTrack}
-          albumPalette={albumPalette}
-          audioUnavailable={audioUnavailable}
-          playMode={playMode}
-          onCyclePlayMode={cyclePlayMode}
-          isCurrentFavorite={isCurrentFavorite}
-          onToggleFavorite={handleToggleFavorite}
-          volume={volume}
-          onVolumeChange={setVolume}
-          playlist={playlist}
-          onSelectQueueTrack={(song, idx) => {
-            currentIndexRef.current = idx;
-            loadTrackAndPlay(song, true);
-          }}
-          user={user}
-          playlists={playlists}
-          onAddTrackToPlaylist={handleAddTrackToPlaylist}
-          onQuickCreateAndAdd={handleQuickCreateAndAdd}
-          onOpenLibraryOrAuth={() => {
-            if (!user) setAuthModalOpen(true);
-            else {
-              setDrawerTab("playlists");
-              setDrawerOpen(true);
-            }
+        {view === "player" && !dockOpen && (
+          <TrackNavigation key={currentTrack?.id} playing={isPlaying} onStep={stepPlaylist} />
+        )}
+
+        <LyricsView lyrics={lyrics} timeline={timeline} audioUnavailableMsg={audioUnavailableMsg}
+          onBack={transitionBackToHero}
+          onBind={() => user ? setSyncModalOpen(true) : setAuthModalOpen(true)}
+          onSeek={index => {
+            if (player.loop?.kind === "line") player.setLoop(lineLoop(preparedLyrics, index, durationRef.current));
+            seekToSec(preparedLyrics[index].time);
+            if (!isPlaying) void startPlayback(false);
           }}
         />
-
-        {/* 左右边缘极简无边框悬停切歌热区 */}
-        <div
-          data-stop-stage-click
-          className="group fixed left-0 top-1/2 z-20 flex h-[46vh] w-[96px] -translate-y-1/2 items-center justify-start pl-5 cursor-default md:pl-9"
-        >
-          <button
-            type="button"
-            onClick={() => stepPlaylist(-1)}
-            aria-label="上一曲"
-            className="-translate-x-2.5 p-2.5 text-white/75 opacity-0 transition duration-200 ease-cinema group-hover:translate-x-0 group-hover:opacity-90 hover:!scale-115 hover:!text-white hover:drop-shadow-[0_0_14px_rgba(255,255,255,0.5)]"
-          >
-            <ChevronLeft className="h-8 w-8" strokeWidth={1.65} />
-          </button>
-        </div>
-
-        <div
-          data-stop-stage-click
-          className="group fixed right-0 top-1/2 z-20 flex h-[46vh] w-[96px] -translate-y-1/2 items-center justify-end pr-5 cursor-default md:pr-9"
-        >
-          <button
-            type="button"
-            onClick={() => stepPlaylist(1)}
-            aria-label="下一曲"
-            className="translate-x-2.5 p-2.5 text-white/75 opacity-0 transition duration-200 ease-cinema group-hover:translate-x-0 group-hover:opacity-90 hover:!scale-115 hover:!text-white hover:drop-shadow-[0_0_14px_rgba(255,255,255,0.5)]"
-          >
-            <ChevronRight className="h-8 w-8" strokeWidth={1.65} />
-          </button>
-        </div>
-
-        {/* 正中央：严格无音源提示 或 支持滚轮浏览与任意句点击跳转的 GSAP 连续歌词队列 */}
-        <section
-          ref={lyricsViewportRef}
-          onWheel={handleLyricsWheel}
-          className="lyrics-reel-mask relative z-[3] min-h-0 flex-1 overflow-hidden px-2 pb-14 md:px-20"
-          aria-live="polite"
-        >
-          {audioUnavailable ? (
-            <div
-              data-stop-stage-click
-              className="flex h-full w-full flex-col items-center justify-center gap-4 text-center cursor-default"
-            >
-              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/75 backdrop-blur-xl">
-                <AlertCircle className="h-7 w-7" strokeWidth={1.6} />
-              </div>
-              <div className="text-2xl font-bold tracking-wide text-white md:text-3xl">
-                {audioUnavailableMsg || "找不到对应音源"}
-              </div>
-              <p className="max-w-md text-sm text-white/55">
-                该歌曲暂无可直接播放的官方音频源（可能受版权或会员限制），已停止播放，不会强行替换其他歌曲。
-              </p>
-              <div className="mt-2 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => transitionBackToHero()}
-                  className="rounded-full bg-white/10 px-5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
-                >
-                  返回选歌
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!user) setAuthModalOpen(true);
-                    else setSyncModalOpen(true);
-                  }}
-                  className="rounded-full bg-white/90 px-5 py-2 text-xs font-bold text-[#0c101a] transition hover:bg-white"
-                >
-                  绑定平台会员音源
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div ref={lyricsReelRef} className="relative flex w-full flex-col items-center gap-7 will-change-transform">
-              {preparedLyrics.length === 0 ? (
-                <div className="pt-[30vh] text-2xl font-semibold text-white/55">...</div>
-              ) : (
-                preparedLyrics.map((line, lineIdx) => {
-                  const isActive = lineIdx === activeLyricIdx;
-                  const isNext = lineIdx === activeLyricIdx + 1;
-                  return (
-                    <article
-                      key={`${line.time}-${lineIdx}`}
-                      ref={(el) => {
-                        reelLineRefs.current[lineIdx] = el;
-                      }}
-                      onClick={(ev) => {
-                        ev.stopPropagation();
-                        exitManualBrowse(false);
-                        seekToSec(line.time);
-                        if (!isPlayingRef.current) startPlayback(false);
-                      }}
-                      className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform cursor-pointer transition-opacity ${
-                        isActive
-                          ? "is-active pointer-events-auto"
-                          : isNext
-                          ? "is-next pointer-events-auto"
-                          : isBrowsingLyrics
-                          ? "pointer-events-auto hover:!opacity-95"
-                          : "pointer-events-auto"
-                      }`}
-                    >
-                      <div className="text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
-                        {line.units.map((u, uIdx) =>
-                          u.type === "space" ? (
-                            <span
-                              key={uIdx}
-                              ref={(sp) => {
-                                if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
-                                unitSpanRefs.current[lineIdx][uIdx] = sp;
-                              }}
-                              className="kara-space"
-                              aria-hidden="true"
-                            >
-                              {" "}
-                            </span>
-                          ) : (
-                            <span
-                              key={uIdx}
-                              ref={(sp) => {
-                                if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
-                                unitSpanRefs.current[lineIdx][uIdx] = sp;
-                              }}
-                              className={`kara-unit ${u.type === "word" ? "is-latin" : ""}`}
-                              style={{ ["--fill" as string]: "0%" }}
-                            >
-                              {u.type === "ruby" ? (
-                                <ruby>
-                                  <span className="kara-text">{u.text}</span>
-                                  <rt>{u.reading}</rt>
-                                </ruby>
-                              ) : (
-                                <span className="kara-text">{u.text}</span>
-                              )}
-                            </span>
-                          )
-                        )}
-                      </div>
-
-                      {line.trans && <div className="reel-trans">{line.trans}</div>}
-                    </article>
-                  );
-                })
-              )}
-            </div>
-          )}
-        </section>
       </main>
+
+      <PlayerControlDock
+        player={player}
+        lines={preparedLyrics}
+        onStep={delta => {
+          if (currentTrack) stepPlaylist(delta);
+          else if (dockQueue.length) {
+            const index = (delta + dockQueue.length) % dockQueue.length;
+            selectDockTrack(dockQueue[index], index);
+          }
+        }}
+        open={dockOpen}
+        onToggleOpen={() => setDockOpen((v) => !v)}
+        onClose={closeDock}
+        currentTrack={currentTrack}
+        albumPalette={albumPalette}
+        audioUnavailable={audioUnavailable}
+        playMode={playMode}
+        onCyclePlayMode={cyclePlayMode}
+        isCurrentFavorite={isCurrentFavorite}
+        onToggleFavorite={handleToggleFavorite}
+        volume={volume}
+        onVolumeChange={setVolume}
+        playlist={dockQueue}
+        onSelectQueueTrack={selectDockTrack}
+        user={user}
+        playlists={playlists}
+        onAddTrackToPlaylist={handleAddTrackToPlaylist}
+        onQuickCreateAndAdd={handleQuickCreateAndAdd}
+        onOpenLibraryOrAuth={() => {
+          if (!user) setAuthModalOpen(true);
+          else {
+            setDrawerTab("playlists");
+            setDrawerOpen(true);
+          }
+        }}
+      />
 
       {/* 全局底部极简可拖动进度条：在播放页常驻，返回首页后只要有歌曲播放依然保持显示 */}
       <footer
@@ -2156,8 +1036,8 @@ export function UtabiApp() {
         onLogout={handleLogout}
         onPlaySong={(song, queue, idx) => transitionToPlayer(song, queue, idx, null)}
         onToggleFavorite={handleToggleFavorite}
-        onCreatePlaylist={handleCreatePlaylist}
         onDeletePlaylist={handleDeletePlaylist}
+        onCreatePlaylist={async name => Boolean(await library.createPlaylist(name))}
         onAddTrackToPlaylist={handleAddTrackToPlaylist}
         onRemoveSongFromPlaylist={handleRemoveSongFromPlaylist}
         onClearHistory={handleClearHistory}
@@ -2178,10 +1058,7 @@ export function UtabiApp() {
         open={syncModalOpen}
         platformAccounts={platformAccounts}
         onClose={() => setSyncModalOpen(false)}
-        onRefreshLibrary={async () => {
-          await refreshUserLibrary();
-          loadFeaturedSongs();
-        }}
+        onRefreshLibrary={refreshPlatforms}
       />
 
       {/* 歌手 / 专辑沉浸式详情视图 */}
@@ -2202,22 +1079,13 @@ export function UtabiApp() {
         ref={audioRef}
         preload="auto"
         crossOrigin="anonymous"
-        onPlay={() => {
-          isPlayingRef.current = true;
-          setIsPlaying(true);
+        {...player.audioEvents}
+        onLoadedMetadata={() => {
+          player.audioEvents.onLoadedMetadata();
+          setProgressVisual(getCurrentSec());
         }}
-        onPause={() => {
-          isPlayingRef.current = false;
-          setIsPlaying(false);
-        }}
-        onLoadedMetadata={(e) => {
-          const d = e.currentTarget.duration;
-          if (Number.isFinite(d) && d > 1) {
-            durationRef.current = d;
-            setProgressVisual(getCurrentSec());
-          }
-        }}
-        onEnded={() => stepPlaylist(1, true)}
+        onSeeked={() => syncLyricsFrame(getCurrentSec(), true)}
+        onEnded={() => { if (!player.repeatOnEnd()) stepPlaylist(1, true); }}
       />
     </div>
   );

@@ -1,8 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { PracticeControls, type PracticeProps } from "./PracticeControls";
 import {
   Check,
   Download,
@@ -23,11 +22,9 @@ import type { AlbumPalette } from "@/lib/client-utils";
 import { getProxiedCoverUrl, makeFallbackCover } from "@/lib/client-utils";
 import type { PlayMode, PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
 
-gsap.registerPlugin(useGSAP);
-
 type DockSubView = "controls" | "queue" | "playlist";
 
-interface PlayerControlDockProps {
+interface PlayerControlDockProps extends PracticeProps {
   open: boolean;
   onToggleOpen: () => void;
   onClose: () => void;
@@ -50,6 +47,7 @@ interface PlayerControlDockProps {
 }
 
 export function PlayerControlDock({
+  player, lines, onStep,
   open,
   onToggleOpen,
   onClose,
@@ -74,35 +72,35 @@ export function PlayerControlDock({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const lastNonZeroVolRef = useRef(1);
 
-  const [subView, setSubView] = useState<DockSubView>("controls");
+  const [subView, setView] = useState<DockSubView>("controls");
+  const previousHeight = useRef(0);
+  function setSubView(next: DockSubView) {
+    if (next === subView) return;
+    previousHeight.current = open ? panelRef.current?.offsetHeight ?? 0 : 0;
+    setView(next);
+  }
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || !previousHeight.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = panel.animate(
+      [{ height: previousHeight.current + "px" }, { height: panel.offsetHeight + "px" }],
+      { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" }
+    );
+    return () => animation.cancel();
+  }, [subView]);
   const [newPlName, setNewPlName] = useState("");
   const [addedPlId, setAddedPlId] = useState<number | null>(null);
 
-  useGSAP(
-    () => {
-      if (!panelRef.current) return;
-      if (open) {
-        gsap.set(panelRef.current, { pointerEvents: "auto" });
-        gsap.fromTo(
-          panelRef.current,
-          { y: 24, scale: 0.92, autoAlpha: 0, transformOrigin: "bottom right" },
-          { y: 0, scale: 1, autoAlpha: 1, duration: 0.36, ease: "power3.out" }
-        );
-      } else {
-        gsap.to(panelRef.current, {
-          y: 16,
-          scale: 0.94,
-          autoAlpha: 0,
-          duration: 0.22,
-          ease: "power2.in",
-          onComplete: () => {
-            if (panelRef.current) gsap.set(panelRef.current, { pointerEvents: "none" });
-          },
-        });
-      }
-    },
-    { dependencies: [open], scope: rootRef }
-  );
+  useEffect(() => {
+    if (!open) return;
+    if (panelRef.current) panelRef.current.scrollTop = 0;
+    const dismiss = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) onClose();
+    };
+    document.addEventListener("click", dismiss);
+    return () => document.removeEventListener("click", dismiss);
+  }, [open, onClose]);
 
   // 融合专辑主色调的深邃哑光卡片底色
   const [r1, g1, b1] = albumPalette.c1;
@@ -136,39 +134,44 @@ export function PlayerControlDock({
     setNewPlName("");
   };
 
-  const coverSrc = currentTrack
-    ? getProxiedCoverUrl(currentTrack.cover) || makeFallbackCover(currentTrack.name)
-    : "";
+  const coverTrack = currentTrack ?? playlist[0];
+  const coverSrc = getProxiedCoverUrl(coverTrack?.cover) || makeFallbackCover(coverTrack?.name);
+  const tab = subView === "controls" ? 0 : subView === "queue" ? 1 : 2;
 
   return (
-    <div ref={rootRef} data-stop-stage-click className="fixed bottom-[78px] right-5 z-40 cursor-default md:bottom-[86px] md:right-10">
+    <div ref={rootRef} data-stop-stage-click className="pointer-events-none fixed bottom-[78px] right-5 z-[45] cursor-default md:bottom-[86px] md:right-10">
       {/* 集成控制面板卡片 */}
       <div
         ref={panelRef}
+        id="player-dock"
+        role="region"
+        aria-label="播放控制面板"
         style={{ background: panelBg }}
-        className="pointer-events-none mb-3.5 flex w-[min(324px,calc(100vw-40px))] flex-col gap-3.5 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
+        className="player-dock pointer-events-none mb-3.5 subtle-scroll flex max-h-[calc(100dvh-168px)] w-[min(324px,calc(100vw-40px))] flex-col gap-3 overflow-y-auto overscroll-contain [&>*]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
         aria-hidden={!open}
+        inert={!open}
       >
-        {/* 顶部高清大圆角专辑封面 */}
-        {currentTrack && (
-          <div className="relative aspect-square w-full overflow-hidden rounded-[18px] bg-white/[0.06] shadow-[0_14px_32px_rgba(0,0,0,0.4)]">
-            <img
-              src={coverSrc}
-              alt={currentTrack.name}
-              className="block h-full w-full object-cover"
-            />
+        {coverTrack && (
+          <div className="dock-cover">
+            <img key={coverTrack.id} src={coverSrc} alt={coverTrack.name}
+              title={[coverTrack.name, coverTrack.artists].filter(Boolean).join(" · ")}
+              onError={event => {
+                const img = event.currentTarget;
+                if (!img.src.startsWith("data:")) img.src = makeFallbackCover(coverTrack.name);
+              }}
+              className="block h-full w-full object-cover" />
           </div>
         )}
 
         {/* 顶部功能视图切换条（主控 / 播放队列 / 添加至歌单 / 我的曲库） */}
-        <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white/[0.06] p-1">
+        <div style={{ "--tab": tab } as CSSProperties} className="dock-tabs grid grid-cols-4 gap-1 rounded-2xl bg-white/[0.06] p-1">
           <button
             type="button"
             onClick={() => setSubView("controls")}
             title="播放控制"
-            aria-label="播放控制"
+            aria-label="播放控制" aria-pressed={subView === "controls"}
             className={`flex h-9 items-center justify-center rounded-xl transition ${
-              subView === "controls" ? "bg-white/[0.16] text-white" : "text-white/50 hover:text-white/85"
+              subView === "controls" ? "text-white" : "text-white/50 hover:text-white/85"
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
@@ -177,9 +180,9 @@ export function PlayerControlDock({
             type="button"
             onClick={() => setSubView("queue")}
             title="当前播放列表"
-            aria-label="当前播放列表"
+            aria-label="当前播放列表" aria-pressed={subView === "queue"}
             className={`flex h-9 items-center justify-center rounded-xl transition ${
-              subView === "queue" ? "bg-white/[0.16] text-white" : "text-white/50 hover:text-white/85"
+              subView === "queue" ? "text-white" : "text-white/50 hover:text-white/85"
             }`}
           >
             <ListMusic className="h-4 w-4" />
@@ -194,10 +197,11 @@ export function PlayerControlDock({
               }
               setSubView("playlist");
             }}
+            disabled={!currentTrack}
             title="添加至歌单"
-            aria-label="添加至歌单"
+            aria-label="添加至歌单" aria-pressed={subView === "playlist"}
             className={`flex h-9 items-center justify-center rounded-xl transition ${
-              subView === "playlist" ? "bg-white/[0.16] text-white" : "text-white/50 hover:text-white/85"
+              subView === "playlist" ? "text-white" : "text-white/50 hover:text-white/85"
             }`}
           >
             <ListPlus className="h-4 w-4" />
@@ -218,9 +222,10 @@ export function PlayerControlDock({
 
         {/* 子视图 1：主控制区（三联大圆角按钮 + 音量调节滑条） */}
         {subView === "controls" && (
-          <div className="flex flex-col gap-3.5">
+          <div className="dock-content dock-controls flex flex-col gap-2.5">
+            <PracticeControls player={player} lines={lines} onStep={onStep} canStart={!currentTrack && !!playlist.length} />
             {/* 三联大圆角功能方块：播放模式 / 喜爱 / 下载 */}
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="dock-actions grid grid-cols-3 gap-2.5">
               <button
                 type="button"
                 onClick={onCyclePlayMode}
@@ -260,7 +265,7 @@ export function PlayerControlDock({
                 <Heart className={`h-5 w-5 ${isCurrentFavorite ? "fill-current" : ""}`} strokeWidth={1.9} />
               </button>
 
-              {currentTrack && !audioUnavailable ? (
+              {currentTrack && !audioUnavailable && /^\d+$/.test(currentTrack.id) ? (
                 <a
                   href={`/api/download/${encodeURIComponent(currentTrack.id)}?name=${encodeURIComponent(
                     currentTrack.name
@@ -284,7 +289,7 @@ export function PlayerControlDock({
             </div>
 
             {/* 音量控制条 */}
-            <div className="flex flex-col gap-2 rounded-2xl bg-white/[0.05] px-3.5 py-3">
+            <div className="dock-volume flex flex-col gap-2 rounded-2xl bg-white/[0.05] px-3.5 py-3">
               <div className="flex items-center justify-between text-xs text-white/55">
                 <span>音量</span>
                 <span>{volPct}%</span>
@@ -314,7 +319,7 @@ export function PlayerControlDock({
 
         {/* 子视图 2：内嵌当前播放列表 */}
         {subView === "queue" && (
-          <div className="subtle-scroll flex max-h-[210px] flex-col gap-1 overflow-y-auto pr-0.5">
+          <div className="dock-content subtle-scroll flex max-h-[210px] flex-col gap-1 overflow-y-auto pr-0.5">
             {playlist.length === 0 ? (
               <p className="py-8 text-center text-xs text-white/40">播放列表为空</p>
             ) : (
@@ -352,7 +357,7 @@ export function PlayerControlDock({
 
         {/* 子视图 3：内嵌添加至歌单 */}
         {subView === "playlist" && currentTrack && (
-          <div className="flex flex-col gap-2">
+          <div className="dock-content flex flex-col gap-2">
             <form onSubmit={handleCreateSubmit} className="flex gap-1.5">
               <input
                 type="text"
@@ -409,16 +414,20 @@ export function PlayerControlDock({
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={onToggleOpen}
+          onClick={() => { if (!open) setSubView("controls"); onToggleOpen(); }}
+          aria-expanded={open}
+          aria-controls="player-dock"
           aria-label={open ? "收起控制面板" : "打开播放控制面板"}
           title={open ? "收起控制面板" : "播放控制与列表"}
-          className={`flex h-11 w-11 items-center justify-center rounded-full transition duration-200 hover:scale-105 active:scale-95 ${
+          className={`pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full transition duration-200 hover:scale-105 active:scale-95 ${
             open
               ? "bg-white text-[#11151e] shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
               : "bg-white/[0.10] text-white/75 backdrop-blur-xl hover:bg-white/[0.18] hover:text-white"
           }`}
         >
-          {open ? <X className="h-5 w-5" strokeWidth={2.2} /> : <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.9} />}
+          <span className="dock-icon" key={String(open)}>
+            {open ? <X size={20} /> : <SlidersHorizontal size={18} />}
+          </span>
         </button>
       </div>
     </div>

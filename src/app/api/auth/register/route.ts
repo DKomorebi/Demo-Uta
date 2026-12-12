@@ -3,6 +3,9 @@ import { hashPassword, setSessionCookie, signSessionToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: NextRequest) {
+  if (!process.env.JWT_SECRET?.trim()) {
+    return NextResponse.json({ message: "登录服务尚未配置" }, { status: 503 });
+  }
   try {
     const body = (await request.json()) as {
       username?: string;

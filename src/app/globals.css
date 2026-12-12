@@ -79,7 +79,7 @@ nextjs-portal,
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
 }
 
-/* KTV 逐字连续扫光高亮（汉字与上方 <rt> 假名同步从左至右扫光） */
+/* KTV 逐字连续扫光高亮 */
 .kara-unit {
   display: inline-block;
   vertical-align: bottom;
@@ -102,12 +102,6 @@ nextjs-portal,
   filter: drop-shadow(0 0 18px var(--accent-glow));
 }
 
-.kara-unit ruby {
-  ruby-align: center;
-  ruby-position: over;
-  margin: 0 0.055em;
-}
-
 .kara-text {
   background-image: linear-gradient(
     90deg,
@@ -120,56 +114,6 @@ nextjs-portal,
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-}
-
-.kara-unit rt {
-  font-size: 0.33em;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  line-height: 1.22;
-  padding-bottom: 0.12em;
-  background-image: linear-gradient(
-    90deg,
-    var(--accent-lit) 0%,
-    var(--accent-lit) var(--fill, 0%),
-    rgba(255, 255, 255, 0.70) var(--fill, 0%),
-    rgba(255, 255, 255, 0.70) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-
-/* 中文翻译：纯净无装饰样式，紧贴主歌词，仅在当前句展开 */
-.reel-trans {
-  margin-top: 8px;
-  font-size: clamp(1.24rem, 1.78vw, 1.62rem);
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.88);
-  letter-spacing: 0.05em;
-  line-height: 1.45;
-  max-width: 64ch;
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  overflow: hidden;
-  transition:
-    opacity 300ms var(--ease-cinema),
-    max-height 300ms var(--ease-cinema),
-    margin-top 300ms var(--ease-cinema);
-}
-
-.reel-line:not(.is-active) .reel-trans {
-  opacity: 0;
-  max-height: 0;
-  margin-top: 0;
-}
-
-.reel-line.is-active .reel-trans {
-  opacity: 1;
-  max-height: 4.5em;
 }
 
 /* 细滚动条样式 */
@@ -243,4 +187,113 @@ nextjs-portal,
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* 封面、工具页和播放状态的过渡相互独立，快速操作时不阻塞点击。 */
+.player-dock {
+  transform-origin: bottom right;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(14px) scale(.95);
+  transition: opacity 170ms ease, transform 200ms ease, visibility 0s 200ms;
+}
+.player-dock[aria-hidden="false"] {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 220ms ease, transform 320ms var(--ease-cinema);
+}
+.dock-cover {
+  width: clamp(132px, calc(100dvh - 530px), 100%);
+  aspect-ratio: 1;
+  align-self: center;
+  overflow: hidden;
+  border-radius: 18px;
+  background: rgba(255,255,255,.06);
+  box-shadow: 0 14px 32px rgba(0,0,0,.4);
+  transition: width 300ms var(--ease-cinema);
+}
+.dock-cover img { animation: dock-art 360ms var(--ease-cinema); }
+.dock-content { animation: dock-in 260ms var(--ease-cinema); }
+.dock-icon { display: grid; animation: dock-icon 230ms var(--ease-cinema); }
+.player-dock :is(button, a, select) {
+  transition: transform 180ms var(--ease-cinema), background-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+.player-dock :is(button:enabled, a):active { transform: scale(.93); }
+.player-dock button:disabled { cursor: default; opacity: .4; }
+.dock-tabs { position: relative; isolation: isolate; }
+.dock-tabs::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 20px) / 4);
+  border-radius: 12px;
+  background: rgba(255,255,255,.16);
+  transform: translateX(calc(var(--tab) * (100% + 4px)));
+  transition: transform 310ms var(--ease-cinema);
+}
+@keyframes dock-in {
+  from { opacity: 0; transform: translateY(7px); }
+}
+@keyframes dock-icon {
+  from { opacity: .2; transform: rotate(-35deg) scale(.65); }
+}
+@keyframes dock-art {
+  from { opacity: .42; transform: scale(1.055); }
+}
+
+.track-edge {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 34dvh;
+  width: clamp(54px, 8vw, 112px);
+  display: grid;
+  place-items: center;
+  z-index: 20;
+  cursor: default;
+}
+.track-edge:first-child { left: 0; --slide: -10px; }
+.track-edge:last-child { right: 0; --slide: 10px; }
+.track-edge button {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 4.2vw, 56px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  appearance: none;
+  border: 0;
+  background: rgba(255,255,255,.14);
+  color: white;
+  opacity: 0;
+  transform: translateX(var(--slide)) scale(.92);
+  transition: opacity 340ms ease, transform 300ms var(--ease-cinema), background 200ms ease;
+}
+.track-navigation[data-visible="true"] button,
+.track-edge button:focus-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) {
+  .track-edge:hover button { opacity: 1; transform: none; }
+  .track-edge button:hover { background: rgba(255,255,255,.27); transform: scale(1.07); }
+}
+.track-edge button:active { transform: scale(.93); }
+@media (prefers-reduced-motion: reduce) {
+  .player-dock, .track-edge button, .dock-tabs::before { transition: none; }
+}
+
+@media (hover: none) {
+  /* 隐藏时第一次轻触边缘只唤醒按钮，避免误切歌。 */
+  .track-navigation[data-visible="false"] button { pointer-events: none; }
+}
+
+@media (max-height: 660px) {
+  .player-dock { padding: 12px; gap: 8px; }
+  .dock-controls { gap: 6px; }
+  .dock-actions > * { height: 40px; }
+  .dock-volume { padding-block: 9px; }
+  .dock-volume > :first-child { display: none; }
 }
