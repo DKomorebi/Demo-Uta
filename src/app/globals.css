@@ -22,10 +22,41 @@ body {
   user-select: none;
 }
 
-/* 彻底杜绝 Chromium SVG 元素忽略 [hidden] 的问题 */
+/* 彻底杜绝 Chromium SVG 元素忽略 [hidden] 的问题，并隐藏 Next.js 开发悬浮角标 */
 [hidden],
-svg[hidden] {
+svg[hidden],
+nextjs-portal,
+#__next-build-indicator {
   display: none !important;
+}
+
+/* 极简无边框轻透毛玻璃搜索指令舱（无拟态内高光与边框） */
+.search-command-shell {
+  background: rgba(255, 255, 255, 0.085);
+  border: none;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(36px) saturate(165%);
+  -webkit-backdrop-filter: blur(36px) saturate(165%);
+}
+
+.search-command-shell:hover,
+.search-command-shell.is-expanded {
+  background: rgba(255, 255, 255, 0.125);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.3);
+  opacity: 1;
+}
+
+/* 有歌曲播放时：首页搜索栏去阴影并淡化 */
+.search-command-shell.is-dimmed {
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: none;
+  opacity: 0.44;
+}
+
+.search-command-shell.is-dimmed:hover {
+  background: rgba(255, 255, 255, 0.125);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+  opacity: 1;
 }
 
 /* 轻透现代液态玻璃面板（无拟态凸起厚边框与顶部光照） */
@@ -53,6 +84,17 @@ svg[hidden] {
   display: inline-block;
   vertical-align: bottom;
   transition: transform 180ms var(--ease-cinema), filter 180ms var(--ease-cinema);
+}
+
+/* 英文单词保持整体不截断，词间保留自然间隔 */
+.kara-unit.is-latin {
+  white-space: nowrap;
+}
+
+.kara-space {
+  display: inline-block;
+  width: 0.34em;
+  vertical-align: bottom;
 }
 
 .reel-line.is-active .kara-unit.is-singing {
@@ -171,6 +213,27 @@ svg[hidden] {
 .vinyl-disc-paused {
   animation: spin-vinyl 12s linear infinite;
   animation-play-state: paused;
+}
+
+/* 首页首位正在播放曲目的声波律动柱 */
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: eq-bounce 0.85s ease-in-out infinite;
+}
+
+.eq-bar-paused {
+  transform: scaleY(0.35);
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

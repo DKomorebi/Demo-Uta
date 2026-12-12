@@ -1,3 +1,37 @@
+export type PlayMode = "list" | "single" | "shuffle";
+
+export interface ArtistMeta {
+  id: string;
+  name: string;
+  alias?: string;
+  avatar: string;
+  avatarProxy?: string;
+  albumSize?: number;
+  musicSize?: number;
+}
+
+export interface AlbumMeta {
+  id: string;
+  name: string;
+  artistName: string;
+  artistId?: string;
+  cover: string;
+  coverProxy?: string;
+  publishTime?: number;
+  size?: number;
+}
+
+export interface ArtistDetailPayload {
+  artist: ArtistMeta & { briefDesc?: string };
+  hotSongs: SongMeta[];
+  albums: AlbumMeta[];
+}
+
+export interface AlbumDetailPayload {
+  album: AlbumMeta & { description?: string };
+  songs: SongMeta[];
+}
+
 export interface SongMeta {
   id: string;
   name: string;
@@ -22,10 +56,15 @@ export interface PlatformAccountInfo {
 export interface FuriganaToken {
   t: string;
   r?: string;
+  /** 可选：来自 YRC 逐字歌词的精确开始秒数 */
+  s?: number;
+  /** 可选：来自 YRC 逐字歌词的精确结束秒数 */
+  e?: number;
 }
 
 export interface LyricLine {
   time: number;
+  duration?: number;
   text: string;
   isMeta: boolean;
   tokens: FuriganaToken[];

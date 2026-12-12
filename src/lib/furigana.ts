@@ -260,8 +260,142 @@ function parseLrc(lrcText: string): Array<[number, string]> {
   return entries;
 }
 
-export async function buildBilingualLyrics(lrcText: string, tlyricText = ""): Promise<LyricLine[]> {
+interface YrcWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+interface YrcLine {
+  time: number;
+  duration: number;
+  text: string;
+  words: YrcWord[];
+}
+
+/** 解析网易云官方 YRC 逐字时间戳歌词：[lineStart,lineDur](wStart,wDur,0)字... */
+function parseYrc(yrcText: string): YrcLine[] {
+  if (!yrcText) return [];
+  const lines: YrcLine[] = [];
+  const lineRe = /^\[(\d+),(\d+)\](.*)$/;
+  const wordRe = /\((\d+),(\d+),\d+\)([^(]*)/g;
+
+  for (const raw of yrcText.split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith("{")) continue;
+    const lm = lineRe.exec(trimmed);
+    if (!lm) continue;
+    const lineStart = Number(lm[1]) / 1000;
+    const lineDur = Number(lm[2]) / 1000;
+    const body = lm[3] || "";
+    const words: YrcWord[] = [];
+    let fullText = "";
+    wordRe.lastIndex = 0;
+    let wm: RegExpExecArray | null;
+    while ((wm = wordRe.exec(body)) !== null) {
+      const start = Number(wm[1]) / 1000;
+      const dur = Number(wm[2]) / 1000;
+      const wText = wm[3] || "";
+      if (!wText) continue;
+      words.push({ text: wText, start, end: start + Math.max(0.04, dur) });
+      fullText += wText;
+    }
+    const cleanText = fullText.trim();
+    if (!cleanText || !words.length) continue;
+    lines.push({ time: lineStart, duration: lineDur, text: cleanText, words });
+  }
+  lines.sort((a, b) => a.time - b.time);
+  return lines;
+}
+
+/** 将 YRC 逐字时间轴按字符偏移精准映射回 Kuromoji 注音后的 FuriganaToken */
+function attachYrcTimings(tokens: FuriganaToken[], words: YrcWord[]): FuriganaToken[] {
+  const charStarts: number[] = [];
+  const charEnds: number[] = [];
+  for (const w of words) {
+    const chars = Array.from(w.text);
+    const len = Math.max(1, chars.length);
+    const step = (w.end - w.start) / len;
+    for (let i = 0; i < chars.length; i++) {
+      charStarts.push(w.start + i * step);
+      charEnds.push(w.start + (i + 1) * step);
+    }
+  }
+  if (!charStarts.length) return tokens;
+
+  const result: FuriganaToken[] = [];
+  let cursor = 0;
+  for (const tok of tokens) {
+    const chars = Array.from(tok.t);
+    if (!chars.length) continue;
+
+    // 带假名注音的汉字词保持整体，取首尾字符时间；纯文本按字符拆出精确逐字时间
+    if (tok.r) {
+      const s = charStarts[Math.min(cursor, charStarts.length - 1)];
+      const e = charEnds[Math.min(cursor + chars.length - 1, charEnds.length - 1)];
+      result.push({ ...tok, s, e });
+      cursor += chars.length;
+    } else {
+      // 保留英文完整单词，其余逐字绑定精确时间戳
+      const segRe = /([A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*)|(\s+)|([\s\S])/g;
+      let sm: RegExpExecArray | null;
+      while ((sm = segRe.exec(tok.t)) !== null) {
+        const piece = sm[0];
+        const pieceLen = Array.from(piece).length;
+        const s = charStarts[Math.min(cursor, charStarts.length - 1)];
+        const e = charEnds[Math.min(cursor + pieceLen - 1, charEnds.length - 1)];
+        result.push({ t: piece, s, e });
+        cursor += pieceLen;
+      }
+    }
+  }
+  return result;
+}
+
+export async function buildBilingualLyrics(
+  lrcText: string,
+  tlyricText = "",
+  yrcText = ""
+): Promise<LyricLine[]> {
   const tokenizer = await getJapaneseTokenizer();
+  const transPool = parseLrc(tlyricText).filter(([, txt]) => txt && txt !== "//");
+
+  const matchTrans = (targetT: number): string => {
+    let best = "";
+    let bestDiff = 0.55;
+    for (const [pt, txt] of transPool) {
+      const diff = Math.abs(pt - targetT);
+      if (diff <= 0.55 && diff < bestDiff) {
+        bestDiff = diff;
+        best = txt;
+      }
+    }
+    return best;
+  };
+
+  // 1. 优先使用官方 YRC 逐字时间戳（彻底消除句中停顿与长音偏移）
+  const yrcLines = parseYrc(yrcText);
+  if (yrcLines.length >= 3) {
+    const out: LyricLine[] = [];
+    for (const yl of yrcLines) {
+      const isMeta = META_LINE_RE.test(yl.text);
+      const baseTokens = annotateLine(tokenizer, yl.text);
+      const timedTokens = isMeta ? baseTokens : attachYrcTimings(baseTokens, yl.words);
+      let trans = isMeta ? "" : matchTrans(yl.time);
+      if (trans && trans.trim() === yl.text.trim()) trans = "";
+      out.push({
+        time: yl.time,
+        duration: yl.duration,
+        text: yl.text,
+        isMeta,
+        tokens: timedTokens,
+        trans,
+      });
+    }
+    return out;
+  }
+
+  // 2. 回退标准 LRC 行级时间戳
   const orig = parseLrc(lrcText);
   if (!orig.length) {
     const rawLines = (lrcText || "")
@@ -276,21 +410,6 @@ export async function buildBilingualLyrics(lrcText: string, tlyricText = ""): Pr
       trans: "",
     }));
   }
-
-  const transPool = parseLrc(tlyricText).filter(([, txt]) => txt && txt !== "//");
-
-  const matchTrans = (targetT: number): string => {
-    let best = "";
-    let bestDiff = 0.5;
-    for (const [pt, txt] of transPool) {
-      const diff = Math.abs(pt - targetT);
-      if (diff <= 0.48 && diff < bestDiff) {
-        bestDiff = diff;
-        best = txt;
-      }
-    }
-    return best;
-  };
 
   const lines: LyricLine[] = [];
   for (const [tSec, text] of orig) {

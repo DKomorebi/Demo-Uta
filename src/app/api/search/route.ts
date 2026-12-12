@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchSongs } from "@/lib/netease";
+import { searchAlbums, searchArtists, searchSongs } from "@/lib/netease";
 import { searchQqSongs } from "@/lib/qqmusic";
 
 export async function GET(request: NextRequest) {
@@ -9,31 +9,39 @@ export async function GET(request: NextRequest) {
   const source = request.nextUrl.searchParams.get("source") || "all";
 
   if (!keyword) {
-    return NextResponse.json({ code: 400, items: [], message: "请输入关键词" }, { status: 400 });
+    return NextResponse.json({ code: 400, items: [], artists: [], albums: [], message: "请输入关键词" }, { status: 400 });
   }
 
   try {
     if (source === "qq") {
       const qqItems = await searchQqSongs(keyword, limit);
-      return NextResponse.json({ code: 0, items: qqItems, keyword });
+      return NextResponse.json({ code: 0, items: qqItems, artists: [], albums: [], keyword });
     }
     if (source === "netease") {
-      const neItems = await searchSongs(keyword, page, limit);
-      return NextResponse.json({ code: 0, items: neItems, keyword });
+      const [neItems, artists, albums] = await Promise.all([
+        searchSongs(keyword, page, limit),
+        page === 1 ? searchArtists(keyword, 3) : Promise.resolve([]),
+        page === 1 ? searchAlbums(keyword, 4) : Promise.resolve([]),
+      ]);
+      return NextResponse.json({ code: 0, items: neItems, artists, albums, keyword });
     }
 
-    // 默认多源聚合：网易云为主，同步补充 QQ 音乐候选源
-    const [neItems, qqItems] = await Promise.all([
+    // 默认多维聚合：优先并发搜索歌手、专辑 + 网易云/QQ 单曲
+    const [artists, albums, neItems, qqItems] = await Promise.all([
+      page === 1 ? searchArtists(keyword, 3) : Promise.resolve([]),
+      page === 1 ? searchAlbums(keyword, 4) : Promise.resolve([]),
       searchSongs(keyword, page, Math.min(limit, 14)),
       searchQqSongs(keyword, 6),
     ]);
     return NextResponse.json({
       code: 0,
+      artists,
+      albums,
       items: [...neItems, ...qqItems],
       keyword,
     });
   } catch (err) {
     console.error("[/api/search] error:", err);
-    return NextResponse.json({ code: 500, items: [], message: "在线搜索失败" }, { status: 500 });
+    return NextResponse.json({ code: 500, items: [], artists: [], albums: [], message: "在线搜索失败" }, { status: 500 });
   }
 }
