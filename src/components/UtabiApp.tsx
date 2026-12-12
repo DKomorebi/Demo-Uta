@@ -52,11 +52,15 @@ interface KaraUnitModel {
   reading?: string;
   pStart: number;
   pEnd: number;
+  /** 可选：来自官方 YRC 的精确起止秒数 */
+  s?: number;
+  e?: number;
 }
 
 interface PreparedLyricLine extends LyricLine {
   units: KaraUnitModel[];
   totalWeight: number;
+  hasWordTiming: boolean;
 }
 
 const DEFAULT_PALETTE: AlbumPalette = {
@@ -73,33 +77,56 @@ function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
 
   return source.map((line) => {
     const tokens = line.tokens.length ? line.tokens : [{ t: line.text }];
-    const rawUnits: Array<{ type: KaraUnitModel["type"]; text: string; reading?: string; w: number }> = [];
+    const rawUnits: Array<{
+      type: KaraUnitModel["type"];
+      text: string;
+      reading?: string;
+      w: number;
+      s?: number;
+      e?: number;
+    }> = [];
     let totalW = 0;
+    let hasWordTiming = false;
 
     for (const tok of tokens) {
+      const hasTokTime = typeof tok.s === "number" && typeof tok.e === "number";
+      if (hasTokTime) hasWordTiming = true;
+
       if (tok.r) {
         const w = countMoraWeight(tok.r);
-        rawUnits.push({ type: "ruby", text: tok.t, reading: tok.r, w });
+        rawUnits.push({ type: "ruby", text: tok.t, reading: tok.r, w, s: tok.s, e: tok.e });
         totalW += w;
       } else {
+        const pieces: Array<{ type: KaraUnitModel["type"]; text: string; w: number }> = [];
         let match: RegExpExecArray | null;
         segmentRe.lastIndex = 0;
         while ((match = segmentRe.exec(tok.t)) !== null) {
           if (match[1]) {
-            // 完整英文单词作为不可拆分的整体单元，避免行尾截断与字母黏连
             const word = match[1];
-            const w = Math.max(1.1, word.length * 0.48);
-            rawUnits.push({ type: "word", text: word, w });
-            totalW += w;
+            pieces.push({ type: "word", text: word, w: Math.max(1.1, word.length * 0.48) });
           } else if (match[2]) {
-            rawUnits.push({ type: "space", text: " ", w: 0.25 });
-            totalW += 0.25;
+            // 句中空格给予停顿权重，减小无 YRC 时的停顿偏移
+            pieces.push({ type: "space", text: " ", w: 0.72 });
           } else if (match[3]) {
             const ch = match[3];
-            const w = countMoraWeight(ch);
-            rawUnits.push({ type: "char", text: ch, w });
-            totalW += w;
+            // 逗号、顿号、长音符给予更高停顿/拖音权重
+            const extraPause = /[、,，。．！？!?]/.test(ch) ? 1.35 : ch === "ー" ? 1.45 : countMoraWeight(ch);
+            pieces.push({ type: "char", text: ch, w: extraPause });
           }
+        }
+        const pieceSum = Math.max(0.01, pieces.reduce((acc, p) => acc + p.w, 0));
+        let subAcc = 0;
+        for (const p of pieces) {
+          let s: number | undefined;
+          let e: number | undefined;
+          if (hasTokTime) {
+            const span = Math.max(0.04, tok.e! - tok.s!);
+            s = tok.s! + (subAcc / pieceSum) * span;
+            e = tok.s! + ((subAcc + p.w) / pieceSum) * span;
+          }
+          subAcc += p.w;
+          rawUnits.push({ ...p, s, e });
+          totalW += p.w;
         }
       }
     }
@@ -110,10 +137,10 @@ function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
       const pStart = acc / safeTotal;
       acc += u.w;
       const pEnd = acc / safeTotal;
-      return { type: u.type, text: u.text, reading: u.reading, pStart, pEnd };
+      return { type: u.type, text: u.text, reading: u.reading, pStart, pEnd, s: u.s, e: u.e };
     });
 
-    return { ...line, units, totalWeight: safeTotal };
+    return { ...line, units, totalWeight: safeTotal, hasWordTiming };
   });
 }
 
@@ -167,7 +194,15 @@ export function UtabiApp() {
   const [searchHovered, setSearchHovered] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const heroSearchInputRef = useRef<HTMLInputElement | null>(null);
-  const miniVinylRef = useRef<HTMLButtonElement | null>(null);
+  const heroCarouselRef = useRef<HTMLDivElement | null>(null);
+
+  // 播放页滚轮自由浏览歌词状态（3.5s 无操作自动回到当前歌词）
+  const manualBrowseRef = useRef<{ active: boolean; currentY: number; timer: number | null }>({
+    active: false,
+    currentY: 0,
+    timer: null,
+  });
+  const [isBrowsingLyrics, setIsBrowsingLyrics] = useState(false);
 
   // 播放模式（列表循环 / 单曲循环 / 随机播放）
   const [playMode, setPlayMode] = useState<PlayMode>("list");
@@ -235,6 +270,14 @@ export function UtabiApp() {
 
   const favoriteIds = useMemo(() => new Set(favorites.map((f) => f.songId)), [favorites]);
   const isCurrentFavorite = currentTrack ? favoriteIds.has(currentTrack.id) : false;
+  const hasActivePlayback = Boolean(currentTrack && !audioUnavailable);
+
+  // 有歌曲播放时：当前歌曲置为首位，其余顺延后移、最后一首自然挤出（总计保持 8 首）
+  const displayHeroSongs = useMemo(() => {
+    if (!hasActivePlayback || !currentTrack) return featuredSongs.slice(0, 8);
+    const others = featuredSongs.filter((s) => s.id !== currentTrack.id).slice(0, 7);
+    return [currentTrack, ...others];
+  }, [hasActivePlayback, currentTrack, featuredSongs]);
 
   useEffect(() => {
     playlistRef.current = playlist;
@@ -365,17 +408,26 @@ export function UtabiApp() {
     { scope: appRootRef }
   );
 
-  // 首页左下角黑胶唱片切歌过渡动画
+  // 首页歌曲栏顺延与首位高亮入场动效（当前歌曲置顶，其余向后顺延）
   useGSAP(
     () => {
-      if (!miniVinylRef.current || !currentTrack || reduceMotionRef.current) return;
+      if (!heroCarouselRef.current || !hasActivePlayback || reduceMotionRef.current) return;
+      const cards = Array.from(heroCarouselRef.current.children) as HTMLElement[];
+      if (!cards.length) return;
       gsap.fromTo(
-        miniVinylRef.current,
-        { scale: 0.72, rotate: -38, autoAlpha: 0.35 },
-        { scale: 1, rotate: 0, autoAlpha: 1, duration: 0.52, ease: "back.out(1.6)", overwrite: "auto" }
+        cards[0],
+        { scale: 0.86, autoAlpha: 0.4, x: -24 },
+        { scale: 1.12, autoAlpha: 1, x: 0, duration: 0.56, ease: "power3.out", clearProps: "x,opacity", overwrite: "auto" }
       );
+      if (cards.length > 1) {
+        gsap.fromTo(
+          cards.slice(1),
+          { x: -28 },
+          { x: 0, duration: 0.5, stagger: 0.03, ease: "power3.out", clearProps: "x", overwrite: "auto" }
+        );
+      }
     },
-    { dependencies: [currentTrack?.id], scope: appRootRef }
+    { dependencies: [currentTrack?.id, hasActivePlayback], scope: appRootRef }
   );
 
   // ==================== Web Audio API 实时频谱 ====================
@@ -441,22 +493,87 @@ export function UtabiApp() {
 
       const dur = animate && !reduceMotionRef.current ? 0.66 : 0;
 
-      gsap.to(reel, { y: targetReelY, duration: dur, ease: "power3.out", overwrite: "auto" });
+      // 若用户正在用滚轮自由浏览其他歌词，不强行抢回滚动位置
+      if (!manualBrowseRef.current.active) {
+        manualBrowseRef.current.currentY = targetReelY;
+        gsap.to(reel, { y: targetReelY, duration: dur, ease: "power3.out", overwrite: "auto" });
 
-      lines.forEach((el, i) => {
-        if (!el) return;
-        if (i === nextIdx) {
-          gsap.to(el, { scale: 1, autoAlpha: 1, duration: dur ? 0.6 : 0, ease: "power3.out", overwrite: "auto" });
-        } else if (i === nextIdx + 1) {
-          gsap.to(el, { scale: 0.68, autoAlpha: 0.56, duration: dur ? 0.62 : 0, ease: "power3.out", overwrite: "auto" });
-        } else if (i === prevIdx || i === nextIdx - 1) {
-          gsap.to(el, { scale: 0.84, autoAlpha: 0, duration: dur ? 0.44 : 0, ease: "power2.out", overwrite: "auto" });
-        } else {
-          gsap.set(el, { scale: 0.72, autoAlpha: 0 });
-        }
-      });
+        lines.forEach((el, i) => {
+          if (!el) return;
+          if (i === nextIdx) {
+            gsap.to(el, { scale: 1, autoAlpha: 1, duration: dur ? 0.6 : 0, ease: "power3.out", overwrite: "auto" });
+          } else if (i === nextIdx + 1) {
+            gsap.to(el, { scale: 0.68, autoAlpha: 0.56, duration: dur ? 0.62 : 0, ease: "power3.out", overwrite: "auto" });
+          } else if (i === prevIdx || i === nextIdx - 1) {
+            gsap.to(el, { scale: 0.84, autoAlpha: 0, duration: dur ? 0.44 : 0, ease: "power2.out", overwrite: "auto" });
+          } else {
+            gsap.set(el, { scale: 0.72, autoAlpha: 0 });
+          }
+        });
+      }
     },
     [resetLineSweep]
+  );
+
+  const exitManualBrowse = useCallback(
+    (animate = true) => {
+      if (manualBrowseRef.current.timer !== null) {
+        window.clearTimeout(manualBrowseRef.current.timer);
+        manualBrowseRef.current.timer = null;
+      }
+      if (!manualBrowseRef.current.active) return;
+      manualBrowseRef.current.active = false;
+      setIsBrowsingLyrics(false);
+      if (activeLyricIdxRef.current >= 0) {
+        scrollReelTo(activeLyricIdxRef.current, animate);
+      }
+    },
+    [scrollReelTo]
+  );
+
+  const handleLyricsWheel = useCallback(
+    (e: React.WheelEvent<HTMLElement>) => {
+      const reel = lyricsReelRef.current;
+      const viewport = lyricsViewportRef.current;
+      const lines = reelLineRefs.current;
+      if (!reel || !viewport || !lines.length || audioUnavailable) return;
+
+      e.stopPropagation();
+      const vpH = viewport.clientHeight || window.innerHeight * 0.68;
+      const maxScrollY = vpH * 0.42;
+      const lastEl = lines[lines.length - 1];
+      const minScrollY = lastEl ? vpH * 0.42 - (lastEl.offsetTop + lastEl.offsetHeight * 0.5) : -vpH;
+
+      const wasActive = manualBrowseRef.current.active;
+      manualBrowseRef.current.active = true;
+      if (!wasActive) {
+        setIsBrowsingLyrics(true);
+        // 展开所有歌词以便上下自由浏览
+        lines.forEach((el, i) => {
+          if (!el) return;
+          const isCur = i === activeLyricIdxRef.current;
+          gsap.to(el, {
+            scale: isCur ? 1 : 0.84,
+            autoAlpha: isCur ? 1 : 0.62,
+            duration: 0.34,
+            ease: "power2.out",
+            overwrite: "auto",
+          });
+        });
+      }
+
+      const nextY = Math.max(minScrollY, Math.min(maxScrollY, manualBrowseRef.current.currentY - e.deltaY * 0.92));
+      manualBrowseRef.current.currentY = nextY;
+      gsap.to(reel, { y: nextY, duration: 0.28, ease: "power2.out", overwrite: "auto" });
+
+      if (manualBrowseRef.current.timer !== null) {
+        window.clearTimeout(manualBrowseRef.current.timer);
+      }
+      manualBrowseRef.current.timer = window.setTimeout(() => {
+        exitManualBrowse(true);
+      }, 3500);
+    },
+    [audioUnavailable, exitManualBrowse]
   );
 
   const updateKtvSweep = useCallback((curSec: number, lineIdx: number) => {
@@ -465,11 +582,33 @@ export function UtabiApp() {
     const spans = unitSpanRefs.current[lineIdx];
     if (!item || !spans) return;
 
+    // 1. 若有官方 YRC 逐字精确时间戳，按每字真实起止时间驱动（句中停顿与长音零偏移）
+    if (item.hasWordTiming) {
+      item.units.forEach((u, idx) => {
+        const span = spans[idx];
+        if (!span) return;
+        const s = u.s ?? item.time;
+        const e = u.e ?? s + 0.25;
+        const localP = Math.min(1, Math.max(0, (curSec - s) / Math.max(0.04, e - s)));
+        span.style.setProperty("--fill", `${(localP * 100).toFixed(1)}%`);
+        const singing = u.type !== "space" && localP > 0.02 && localP < 0.98;
+        if (singing !== span.classList.contains("is-singing")) {
+          span.classList.toggle("is-singing", singing);
+        }
+      });
+      return;
+    }
+
+    // 2. 无 YRC 时：结合行时长与音拍权重估算实际演唱区间
     const nextLine = lines[lineIdx + 1];
-    const rawSpan = nextLine ? Math.max(0.45, nextLine.time - item.time) : Math.min(7.5, Math.max(2.5, durationRef.current - item.time));
-    // 结合音拍数估算实际演唱时长，防止长间奏导致 KTV 高亮严重拖慢
-    const estimatedSingSec = Math.max(1.2, item.totalWeight * 0.28);
-    const vocalSpan = Math.max(0.55, Math.min(rawSpan * 0.92, Math.max(estimatedSingSec, rawSpan * 0.65)));
+    const rawSpan =
+      item.duration && item.duration > 0.4
+        ? item.duration
+        : nextLine
+        ? Math.max(0.45, nextLine.time - item.time)
+        : Math.min(7.5, Math.max(2.5, durationRef.current - item.time));
+    const estimatedSingSec = Math.max(1.1, item.totalWeight * 0.27);
+    const vocalSpan = Math.max(0.55, Math.min(rawSpan * 0.92, Math.max(estimatedSingSec, rawSpan * 0.62)));
     const lineProgress = Math.min(1, Math.max(0, (curSec - item.time) / vocalSpan));
 
     item.units.forEach((u, idx) => {
@@ -1014,7 +1153,7 @@ export function UtabiApp() {
     const target = e.target as HTMLElement;
     if (
       target.closest("[data-stop-stage-click]") ||
-      target.closest(".reel-line.is-next") ||
+      target.closest(".reel-line") ||
       dockOpen ||
       drawerOpen ||
       transitioningRef.current
@@ -1415,7 +1554,7 @@ export function UtabiApp() {
             className={`search-command-shell flex h-[56px] items-center overflow-hidden rounded-full cursor-text ${
               searchExpanded
                 ? "is-expanded w-full gap-3 pl-5 pr-2.5"
-                : "w-[210px] justify-center gap-3 px-6"
+                : `w-[210px] justify-center gap-3 px-6 ${hasActivePlayback ? "is-dimmed" : ""}`
             }`}
           >
             <Search
@@ -1589,15 +1728,17 @@ export function UtabiApp() {
           )}
         </div>
 
-        {/* 下三分之一线：PS5 横向高清专辑封面流（8 曲智能推荐） */}
+        {/* 下三分之一线：PS5 横向高清专辑封面流（播放时当前曲目置顶首位高亮+声波律动，其余后移淡出） */}
         <div className="hero-anim-in flex w-full max-w-[1280px] flex-col items-center">
           <div
+            ref={heroCarouselRef}
             className="no-scrollbar flex w-full items-center justify-start gap-4 overflow-x-auto px-6 py-6 md:justify-center md:gap-5"
             role="listbox"
             aria-label="精选推荐曲目"
           >
-            {featuredSongs.map((song, idx) => {
-              const isFocused = idx === focusedHeroIdx;
+            {displayHeroSongs.map((song, idx) => {
+              const isNowPlayingCard = hasActivePlayback && idx === 0 && currentTrack?.id === song.id;
+              const isFocused = isNowPlayingCard || idx === focusedHeroIdx;
               return (
                 <button
                   key={song.id}
@@ -1612,13 +1753,27 @@ export function UtabiApp() {
                   }}
                   onClick={(ev) => {
                     const img = ev.currentTarget.querySelector("img");
-                    transitionToPlayer(song, featuredSongs, idx, img);
+                    if (isNowPlayingCard) {
+                      resumePlayerFromMiniDisc(ev.currentTarget);
+                    } else {
+                      transitionToPlayer(song, displayHeroSongs, idx, img);
+                    }
                   }}
-                  aria-label={song.name}
-                  className={`relative aspect-square w-[94px] shrink-0 overflow-hidden rounded-[18px] border bg-white/5 transition-transform duration-300 ease-cinema md:w-[clamp(96px,8.2vw,118px)] ${
-                    isFocused
-                      ? "-translate-y-1.5 scale-[1.12] border-white/70 shadow-[0_24px_54px_rgba(0,0,0,0.58),0_0_28px_rgba(255,255,255,0.16)]"
-                      : "scale-[0.96] border-white/15 shadow-[0_16px_36px_rgba(0,0,0,0.4)] hover:border-white/35"
+                  aria-label={isNowPlayingCard ? `返回播放：${song.name}` : song.name}
+                  style={
+                    isNowPlayingCard
+                      ? {
+                          boxShadow:
+                            "0 24px 58px rgba(0,0,0,0.62), 0 0 34px var(--accent-glow), 0 0 0 2px var(--accent-lit)",
+                        }
+                      : undefined
+                  }
+                  className={`relative aspect-square w-[94px] shrink-0 overflow-hidden rounded-[18px] bg-white/5 transition-transform duration-300 ease-cinema md:w-[clamp(96px,8.2vw,118px)] ${
+                    isNowPlayingCard
+                      ? "-translate-y-2 scale-[1.14]"
+                      : isFocused
+                      ? "-translate-y-1.5 scale-[1.10] shadow-[0_24px_54px_rgba(0,0,0,0.58),0_0_24px_rgba(255,255,255,0.16)]"
+                      : "scale-[0.96] shadow-[0_16px_36px_rgba(0,0,0,0.4)]"
                   }`}
                 >
                   <img
@@ -1626,52 +1781,30 @@ export function UtabiApp() {
                     alt={song.name}
                     className="block h-full w-full object-cover"
                   />
+                  {isNowPlayingCard && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-2 right-2 flex h-6 w-6 items-end justify-center gap-[2.5px] rounded-full bg-black/55 px-1.5 pb-1.5 backdrop-blur-md"
+                    >
+                      <span
+                        className={`w-[2.5px] h-3 rounded-full ${isPlaying ? "eq-bar" : "eq-bar-paused"}`}
+                        style={{ backgroundColor: "var(--accent-lit)", animationDelay: "0ms" }}
+                      />
+                      <span
+                        className={`w-[2.5px] h-3.5 rounded-full ${isPlaying ? "eq-bar" : "eq-bar-paused"}`}
+                        style={{ backgroundColor: "var(--accent-lit)", animationDelay: "180ms" }}
+                      />
+                      <span
+                        className={`w-[2.5px] h-2.5 rounded-full ${isPlaying ? "eq-bar" : "eq-bar-paused"}`}
+                        style={{ backgroundColor: "var(--accent-lit)", animationDelay: "340ms" }}
+                      />
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
-
-        {/* 首页左下角：旋转黑胶唱片最小化播放器（切歌带 GSAP 旋转弹入动效） */}
-        {currentTrack && !audioUnavailable && (
-          <button
-            ref={miniVinylRef}
-            type="button"
-            onClick={(ev) => resumePlayerFromMiniDisc(ev.currentTarget)}
-            aria-label={`返回播放：${currentTrack.name}`}
-            title={`${currentTrack.name} · ${currentTrack.artists}`}
-            className="group fixed bottom-7 left-7 z-20 flex h-[64px] w-[64px] items-center justify-center rounded-full p-0 transition duration-300 ease-cinema hover:scale-110 md:bottom-10 md:left-12 md:h-[72px] md:w-[72px]"
-            style={{
-              boxShadow: isPlaying
-                ? "0 14px 36px rgba(0,0,0,0.62), 0 0 24px var(--accent-soft)"
-                : "0 12px 28px rgba(0,0,0,0.52)",
-            }}
-          >
-            <span
-              className={`relative flex h-full w-full items-center justify-center rounded-full border border-white/20 ${
-                isPlaying ? "vinyl-disc-spin" : "vinyl-disc-paused"
-              }`}
-              style={{
-                background:
-                  "repeating-radial-gradient(circle at center, #111520 0px, #111520 2px, #1b2234 3px, #111520 4px)",
-              }}
-            >
-              <span
-                className="pointer-events-none absolute inset-0 rounded-full opacity-45"
-                style={{
-                  background:
-                    "conic-gradient(from 40deg, transparent 0deg, rgba(255,255,255,0.22) 28deg, transparent 62deg, transparent 180deg, rgba(255,255,255,0.16) 210deg, transparent 250deg)",
-                }}
-              />
-              <img
-                src={getProxiedCoverUrl(currentTrack.cover) || makeFallbackCover(currentTrack.name)}
-                alt={currentTrack.name}
-                className="relative z-10 h-[62%] w-[62%] rounded-full border border-white/25 object-cover shadow-[0_0_10px_rgba(0,0,0,0.65)]"
-              />
-              <span className="pointer-events-none absolute z-20 h-2.5 w-2.5 rounded-full border border-white/40 bg-[#111520] shadow-inner" />
-            </span>
-          </button>
-        )}
       </section>
 
       {/* ==================== 第二幕：极致纯净电影级居中播放舞台（支持按住下拉返回首页） ==================== */}
@@ -1689,7 +1822,7 @@ export function UtabiApp() {
           const target = e.target as HTMLElement;
           if (
             target.closest("[data-stop-stage-click]") ||
-            target.closest(".reel-line.is-next")
+            target.closest(".reel-line")
           ) {
             return;
           }
@@ -1792,10 +1925,11 @@ export function UtabiApp() {
           </button>
         </div>
 
-        {/* 正中央：严格无音源提示 或 GSAP 连续垂直平滑滚动歌词队列 */}
+        {/* 正中央：严格无音源提示 或 支持滚轮浏览与任意句点击跳转的 GSAP 连续歌词队列 */}
         <section
           ref={lyricsViewportRef}
-          className="lyrics-reel-mask relative z-[3] min-h-0 flex-1 overflow-hidden px-2 md:px-20"
+          onWheel={handleLyricsWheel}
+          className="lyrics-reel-mask relative z-[3] min-h-0 flex-1 overflow-hidden px-2 pb-14 md:px-20"
           aria-live="polite"
         >
           {audioUnavailable ? (
@@ -1847,18 +1981,19 @@ export function UtabiApp() {
                         reelLineRefs.current[lineIdx] = el;
                       }}
                       onClick={(ev) => {
-                        if (isNext) {
-                          ev.stopPropagation();
-                          seekToSec(line.time);
-                          if (!isPlayingRef.current) startPlayback(false);
-                        }
+                        ev.stopPropagation();
+                        exitManualBrowse(false);
+                        seekToSec(line.time);
+                        if (!isPlayingRef.current) startPlayback(false);
                       }}
-                      className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform ${
+                      className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform cursor-pointer transition-opacity ${
                         isActive
-                          ? "is-active pointer-events-auto cursor-default"
+                          ? "is-active pointer-events-auto"
                           : isNext
-                          ? "is-next pointer-events-auto cursor-pointer"
-                          : "pointer-events-none"
+                          ? "is-next pointer-events-auto"
+                          : isBrowsingLyrics
+                          ? "pointer-events-auto hover:!opacity-95"
+                          : "pointer-events-auto"
                       }`}
                     >
                       <div className="text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
@@ -1906,79 +2041,88 @@ export function UtabiApp() {
             </div>
           )}
         </section>
+      </main>
 
-        {/* 最底部：唯一常驻可拖动极简进度条 */}
-        <footer data-stop-stage-click className="relative z-20 flex w-full flex-col gap-2 cursor-default">
-          <div className="flex min-w-0 items-center justify-between gap-4 text-sm text-white/45 pointer-events-none">
-            <span className="min-w-0 truncate tracking-[0.04em]">{statusHint}</span>
-            <span ref={clockRef} className="shrink-0 tracking-[0.04em]">
-              0:00 / 0:00
-            </span>
-          </div>
+      {/* 全局底部极简可拖动进度条：在播放页常驻，返回首页后只要有歌曲播放依然保持显示 */}
+      <footer
+        data-stop-stage-click
+        className={`fixed bottom-0 left-0 right-0 z-[35] flex w-full flex-col gap-2 px-6 pb-6 pt-2 cursor-default transition-opacity duration-300 md:px-16 md:pb-8 ${
+          view === "player" || hasActivePlayback
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
+        }`}
+      >
+        <div className="flex min-w-0 items-center justify-between gap-4 text-sm text-white/45 pointer-events-none">
+          <span className="min-w-0 truncate tracking-[0.04em]">
+            {view === "hero" && currentTrack ? `${currentTrack.name} · ${currentTrack.artists}` : statusHint}
+          </span>
+          <span ref={clockRef} className="shrink-0 tracking-[0.04em]">
+            0:00 / 0:00
+          </span>
+        </div>
 
-          <div
-            ref={progressHitRef}
-            role="slider"
-            tabIndex={0}
-            aria-label="拖动调节播放进度"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={0}
-            onPointerMove={(e) => {
-              const sec = updateProgressTip(e.clientX);
-              if (isDraggingRef.current) {
-                dragPreviewSecRef.current = sec;
-                syncLyricsFrame(sec, false);
-              }
-            }}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              isDraggingRef.current = true;
-              progressHitRef.current?.classList.add("is-dragging");
-              e.currentTarget.setPointerCapture(e.pointerId);
-              const sec = updateProgressTip(e.clientX);
+        <div
+          ref={progressHitRef}
+          role="slider"
+          tabIndex={0}
+          aria-label="拖动调节播放进度"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={0}
+          onPointerMove={(e) => {
+            const sec = updateProgressTip(e.clientX);
+            if (isDraggingRef.current) {
               dragPreviewSecRef.current = sec;
-              syncLyricsFrame(sec, true);
-            }}
-            onPointerUp={(e) => {
-              if (!isDraggingRef.current) return;
-              const sec = updateProgressTip(e.clientX);
-              isDraggingRef.current = false;
-              progressHitRef.current?.classList.remove("is-dragging");
-              seekToSec(sec);
-            }}
-            onPointerCancel={(e) => {
-              if (!isDraggingRef.current) return;
-              const sec = updateProgressTip(e.clientX);
-              isDraggingRef.current = false;
-              progressHitRef.current?.classList.remove("is-dragging");
-              seekToSec(sec);
-            }}
-            className="group relative -my-2.5 flex h-[26px] touch-none items-center cursor-pointer"
+              syncLyricsFrame(sec, false);
+            }
+          }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            isDraggingRef.current = true;
+            progressHitRef.current?.classList.add("is-dragging");
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const sec = updateProgressTip(e.clientX);
+            dragPreviewSecRef.current = sec;
+            syncLyricsFrame(sec, true);
+          }}
+          onPointerUp={(e) => {
+            if (!isDraggingRef.current) return;
+            const sec = updateProgressTip(e.clientX);
+            isDraggingRef.current = false;
+            progressHitRef.current?.classList.remove("is-dragging");
+            seekToSec(sec);
+          }}
+          onPointerCancel={(e) => {
+            if (!isDraggingRef.current) return;
+            const sec = updateProgressTip(e.clientX);
+            isDraggingRef.current = false;
+            progressHitRef.current?.classList.remove("is-dragging");
+            seekToSec(sec);
+          }}
+          className="group relative -my-2.5 flex h-[26px] touch-none items-center cursor-pointer"
+        >
+          <div
+            ref={progressTipRef}
+            className="pointer-events-none absolute bottom-6 left-0 -translate-x-1/2 rounded-full bg-[#0a0e16]/85 px-2.5 py-0.5 text-xs font-semibold text-white opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100 group-[.is-dragging]:opacity-100"
           >
+            0:00
+          </div>
+          <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/18 transition-[height] duration-150 group-hover:h-[6px] group-[.is-dragging]:h-[6px]">
             <div
-              ref={progressTipRef}
-              className="pointer-events-none absolute bottom-6 left-0 -translate-x-1/2 rounded-full border border-white/15 bg-[#0a0e16]/80 px-2.5 py-0.5 text-xs font-semibold text-white opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100 group-[.is-dragging]:opacity-100"
-            >
-              0:00
-            </div>
-            <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/18 transition-[height] duration-150 group-hover:h-[6px] group-[.is-dragging]:h-[6px]">
-              <div
-                ref={progressFillRef}
-                className="h-full w-full origin-left scale-x-0 will-change-transform"
-                style={{
-                  background: "linear-gradient(90deg, rgba(255,255,255,0.78), var(--accent-lit))",
-                  boxShadow: "0 0 14px var(--accent-glow)",
-                }}
-              />
-            </div>
-            <div
-              ref={progressThumbRef}
-              className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full bg-white shadow-[0_0_14px_var(--accent-glow)] transition-transform duration-150 group-hover:scale-100 group-[.is-dragging]:scale-100"
+              ref={progressFillRef}
+              className="h-full w-full origin-left scale-x-0 will-change-transform"
+              style={{
+                background: "linear-gradient(90deg, rgba(255,255,255,0.78), var(--accent-lit))",
+                boxShadow: "0 0 14px var(--accent-glow)",
+              }}
             />
           </div>
-        </footer>
-      </main>
+          <div
+            ref={progressThumbRef}
+            className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full bg-white shadow-[0_0_14px_var(--accent-glow)] transition-transform duration-150 group-hover:scale-100 group-[.is-dragging]:scale-100"
+          />
+        </div>
+      </footer>
 
       {/* 置于最顶层 z-[70]（跳出 main 层叠上下文）：点击页面/空格播放暂停瞬态单图标反馈 */}
       <div

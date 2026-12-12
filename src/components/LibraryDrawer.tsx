@@ -157,45 +157,17 @@ export function LibraryDrawer({
         ref={panelRef}
         className="absolute right-0 top-0 bottom-0 flex w-[min(520px,92vw)] flex-col bg-[#11151e] shadow-[-28px_0_72px_rgba(0,0,0,0.62)] opacity-0"
       >
-        {/* 顶部宽适用户区 */}
-        <div className="flex items-center justify-between px-8 pb-6 pt-8">
-          {user ? (
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/[0.10] text-base font-bold text-white">
-                {user.username.slice(0, 1).toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <h2 className="truncate text-lg font-bold tracking-tight text-white">{user.username}</h2>
-                <p className="mt-0.5 truncate text-xs text-white/45">{user.email}</p>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <h2 className="text-xl font-bold tracking-tight text-white">音乐库</h2>
-              <p className="mt-1 text-sm text-white/45">登录后管理喜爱、歌单与同步</p>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            {user && (
-              <button
-                type="button"
-                onClick={onLogout}
-                title="退出登录"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-white/45 transition hover:bg-white/[0.08] hover:text-white"
-              >
-                <LogOut className="h-[18px] w-[18px]" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="关闭曲库"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-white/55 transition hover:bg-white/[0.08] hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+        {/* 顶部极简标题栏（用户信息已整合至最下方栏位） */}
+        <div className="flex items-center justify-between px-8 pb-5 pt-7">
+          <h2 className="text-xl font-bold tracking-tight text-white">音乐库</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭曲库"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-white/55 transition hover:bg-white/[0.08] hover:text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         {!user ? (
@@ -485,34 +457,50 @@ export function LibraryDrawer({
               )}
             </div>
 
-            {/* 底部低调设置栏（首次完成后弱化存在感） */}
-            <div className="border-t border-white/[0.07] px-8 py-5">
+            {/* 最下方整合栏：左侧用户信息，右侧连接平台 */}
+            <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] px-7 py-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/[0.10] text-sm font-bold text-white">
+                  {user.username.slice(0, 1).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold text-white">{user.username}</span>
+                    <button
+                      type="button"
+                      onClick={onLogout}
+                      title="退出登录"
+                      aria-label="退出登录"
+                      className="rounded-full p-1 text-white/35 transition hover:bg-white/[0.08] hover:text-white"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <p className="truncate text-[11px] text-white/40">{user.email}</p>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={onOpenSyncModal}
-                className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 text-[13px] transition ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs transition ${
                   hasConnectedPlatform
-                    ? "text-white/40 hover:bg-white/[0.05] hover:text-white/80"
-                    : "bg-white/[0.06] text-white/80 hover:bg-white/[0.11]"
+                    ? "text-white/45 hover:bg-white/[0.06] hover:text-white/85"
+                    : "bg-white/[0.08] text-white/80 hover:bg-white/[0.14]"
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Settings2 className="h-4 w-4" />
-                  <span>音源与账号同步</span>
-                </span>
-                <span className="flex items-center gap-1.5 text-xs">
-                  {hasConnectedPlatform ? (
-                    <>
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/75" />
-                      <span>已连接 {platformAccounts.length} 平台</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-white/55">去登录</span>
-                      <ChevronRight className="h-3.5 w-3.5 text-white/40" />
-                    </>
-                  )}
-                </span>
+                <Settings2 className="h-3.5 w-3.5" />
+                {hasConnectedPlatform ? (
+                  <>
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
+                    <span>已连 {platformAccounts.length} 平台</span>
+                  </>
+                ) : (
+                  <>
+                    <span>连接平台</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-white/45" />
+                  </>
+                )}
               </button>
             </div>
           </>

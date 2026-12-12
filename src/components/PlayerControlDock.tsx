@@ -141,7 +141,7 @@ export function PlayerControlDock({
     : "";
 
   return (
-    <div ref={rootRef} data-stop-stage-click className="fixed bottom-14 right-5 z-40 cursor-default md:bottom-16 md:right-10">
+    <div ref={rootRef} data-stop-stage-click className="fixed bottom-[78px] right-5 z-40 cursor-default md:bottom-[86px] md:right-10">
       {/* 集成控制面板卡片 */}
       <div
         ref={panelRef}
@@ -401,14 +401,6 @@ export function PlayerControlDock({
                 })
               )}
             </div>
-          </div>
-        )}
-
-        {/* 底部极简曲目信息条 */}
-        {currentTrack && (
-          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-white/50">
-            <span className="truncate font-medium text-white/75">{currentTrack.name}</span>
-            <span className="shrink-0">{playMode === "single" ? "单曲循环" : playMode === "shuffle" ? "随机" : "列表循环"}</span>
           </div>
         )}
       </div>

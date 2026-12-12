@@ -43,6 +43,20 @@ nextjs-portal,
 .search-command-shell.is-expanded {
   background: rgba(255, 255, 255, 0.125);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.3);
+  opacity: 1;
+}
+
+/* 有歌曲播放时：首页搜索栏去阴影并淡化 */
+.search-command-shell.is-dimmed {
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: none;
+  opacity: 0.44;
+}
+
+.search-command-shell.is-dimmed:hover {
+  background: rgba(255, 255, 255, 0.125);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+  opacity: 1;
 }
 
 /* 轻透现代液态玻璃面板（无拟态凸起厚边框与顶部光照） */
@@ -199,6 +213,27 @@ nextjs-portal,
 .vinyl-disc-paused {
   animation: spin-vinyl 12s linear infinite;
   animation-play-state: paused;
+}
+
+/* 首页首位正在播放曲目的声波律动柱 */
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: eq-bounce 0.85s ease-in-out infinite;
+}
+
+.eq-bar-paused {
+  transform: scaleY(0.35);
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
