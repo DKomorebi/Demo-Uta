@@ -1430,11 +1430,6 @@ export function UtabiApp() {
             }`}
           >
             <Search className="h-[18px] w-[18px] shrink-0 text-white/80" strokeWidth={2} />
-            {!searchExpanded && (
-              <span className="shrink-0 rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-white/50">
-                ⌘K
-              </span>
-            )}
             <input
               ref={heroSearchInputRef}
               type="search"
