@@ -56,10 +56,15 @@ export interface PlatformAccountInfo {
 export interface FuriganaToken {
   t: string;
   r?: string;
+  /** 可选：来自 YRC 逐字歌词的精确开始秒数 */
+  s?: number;
+  /** 可选：来自 YRC 逐字歌词的精确结束秒数 */
+  e?: number;
 }
 
 export interface LyricLine {
   time: number;
+  duration?: number;
   text: string;
   isMeta: boolean;
   tokens: FuriganaToken[];

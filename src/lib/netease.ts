@@ -321,16 +321,23 @@ export async function getSongDetail(songId: string): Promise<SongMeta | null> {
   return parseSongItem(data.songs[0]);
 }
 
-export async function getRawLyrics(songId: string): Promise<{ lrc: string; tlyric: string }> {
-  const url = `${LYRIC_URL}?id=${encodeURIComponent(songId)}&lv=1&kv=1&tv=1`;
+export async function getRawLyrics(
+  songId: string
+): Promise<{ lrc: string; tlyric: string; yrc: string }> {
+  const url = `https://music.163.com/api/song/lyric/new?id=${encodeURIComponent(
+    songId
+  )}&cp=false&tv=1&lv=1&rv=0&kv=0&yv=1&ytv=1&yrv=0`;
   const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store" });
   const data = (await resp.json()) as {
     lrc?: { lyric?: string };
     tlyric?: { lyric?: string };
+    yrc?: { lyric?: string };
+    ytlrc?: { lyric?: string };
   };
   return {
     lrc: data.lrc?.lyric || "",
-    tlyric: data.tlyric?.lyric || "",
+    tlyric: data.ytlrc?.lyric || data.tlyric?.lyric || "",
+    yrc: data.yrc?.lyric || "",
   };
 }
 
