@@ -8,6 +8,7 @@ export interface ArtistMeta {
   avatarProxy?: string;
   albumSize?: number;
   musicSize?: number;
+  source?: "netease" | "qq";
 }
 
 export interface AlbumMeta {
@@ -19,6 +20,7 @@ export interface AlbumMeta {
   coverProxy?: string;
   publishTime?: number;
   size?: number;
+  source?: "netease" | "qq";
 }
 
 export interface ArtistDetailPayload {

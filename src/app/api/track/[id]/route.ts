@@ -49,7 +49,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       key.platform === "netease" && !standard ? getSongDetail(key.id, AbortSignal.timeout(3500)).catch(() => null) : null,
     ]);
     if (!audio.playable && key.platform === "qq" && params.get("name")) {
-      const candidates = await providers.netease.search([fallback.name, fallback.artists].join(" "), 1, 6);
+      const candidates = await providers.netease
+        .search([fallback.name, fallback.artists].join(" "), 1, 6)
+        .catch(() => []);
       for (const song of candidates) {
         if (!isStrictSameSong(fallback.name, fallback.artists, song.name, song.artists)) continue;
         const alt = await providers.netease.audio(song.id, cookie("netease"));
