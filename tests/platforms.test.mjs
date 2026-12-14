@@ -57,7 +57,9 @@ test("QQ 登录态请求使用媒体文件编号，过滤错误歌曲，不把�
 
 test("QQ 桌面搜索的小页不会漏掉跨页歌曲", async t=>{
   t.mock.method(global,"fetch",async(_,opts)=>{
-    const {page_num,num_per_page}=JSON.parse(opts.body).req_0.param;
+    const payload = JSON.parse(opts.body);
+    if (payload.req_1) return Response.json({req_1:{code:2001}});
+    const {page_num,num_per_page}=payload.req_0.param;
     const list=Array.from({length:num_per_page},(_,i)=>({mid:String((page_num-1)*20+i+1)}));
     return Response.json({req_0:{data:{body:{song:{list}}}}});
   });
@@ -93,4 +95,22 @@ test("QQ 桌面搜索不可用时用公开网页搜索，保留曲目和专辑�
   assert.equal(song.id,"qq:song");
   assert.equal(song.duration,180000);
   assert.match(song.cover,/album.jpg/);
+});
+
+test("QQ 批量搜索保留授权和歌手结果，歌曲失败时补用备用搜索", async t => {
+  const { searchQq } = await import("../src/lib/qqmusic.ts");
+  const calls = [];
+  t.mock.method(global,"fetch",async (url,opts)=>{
+    const body = JSON.parse(opts.body);
+    calls.push([body.comm.uin, opts.headers.Cookie]);
+    if (body.req_1) return Response.json({
+      req_1:{code:2001}, req_2:{code:0,data:{body:{singer:{list:[{singerMID:"artist",singerName:"LiSA"}]}}}}
+    });
+    return Response.json({req_0:{code:0,data:{body:{song:{list:[{mid:"track",name:"愛錠"}]}}}}});
+  });
+  const result = await searchQq("LiSA",1,{songs:6,artists:3,albums:0},undefined,cookie);
+  assert.equal(result.artists[0].id,"qq:artist");
+  assert.equal(result.songs[0].id,"qq:track");
+  assert.equal(calls.length,2);
+  assert.ok(calls.every(([id,header])=>id==="123" && header.includes("qm_keyst=fixture")));
 });

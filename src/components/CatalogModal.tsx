@@ -51,6 +51,8 @@ export function CatalogModal({
   const sheetRef = useRef<HTMLDivElement | null>(null);
 
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [artistData, setArtistData] = useState<ArtistDetailPayload | null>(null);
   const [albumData, setAlbumData] = useState<AlbumDetailPayload | null>(null);
   const [pickerSong, setPickerSong] = useState<SongMeta | null>(null);
@@ -93,6 +95,7 @@ export function CatalogModal({
     if (!target) return;
     let alive = true;
     setLoading(true);
+    setLoadFailed(false);
     setPickerSong(null);
     const endpoint =
       target.type === "artist"
@@ -100,7 +103,10 @@ export function CatalogModal({
         : `/api/album/${encodeURIComponent(target.id)}`;
 
     fetch(endpoint)
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error("加载详情失败");
+        return r.json();
+      })
       .then((d) => {
         if (!alive) return;
         if (target.type === "artist") {
@@ -115,6 +121,7 @@ export function CatalogModal({
         if (!alive) return;
         setArtistData(null);
         setAlbumData(null);
+        setLoadFailed(true);
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -123,7 +130,7 @@ export function CatalogModal({
     return () => {
       alive = false;
     };
-  }, [target]);
+  }, [target, reloadKey]);
 
   const formatYear = (ts?: number) => {
     if (!ts) return "";
@@ -432,7 +439,18 @@ export function CatalogModal({
               </div>
             </div>
           ) : (
-            <div className="flex h-full items-center justify-center text-sm text-white/45">暂无详情数据</div>
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-white/45">
+              <span>{loadFailed ? "加载失败，请稍后重试" : "暂无详情数据"}</span>
+              {loadFailed && (
+                <button
+                  type="button"
+                  onClick={() => setReloadKey((key) => key + 1)}
+                  className="rounded-full bg-white/10 px-4 py-1.5 text-xs font-medium text-white/85 transition hover:bg-white/20"
+                >
+                  重新加载
+                </button>
+              )}
+            </div>
           )}
         </div>
 
