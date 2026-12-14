@@ -1,3 +1,4 @@
+import type { RemotePlaylist } from "./import-playlist";
 import crypto from "crypto";
 import type {
   AlbumDetailPayload,
@@ -40,14 +41,14 @@ export const FEATURED_JP_SONGS: SongMeta[] = [
   { id: "30569513", name: "オレンジ (Acoustic Ver.)", artists: "7!!", album: "オレンジ", cover: "", duration: 352000, fee: 0, playableHint: true },
   { id: "642186", name: "プラチナ", artists: "坂本真綾", album: "シングルコレクション+ ニコパチ", cover: "", duration: 250000, fee: 8, playableHint: true },
   { id: "1853505908", name: "unravel (TV Edit)", artists: "TK from 凛として時雨", album: "unravel", cover: "", duration: 90000, fee: 0, playableHint: true },
-  { id: "426881500", name: "なんでもないや (movie ver.)", artists: "RADWIMPS", album: "君の名は。", cover: "", duration: 344000, fee: 0, playableHint: true },
-  { id: "26113988", name: "Butter-Fly", artists: "和田光司", album: "DIGIMON HISTORY", cover: "", duration: 258000, fee: 0, playableHint: true },
-  { id: "22706997", name: "残酷な天使のテーゼ", artists: "高橋洋子", album: "NEON GENESIS EVANGELION", cover: "", duration: 245000, fee: 0, playableHint: true },
-  { id: "33211676", name: "光るなら", artists: "Goose house", album: "光るなら", cover: "", duration: 253000, fee: 0, playableHint: true },
-  { id: "440208476", name: "前前前世 (movie ver.)", artists: "RADWIMPS", album: "君の名は。", cover: "", duration: 285000, fee: 0, playableHint: true },
-  { id: "1397345903", name: "夜に駆ける", artists: "YOASOBI", album: "THE BOOK", cover: "", duration: 261000, fee: 0, playableHint: true },
-  { id: "28793052", name: "God knows...", artists: "平野綾", album: "涼宮ハルヒの詰合", cover: "", duration: 279000, fee: 0, playableHint: true },
-  { id: "4872122", name: "青鳥 (ブルーバード)", artists: "いきものがかり", album: "My song Your song", cover: "", duration: 215000, fee: 0, playableHint: true },
+  { id: "426881506", name: "なんでもないや (movie ver.)", artists: "RADWIMPS", album: "君の名は。", cover: "", duration: 341891, fee: 1, playableHint: false },
+  { id: "4940920", name: "Butter-Fly", artists: "和田光司", album: "DIGIMON HISTORY 1999-2006 All The Best", cover: "", duration: 258000, fee: 8, playableHint: true },
+  { id: "657666", name: "残酷な天使のテーゼ", artists: "高橋洋子", album: "残酷な天使のテーゼ/FLY ME TO THE MOON", cover: "", duration: 245866, fee: 1, playableHint: false },
+  { id: "29732992", name: "光るなら", artists: "Goose house", album: "光るなら", cover: "", duration: 254188, fee: 1, playableHint: false },
+  { id: "426881487", name: "前前前世 (movie ver.)", artists: "RADWIMPS", album: "君の名は。", cover: "", duration: 284405, fee: 1, playableHint: false },
+  { id: "1500151583", name: "夜に駆ける", artists: "YOASOBI", album: "THE BOOK", cover: "", duration: 258840, fee: 1, playableHint: false },
+  { id: "22826401", name: "God knows...", artists: "平野綾", album: "Imaginary ENOZ featuring HARUHI", cover: "", duration: 279040, fee: 8, playableHint: true },
+  { id: "718657", name: "青鳥 (ブルーバード)", artists: "いきものがかり", album: "My song Your song", cover: "", duration: 218453, fee: 1, playableHint: false },
 ];
 
 let featuredHydrated = false;
@@ -313,9 +314,9 @@ export async function searchSongs(keyword: string, page = 1, limit = 20): Promis
   return songs.map(parseSongItem);
 }
 
-export async function getSongDetail(songId: string): Promise<SongMeta | null> {
+export async function getSongDetail(songId: string, signal?: AbortSignal): Promise<SongMeta | null> {
   const url = `${SONG_DETAIL_URL}?id=${encodeURIComponent(songId)}&ids=[${encodeURIComponent(songId)}]`;
-  const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store" });
+  const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store", signal });
   const data = (await resp.json()) as { songs?: Array<Record<string, unknown>> };
   if (!data.songs?.length) return null;
   return parseSongItem(data.songs[0]);
@@ -343,7 +344,8 @@ export async function getRawLyrics(
 
 export async function fetchDirectPlayUrl(
   songId: string,
-  userCookie?: string
+  userCookie?: string,
+  quality: "auto" | "standard" = "auto"
 ): Promise<{ url: string | null; fee: number }> {
   const cookie = (userCookie || process.env.NETEASE_COOKIE || "").trim();
   const mergedCookie = cookie ? mergeCookieStrings(NETEASE_CLIENT_COOKIE, cookie) : NETEASE_CLIENT_COOKIE;
@@ -354,7 +356,7 @@ export async function fetchDirectPlayUrl(
   }
 
   // 按当前用户合法权益依次尝试 exhigh -> standard（避免高音质无权限时直接返回空）
-  for (const level of ["exhigh", "standard"] as const) {
+  for (const level of quality === "standard" ? ["standard"] : ["exhigh", "standard"]) {
     const body = buildWeapiPayload({
       ids: `[${Number(songId)}]`,
       level,
@@ -386,13 +388,15 @@ export async function resolveAudioUrl(
   songId: string,
   _songName = "",
   _artists = "",
-  userCookie?: string
+  userCookie?: string,
+  quality: "auto" | "standard" = "auto"
 ): Promise<AudioResolution> {
-  const direct = await fetchDirectPlayUrl(songId, userCookie);
+  const direct = await fetchDirectPlayUrl(songId, userCookie, quality);
   if (direct.url) {
     return {
       playable: true,
       audioUrl: `/api/audio-proxy?url=${encodeURIComponent(direct.url)}`,
+      standardTrackId: quality === "auto" ? songId : undefined,
       rawCdnUrl: direct.url,
       isFallback: false,
       message: "",
@@ -553,7 +557,7 @@ export async function fetchNeteaseUserPlaylistsWithSongs(
   uid: string,
   cookie: string,
   maxPlaylists = 8
-): Promise<Array<{ name: string; cover: string; songs: SongMeta[] }>> {
+): Promise<RemotePlaylist[]> {
   const listResp = await fetch(
     `https://music.163.com/api/user/playlist?uid=${encodeURIComponent(uid)}&limit=${maxPlaylists}&offset=0`,
     { headers: { ...NETEASE_HEADERS, Cookie: cookie }, cache: "no-store" }
@@ -561,10 +565,12 @@ export async function fetchNeteaseUserPlaylistsWithSongs(
   const listData = (await listResp.json()) as {
     playlist?: Array<{ id: number; name: string; coverImgUrl?: string }>;
   };
-  const playlists = listData.playlist || [];
+  if (!listResp.ok || !Array.isArray(listData.playlist)) throw new Error("无法获取平台歌单");
+  const playlists = listData.playlist;
 
-  const results: Array<{ name: string; cover: string; songs: SongMeta[] }> = [];
+  const results: RemotePlaylist[] = [];
   for (const pl of playlists.slice(0, maxPlaylists)) {
+    if (!pl.id) continue;
     try {
       const detailResp = await fetch(
         `https://music.163.com/api/v6/playlist/detail?id=${pl.id}&n=40`,
@@ -575,6 +581,7 @@ export async function fetchNeteaseUserPlaylistsWithSongs(
       };
       const tracks = (detailData.playlist?.tracks || []).slice(0, 40).map(parseSongItem);
       results.push({
+        id: String(pl.id),
         name: pl.name,
         cover: (pl.coverImgUrl || "").replace(/^http:\/\//i, "https://"),
         songs: tracks,

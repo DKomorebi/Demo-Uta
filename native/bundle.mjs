@@ -1,0 +1,46 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const stage = "build/app";
+const hosted = process.argv.includes("--web");
+const out = hosted ? "build/web" : "build/runtime";
+const tools = "build/tooling";
+const node = (script, ...args) => execFileSync(process.execPath, [script, ...args], { encoding: "utf8", env: { ...process.env, PRISMA_HIDE_UPDATE_MESSAGE:"1" } });
+const esbuild = (...args) => execFileSync(tools + "/esbuild/package/esbuild.exe", args, { stdio: "inherit" });
+for (const folder of [stage, out]) fs.mkdirSync(folder, { recursive: true });
+const schema = fs.readFileSync("prisma/schema.prisma", "utf8").replace('provider = "prisma-client-js"', 'provider = "prisma-client-js"\n  output = "./orm"\n  engineType = "client"');
+fs.writeFileSync(stage + "/schema.prisma", schema);
+const prisma = (...args) => node("node_modules/prisma/build/index.js", ...args);
+prisma("generate", "--schema", stage + "/schema.prisma");
+fs.writeFileSync(out + "/schema.sql", prisma("migrate", "diff", "--from-empty", "--to-schema-datamodel", stage + "/schema.prisma", "--script"));
+const orm = stage + "/orm/index.js";
+fs.writeFileSync(orm, fs.readFileSync(orm,"utf8").replaceAll(JSON.stringify(path.resolve(stage)).slice(1,-1), ".").replace(/"relativeEnvPaths": \{[^}]*\}/, '"relativeEnvPaths": {}'));
+const files = fs.readdirSync("src/app/api", { recursive: true }).map(s => s.replaceAll("\\", "/")).filter(p => p.endsWith("/route.ts"));
+const endpoints = files.map(file => {
+  const route = file.slice(0,-9).replace("[id]", "([^/]+)");
+  return "[new RegExp(" + JSON.stringify("^/api/" + route + "$") + "), require('../../src/app/api/" + file + "')]";
+});
+fs.writeFileSync(stage + "/routes.cjs", "module.exports = [" + endpoints.join(",\n") + "];");
+esbuild("native/runtime/server.cjs","--bundle","--platform=node","--target=node18","--outfile=" + out + "/server.cjs",
+  "--alias:next/server=./native/runtime/http.cjs","--alias:next/headers=./native/runtime/http.cjs",
+  "--define:UTA_HOSTED=" + hosted,"--alias:@prisma/client=./native/runtime/prisma-factory.cjs",
+  "--define:process.env.NODE_ENV=\"production\"",...(process.env.UTA_DEBUG ? [] : ["--drop:console","--minify"]),"--legal-comments=eof");
+esbuild("native/client.jsx","--bundle","--jsx=automatic","--target=chrome100","--outfile=" + out + "/app.js",
+  "--define:process.env.NODE_ENV=\"production\"","--minify","--legal-comments=eof");
+node("node_modules/tailwindcss/lib/cli.js","-c","tailwind.config.ts","-i","src/app/globals.css","-o",out + "/app.css","--minify");
+for (const file of [stage + "/orm/query_compiler_bg.wasm",stage + "/schema.prisma",...(hosted ? [] : [tools + "/sqljs/package/dist/sql-wasm.wasm"]),"native/index.html"])
+  fs.copyFileSync(file, out + "/" + path.basename(file));
+fs.cpSync("node_modules/kuromoji/dict", out + "/node_modules/kuromoji/dict", {recursive:true,dereference:true});
+console.log("Bundled", files.length, "API endpoints.");
+
+// Preserve redistribution notices for bundled runtime dependencies.
+if (!hosted) {
+  const notices = [tools + "/sqljs/package/LICENSE","node_modules/kuromoji/NOTICE.md"];
+  for (const pkg of ["kuromoji","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","qrcode","jose","tailwindcss"]) {
+    const dir = "node_modules/" + pkg;
+    const license = fs.readdirSync(dir).find(f => /^license(\.|-|$)/i.test(f));
+    if (license) notices.push(dir + "/" + license);
+  }
+  fs.writeFileSync(out + "/NOTICES.txt", notices.map(f => f + "\n" + fs.readFileSync(f,"utf8")).join("\n\n"));
+}

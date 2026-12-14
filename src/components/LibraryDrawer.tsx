@@ -1,5 +1,8 @@
 "use client";
 
+import { LibrarySync } from "./LibrarySync";
+import type { useLibrary } from "@/hooks/useLibrary";
+import { CoverImage } from "./CoverImage";
 import { useState, useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -21,13 +24,14 @@ import type {
   SongMeta,
   UserProfile,
 } from "@/types/music";
-import { formatTime, getProxiedCoverUrl, makeFallbackCover } from "@/lib/client-utils";
+import { formatTime, getProxiedCoverUrl } from "@/lib/client-utils";
 
 gsap.registerPlugin(useGSAP);
 
 export type LibraryTab = "favorites" | "playlists" | "history";
 
 interface LibraryDrawerProps {
+  sync: ReturnType<typeof useLibrary>;
   open: boolean;
   initialTab: LibraryTab;
   user: UserProfile | null;
@@ -44,12 +48,13 @@ interface LibraryDrawerProps {
   onToggleFavorite: (song: SongMeta) => Promise<void>;
   onCreatePlaylist: (name: string) => Promise<boolean>;
   onDeletePlaylist: (playlistId: number) => Promise<void>;
-  onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<void>;
+  onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<boolean>;
   onRemoveSongFromPlaylist: (playlistId: number, songId: string) => Promise<void>;
   onClearHistory: () => Promise<void>;
 }
 
 export function LibraryDrawer({
+  sync,
   open,
   initialTab,
   user,
@@ -84,7 +89,6 @@ export function LibraryDrawer({
       if (!panelRef.current || !backdropRef.current) return;
       if (open) {
         setTab(initialTab);
-        gsap.set(rootRef.current, { pointerEvents: "auto" });
         gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.28, ease: "power2.out" });
         gsap.fromTo(
           panelRef.current,
@@ -98,9 +102,6 @@ export function LibraryDrawer({
           autoAlpha: 0.8,
           duration: 0.3,
           ease: "power2.in",
-          onComplete: () => {
-            if (rootRef.current) gsap.set(rootRef.current, { pointerEvents: "none" });
-          },
         });
       }
     },
@@ -144,7 +145,7 @@ export function LibraryDrawer({
   const hasConnectedPlatform = platformAccounts.length > 0;
 
   return (
-    <div ref={rootRef} className="fixed inset-0 z-[80] pointer-events-none" aria-hidden={!open}>
+    <div ref={rootRef} className="fixed inset-0 z-[80] pointer-events-none" inert={!open} style={{pointerEvents:open ? "auto" : "none"}} aria-hidden={!open}>
       {/* 柔和暗幕遮罩 */}
       <div
         ref={backdropRef}
@@ -248,8 +249,8 @@ export function LibraryDrawer({
                             }}
                             className="flex min-w-0 flex-1 items-center gap-4 text-left"
                           >
-                            <img
-                              src={getProxiedCoverUrl(fav.cover) || makeFallbackCover(fav.name)}
+                            <CoverImage
+                              cover={fav.cover} name={fav.name}
                               alt={fav.name}
                               className="h-14 w-14 shrink-0 rounded-2xl bg-white/[0.06] object-cover shadow-md"
                             />
@@ -313,8 +314,8 @@ export function LibraryDrawer({
                                 onClick={() => setExpandedPlaylistId(isExpanded ? null : pl.id)}
                                 className="flex min-w-0 flex-1 items-center gap-4 text-left"
                               >
-                                <img
-                                  src={getProxiedCoverUrl(pl.cover) || makeFallbackCover(pl.name)}
+                                <CoverImage
+                                  cover={pl.cover} name={pl.name}
                                   alt={pl.name}
                                   className="h-16 w-16 shrink-0 rounded-2xl bg-white/[0.08] object-cover shadow-md"
                                 />
@@ -333,7 +334,7 @@ export function LibraryDrawer({
                                   <button
                                     type="button"
                                     onClick={async () => {
-                                      await onAddTrackToPlaylist(pl.id, currentTrack);
+                                      if (!await onAddTrackToPlaylist(pl.id, currentTrack)) return;
                                       showToast(`已加入「${pl.name}」`);
                                     }}
                                     className="rounded-full bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/[0.15] hover:text-white"
@@ -435,8 +436,8 @@ export function LibraryDrawer({
                           }}
                           className="flex w-full items-center gap-4 rounded-2xl px-3.5 py-3 text-left transition hover:bg-white/[0.06]"
                         >
-                          <img
-                            src={getProxiedCoverUrl(item.cover) || makeFallbackCover(item.name)}
+                          <CoverImage
+                            cover={item.cover} name={item.name}
                             alt={item.name}
                             className="h-14 w-14 shrink-0 rounded-2xl bg-white/[0.06] object-cover shadow-md"
                           />
@@ -457,6 +458,7 @@ export function LibraryDrawer({
               )}
             </div>
 
+            {open && <LibrarySync key={user.id} email={user.email} sync={sync} />}
             {/* 最下方整合栏：左侧用户信息，右侧连接平台 */}
             <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] px-7 py-5">
               <div className="flex min-w-0 items-center gap-3">

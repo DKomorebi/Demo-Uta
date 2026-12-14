@@ -1,5 +1,6 @@
 "use client";
 
+import { CoverImage } from "./CoverImage";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -11,7 +12,7 @@ import type {
   SongMeta,
   UserProfile,
 } from "@/types/music";
-import { formatTime, getProxiedCoverUrl, makeFallbackCover } from "@/lib/client-utils";
+import { formatTime } from "@/lib/client-utils";
 
 gsap.registerPlugin(useGSAP);
 
@@ -29,7 +30,7 @@ interface CatalogModalProps {
   onPlaySong: (song: SongMeta, queue: SongMeta[], index: number) => void;
   onEnqueueSong: (song: SongMeta) => void;
   onEnqueueAll: (songs: SongMeta[]) => void;
-  onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<void>;
+  onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<boolean>;
   onRequireAuth: () => void;
 }
 
@@ -185,8 +186,8 @@ export function CatalogModal({
             <div className="flex flex-col gap-8">
               {/* 歌手头部 */}
               <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-                <img
-                  src={getProxiedCoverUrl(artistData.artist.avatar) || makeFallbackCover(artistData.artist.name)}
+                <CoverImage
+                  cover={artistData.artist.avatar} name={artistData.artist.name}
                   alt={artistData.artist.name}
                   className="h-28 w-28 shrink-0 rounded-full border border-white/20 object-cover shadow-[0_20px_48px_rgba(0,0,0,0.5)] md:h-32 md:w-32"
                 />
@@ -248,8 +249,8 @@ export function CatalogModal({
                         className="group flex flex-col gap-2 rounded-2xl p-2 text-left transition hover:bg-white/[0.07]"
                       >
                         <div className="aspect-square w-full overflow-hidden rounded-xl border border-white/10 bg-white/5">
-                          <img
-                            src={getProxiedCoverUrl(al.cover) || makeFallbackCover(al.name)}
+                          <CoverImage
+                            cover={al.cover} name={al.name}
                             alt={al.name}
                             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                           />
@@ -282,8 +283,8 @@ export function CatalogModal({
                         }}
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
-                        <img
-                          src={getProxiedCoverUrl(song.cover) || makeFallbackCover(song.name)}
+                        <CoverImage
+                          cover={song.cover} name={song.name}
                           alt=""
                           className="h-10 w-10 shrink-0 rounded-xl bg-white/10 object-cover"
                         />
@@ -331,8 +332,8 @@ export function CatalogModal({
             <div className="flex flex-col gap-7">
               {/* 专辑头部 */}
               <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-                <img
-                  src={getProxiedCoverUrl(albumData.album.cover) || makeFallbackCover(albumData.album.name)}
+                <CoverImage
+                  cover={albumData.album.cover} name={albumData.album.name}
                   alt={albumData.album.name}
                   className="h-32 w-32 shrink-0 rounded-2xl border border-white/15 object-cover shadow-[0_20px_50px_rgba(0,0,0,0.55)] md:h-36 md:w-36"
                 />
@@ -453,7 +454,7 @@ export function CatalogModal({
                         key={pl.id}
                         type="button"
                         onClick={async () => {
-                          await onAddTrackToPlaylist(pl.id, pickerSong);
+                          if (!await onAddTrackToPlaylist(pl.id, pickerSong)) return;
                           showToast(`已加入「${pl.name}」`);
                           setPickerSong(null);
                         }}

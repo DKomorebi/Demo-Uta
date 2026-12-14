@@ -20,7 +20,7 @@ export function getProxiedCoverUrl(rawCover?: string): string {
 }
 
 export function makeFallbackCover(title = "詠歌"): string {
-  const ch = (String(title).trim()[0] || "詠").replace(/[<>&"']/g, "");
+  const ch = (Array.from(String(title).trim())[0] || "詠").replace(/[<>&"']/g, "");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <defs>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">

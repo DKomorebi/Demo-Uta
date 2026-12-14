@@ -1,3 +1,5 @@
+import { isQqAudioHost, mediaUrl } from "./media-proxy.ts";
+import type { RemotePlaylist } from "./import-playlist";
 import type { AudioResolution, SongMeta } from "@/types/music";
 
 const QQ_MUSICU_URL = "https://u.y.qq.com/cgi-bin/musicu.fcg";
@@ -13,7 +15,7 @@ function extractQqUin(cookie: string): string {
   return m?.[1] || "0";
 }
 
-export async function searchQqSongs(keyword: string, limit = 10): Promise<SongMeta[]> {
+export async function searchQqSongs(keyword: string, limit = 10, page = 1): Promise<SongMeta[]> {
   try {
     const payload = {
       req_1: {
@@ -21,7 +23,7 @@ export async function searchQqSongs(keyword: string, limit = 10): Promise<SongMe
         module: "music.search.SearchCgiService",
         param: {
           num_per_page: limit,
-          page_num: 1,
+          page_num: page,
           query: keyword,
           search_type: 0,
         },
@@ -111,12 +113,23 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string): P
       req_0?: { data?: { midurlinfo?: Array<{ purl?: string }>; sip?: string[] } };
     };
     const purl = data.req_0?.data?.midurlinfo?.[0]?.purl || "";
-    const sip = data.req_0?.data?.sip?.[0] || "https://ws.stream.qqmusic.qq.com/";
+    const sip = data.req_0?.data?.sip;
+    const urls = new Set<string>();
     if (purl) {
-      const fullUrl = `${sip}${purl}`;
+      for (const server of sip?.length ? sip : ["https://ws.stream.qqmusic.qq.com/"]) {
+        const base = mediaUrl(server, "audio");
+        if (!base || !isQqAudioHost(base.hostname) || !URL.canParse(purl, base)) continue;
+        const url = mediaUrl(new URL(purl, base).href, "audio");
+        if (url && isQqAudioHost(url.hostname)) urls.add(url.href);
+        if (urls.size === 2) break;
+      }
+    }
+    const [fullUrl, backup] = urls;
+    if (fullUrl) {
       return {
         playable: true,
         audioUrl: `/api/audio-proxy?url=${encodeURIComponent(fullUrl)}`,
+        backupAudioUrl: backup ? `/api/audio-proxy?url=${encodeURIComponent(backup)}` : undefined,
         rawCdnUrl: fullUrl,
         isFallback: false,
         message: "QQ 音乐直连音源",
@@ -356,7 +369,7 @@ export async function fetchQqUserPlaylistsWithSongs(
   uid: string,
   cookie: string,
   maxPlaylists = 8
-): Promise<Array<{ name: string; cover: string; songs: SongMeta[] }>> {
+): Promise<RemotePlaylist[]> {
   const safeUid = uid || extractQqUin(cookie);
   if (!safeUid || safeUid === "0") return [];
 
@@ -408,7 +421,7 @@ export async function fetchQqUserPlaylistsWithSongs(
   }
 
   console.log("[QQ:Sync] 发现歌单数:", dissList.length);
-  const results: Array<{ name: string; cover: string; songs: SongMeta[] }> = [];
+  const results: RemotePlaylist[] = [];
 
   for (const pl of dissList.slice(0, maxPlaylists)) {
     try {
@@ -457,6 +470,7 @@ export async function fetchQqUserPlaylistsWithSongs(
         });
 
       results.push({
+        id: String(pl.id),
         name: cd?.dissname || pl.name,
         cover: ((cd?.logo || pl.cover || "").replace(/^http:\/\//i, "https://")),
         songs,

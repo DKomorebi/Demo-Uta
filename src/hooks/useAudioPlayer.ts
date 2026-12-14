@@ -1,0 +1,276 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { SongMeta, TrackPayload } from "@/types/music";
+import type { PracticeLoop } from "@/lib/lyric-timeline";
+
+export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (playing: boolean) => void) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [currentTrack, setCurrentTrack] = useState<SongMeta | null>(null);
+  const [lyricsId, setLyricsId] = useState("");
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [audioUnavailableMsg, setError] = useState("");
+  const [statusHint, setStatusHint] = useState("");
+  const [rate, setRate] = useState(1);
+  const [volume, setVolume] = useState(1);
+  const [loop, setLoopState] = useState<PracticeLoop | null>(null);
+  const [pointA, setPointA] = useState<number | null>(null);
+  const loopRef = useRef<PracticeLoop | null>(null);
+  const durationRef = useRef(0);
+  const isDraggingRef = useRef(false);
+  const dragPreviewSecRef = useRef(0);
+  const loadRef = useRef<AbortController | null>(null);
+  const retrySource = useRef<(() => Promise<string>) | null>(null);
+  const pendingHistory = useRef<SongMeta | null>(null);
+  const bassRef = useRef(0);
+  const highRef = useRef(0);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const freqDataRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
+  const audioConnectedRef = useRef(false);
+  // ==================== Web Audio API 实时频谱 ====================
+  const ensureAudioAnalyser = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audioConnectedRef.current) {
+      if (audioCtxRef.current?.state === "suspended") audioCtxRef.current.resume().catch(() => {});
+      return;
+    }
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.82;
+      const src = ctx.createMediaElementSource(audio);
+      src.connect(analyser);
+      analyser.connect(ctx.destination);
+      audioCtxRef.current = ctx;
+      analyserRef.current = analyser;
+      freqDataRef.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+      audioConnectedRef.current = true;
+    } catch {
+      // 降级包络
+    }
+  }, []);
+
+  useEffect(() => () => {
+    loadRef.current?.abort();
+    void audioCtxRef.current?.close();
+  }, []);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+    audio.defaultPlaybackRate = rate;
+    audio.playbackRate = rate;
+    audio.preservesPitch = true;
+  }, [volume, rate]);
+
+  const getCurrentSec = useCallback(() =>
+    isDraggingRef.current ? dragPreviewSecRef.current : audioRef.current?.currentTime ?? 0, []);
+
+  const startPlayback = useCallback(async (showFeedback = true) => {
+    const audio = audioRef.current;
+    if (!audio?.hasAttribute("src")) return;
+    const load = loadRef.current;
+    ensureAudioAnalyser();
+    try {
+      await audio.play();
+      if (load === loadRef.current) {
+        setStatusHint("");
+        if (showFeedback) feedback(true);
+      }
+    } catch (err) {
+      if (load !== loadRef.current || (err instanceof DOMException && err.name === "AbortError")) return;
+      if (err instanceof DOMException && err.name === "NotAllowedError") {
+        setStatusHint("无法自动播放，请点击播放");
+      }
+    }
+  }, [ensureAudioAnalyser, feedback]);
+
+  const togglePlayPause = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !ready) return;
+    if (audio.paused) void startPlayback();
+    else { audio.pause(); feedback(false); }
+  }, [ready, startPlayback, feedback]);
+
+  const setLoop = useCallback((value: PracticeLoop | null) => {
+    loopRef.current = value;
+    setLoopState(value);
+    setPointA(null);
+    setStatusHint("");
+    if (value && audioRef.current) audioRef.current.currentTime = value.start;
+  }, []);
+
+  function markAB() {
+    if (loop?.kind === "ab") return setLoop(null);
+    const now = getCurrentSec();
+    if (pointA === null) {
+      setLoop(null);
+      setPointA(now);
+    } else if (now - pointA < 0.25) {
+      setStatusHint("B 点须在 A 点之后至少 0.25 秒");
+    } else setLoop({ kind: "ab", start: pointA, end: now });
+  }
+
+  const seek = useCallback((target: number) => {
+    const audio = audioRef.current;
+    if (!audio?.hasAttribute("src")) return;
+    const sec = Math.min(durationRef.current, Math.max(0, target));
+    const range = loopRef.current;
+    if (range && (sec < range.start || sec >= range.end)) setLoop(null);
+    audio.currentTime = sec;
+  }, [setLoop]);
+
+  const checkLoop = useCallback(() => {
+    const audio = audioRef.current;
+    const range = loopRef.current;
+    if (range && audio && !audio.paused && !isDraggingRef.current && audio.currentTime >= range.end) {
+      audio.currentTime = range.start;
+    }
+  }, []);
+
+  const loadTrackAndPlay = useCallback(async (song: SongMeta) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    loadRef.current?.abort();
+    const controller = new AbortController();
+    loadRef.current = controller;
+    retrySource.current = null;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    pendingHistory.current = null;
+    isDraggingRef.current = false;
+    setLoop(null);
+    setIsPlaying(false);
+    setError("");
+    setReady(false);
+    setCurrentTrack(song);
+    setLyricsId(song.id);
+    durationRef.current = song.duration / 1000;
+    ensureAudioAnalyser();
+    try {
+      const params = new URLSearchParams({ name: song.name, artists: song.artists, album: song.album, cover: song.cover });
+      const res = await fetch("/api/track/" + encodeURIComponent(song.id) + "?" + params, {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
+      });
+      if (!res.ok) throw new Error("加载失败");
+      const data: TrackPayload = await res.json();
+      if (controller.signal.aborted) return;
+      const resolved = { ...data.track, duration: data.track.duration || song.duration, cover: data.track.cover || song.cover };
+      setCurrentTrack(resolved);
+      setLyricsId(data.lyricsId);
+      if (!data.audio.playable || !data.audio.audioUrl) {
+        setError(data.audio.message || "找不到对应音源");
+        return;
+      }
+      durationRef.current = resolved.duration / 1000;
+      pendingHistory.current = resolved;
+      // 仅在首播失败时使用当前音源提供的备用线路或标准音质。
+      const { backupAudioUrl: backup, standardTrackId } = data.audio;
+      if (backup) {
+        retrySource.current = async () => backup;
+      } else if (standardTrackId) {
+        retrySource.current = async () => {
+          const response = await fetch("/api/track/" + encodeURIComponent(standardTrackId) + "?quality=standard", {
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+          });
+          if (!response.ok) return "";
+          const result: TrackPayload = await response.json();
+          return result.audio.playable ? result.audio.audioUrl : "";
+        };
+      }
+      audio.src = data.audio.audioUrl;
+      audio.playbackRate = audio.defaultPlaybackRate;
+      setReady(true);
+      void startPlayback(false);
+    } catch {
+      if (!controller.signal.aborted) setError("音频加载失败，请重试");
+    }
+  }, [ensureAudioAnalyser, setLoop, startPlayback]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    let frame: number;
+    const update = () => {
+      checkLoop();
+      if (analyserRef.current && freqDataRef.current) {
+        analyserRef.current.getByteFrequencyData(freqDataRef.current);
+        const data = freqDataRef.current;
+        let low = 0, high = 0;
+        for (let i = 0; i < 10; i++) low += data[i];
+        for (let i = 14; i < 56; i++) high += data[i];
+        bassRef.current += (Math.min(1, low / 2300) - bassRef.current) * 0.22;
+        highRef.current += (Math.min(1, high / 8190) - highRef.current) * 0.18;
+      }
+      frame = requestAnimationFrame(update);
+    };
+    frame = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(frame);
+  }, [isPlaying, checkLoop]);
+
+  const audioEvents = {
+    onPlaying() {
+      const audio = audioRef.current;
+      if (!audio || audio.paused || audio.currentSrc !== audio.src) return;
+      setIsPlaying(true);
+      retrySource.current = null;
+      if (pendingHistory.current) {
+        onPlayed(pendingHistory.current);
+        pendingHistory.current = null;
+      }
+    },
+    onPause() { setIsPlaying(false); },
+    onTimeUpdate: checkLoop,
+    onLoadedMetadata() {
+      const d = audioRef.current?.duration;
+      if (d && Number.isFinite(d)) durationRef.current = d;
+    },
+    async onError() {
+      const audio = audioRef.current;
+      const load = loadRef.current;
+      if (!audio?.error || !audio.hasAttribute("src") || !load || load.signal.aborted) return;
+      const code = audio.error.code;
+      const retry = retrySource.current;
+      retrySource.current = null;
+      setReady(false);
+      setIsPlaying(false);
+      if (retry) {
+        setStatusHint("正在重试音频加载…");
+        const url = await retry().catch(() => "");
+        if (load.signal.aborted || load !== loadRef.current) return;
+        if (url) {
+          audio.src = url;
+          audio.playbackRate = audio.defaultPlaybackRate;
+          setReady(true);
+          setStatusHint("");
+          void startPlayback(false);
+          return;
+        }
+      }
+      setStatusHint("");
+      setError(code === 3 ? "当前浏览器无法解码这首歌" : "音频加载失败，请重试");
+    },
+  };
+  function repeatOnEnd() {
+    if (!loopRef.current || !audioRef.current) return false;
+    audioRef.current.currentTime = loopRef.current.start;
+    void startPlayback(false);
+    return true;
+  }
+
+  return {
+    audioRef, audioEvents, currentTrack, lyricsId, isPlaying, ready, statusHint, audioUnavailableMsg,
+    durationRef, isDraggingRef, dragPreviewSecRef, bassRef, highRef, rate, setRate, volume, setVolume,
+    getCurrentSec, seek, togglePlayPause, startPlayback, loadTrackAndPlay, repeatOnEnd,
+    loop, setLoop, pointA, markAB,
+  };
+}
+
+export type AudioPlayer = ReturnType<typeof useAudioPlayer>;

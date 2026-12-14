@@ -1,0 +1,24 @@
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { libraryVersion, waitForChange } from "@/lib/library-updates";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const user = await getCurrentUser();
+  const headers = { "Cache-Control": "private, no-store" };
+  if (!user) return Response.json({user:null}, {headers});
+  const after = new URL(request.url).searchParams.get("after");
+  if (after) await waitForChange(user.id, after, request.signal);
+  const version = libraryVersion(user.id);
+  if (version === after) return new Response(null, {status:204, headers});
+  const where = {userId:user.id};
+  const [favorites,playlists,history,platforms] = await Promise.all([
+    prisma.favorite.findMany({where, orderBy:[{createdAt:"desc"},{id:"desc"}]}),
+    prisma.playlist.findMany({where, orderBy:[{updatedAt:"desc"},{id:"desc"}],
+      include:{songs:{orderBy:[{addedAt:"desc"},{id:"desc"}]}}}),
+    prisma.playHistory.findMany({where, orderBy:[{playedAt:"desc"},{id:"desc"}],take:50}),
+    prisma.platformAccount.findMany({where, select:{platform:true,nickname:true,externalUid:true,updatedAt:true}}),
+  ]);
+  return Response.json({user,version,favorites,playlists,history,platforms}, {headers});
+}

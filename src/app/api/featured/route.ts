@@ -26,6 +26,7 @@ export async function GET() {
           where: { userId: user.id },
           orderBy: { updatedAt: "desc" },
           include: {
+            origin: { select: { remoteId: true } },
             songs: { orderBy: { addedAt: "desc" }, take: 12 },
           },
           take: 6,
@@ -60,8 +61,8 @@ export async function GET() {
 
       // 2. 其次展示同步歌单 / 自建歌单中的歌曲（优先同步歌单）
       const sortedPlaylists = [...playlists].sort((a, b) => {
-        const aSync = a.description.includes("同步自") ? 1 : 0;
-        const bSync = b.description.includes("同步自") ? 1 : 0;
+        const aSync = a.origin ? 1 : 0;
+        const bSync = b.origin ? 1 : 0;
         return bSync - aSync;
       });
       for (const pl of sortedPlaylists) {

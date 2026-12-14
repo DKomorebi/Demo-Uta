@@ -1,12 +1,13 @@
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "./prisma";
 
 export const SESSION_COOKIE_NAME = "utabi_session";
 
 function getSecretKey(): Uint8Array {
-  const secret = process.env.JWT_SECRET || "utabi-dev-fallback-secret-key-2026";
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) throw new Error("请配置 JWT_SECRET");
   return new TextEncoder().encode(secret);
 }
 
@@ -57,6 +58,8 @@ export async function getCurrentUser() {
     const userId = Number(payload.sub);
     if (!Number.isInteger(userId) || userId <= 0) return null;
 
+    const expected = (await headers()).get("x-uta-user");
+    if (expected && expected !== String(userId)) return null;
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, username: true, email: true, createdAt: true },

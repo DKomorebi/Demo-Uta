@@ -53,7 +53,7 @@ export interface PlatformAccountInfo {
   updatedAt: string;
 }
 
-export interface FuriganaToken {
+export interface LyricToken {
   t: string;
   r?: string;
   /** 可选：来自 YRC 逐字歌词的精确开始秒数 */
@@ -67,13 +67,15 @@ export interface LyricLine {
   duration?: number;
   text: string;
   isMeta: boolean;
-  tokens: FuriganaToken[];
+  tokens: LyricToken[];
   trans: string;
 }
 
 export interface AudioResolution {
   playable: boolean;
   audioUrl: string;
+  backupAudioUrl?: string;
+  standardTrackId?: string;
   rawCdnUrl: string;
   isFallback: boolean;
   fallbackId?: string;
@@ -84,7 +86,7 @@ export interface AudioResolution {
 export interface TrackPayload {
   track: SongMeta;
   audio: AudioResolution;
-  lyrics: LyricLine[];
+  lyricsId: string;
 }
 
 export interface UserProfile {

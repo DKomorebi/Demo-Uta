@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { loginNeteaseByCellphone, verifyNeteaseCookie } from "@/lib/netease";
@@ -52,6 +53,7 @@ export async function POST(request: NextRequest) {
       nickname: saved.nickname,
       externalUid: saved.externalUid,
     });
+    libraryChanged(user.id);
     return NextResponse.json({ ok: true, item: saved });
   } catch (err) {
     console.error("[POST /api/platforms/netease/login] error:", err);

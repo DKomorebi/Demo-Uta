@@ -1,0 +1,128 @@
+import { annotateLine, getJapaneseTokenizer } from "./furigana.ts";
+import type { LyricLine, LyricToken } from "@/types/music";
+import { INLINE_PAREN_KANA_RE, META_LINE_RE, parseLrc } from "./lyrics-text.ts";
+
+interface YrcWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+interface YrcLine {
+  time: number;
+  duration: number;
+  text: string;
+  words: YrcWord[];
+}
+
+/** 解析网易云官方 YRC 逐字时间戳歌词：[lineStart,lineDur](wStart,wDur,0)字... */
+function parseYrc(yrcText: string): YrcLine[] {
+  if (!yrcText) return [];
+  const lines: YrcLine[] = [];
+  const lineRe = /^\[(\d+),(\d+)\](.*)$/;
+  const wordRe = /\((\d+),(\d+),\d+\)(.*?)(?=\(\d+,\d+,\d+\)|$)/g;
+
+  for (const raw of yrcText.split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith("{")) continue;
+    const lm = lineRe.exec(trimmed);
+    if (!lm) continue;
+    const lineStart = Number(lm[1]) / 1000;
+    const lineDur = Number(lm[2]) / 1000;
+    const body = lm[3] || "";
+    const words: YrcWord[] = [];
+    let fullText = "";
+    wordRe.lastIndex = 0;
+    let wm: RegExpExecArray | null;
+    while ((wm = wordRe.exec(body)) !== null) {
+      const start = Number(wm[1]) / 1000;
+      const dur = Number(wm[2]) / 1000;
+      const wText = wm[3] || "";
+      if (!wText) continue;
+      words.push({ text: wText, start, end: start + Math.max(0.04, dur) });
+      fullText += wText;
+    }
+    const cleanText = fullText.trim();
+    if (!cleanText || !words.length) continue;
+    lines.push({ time: lineStart, duration: lineDur, text: cleanText, words });
+  }
+  lines.sort((a, b) => a.time - b.time);
+  return lines;
+}
+
+function timedTokens(words: YrcWord[], annotated: LyricToken[]): LyricToken[] {
+  const charStarts: number[] = [];
+  const charEnds: number[] = [];
+  // 先按原文位置移除括号读音，再在各自的 YRC 时间段内分配正文字符。
+  const raw = words.map(w => w.text).join("");
+  const hidden = new Set<number>();
+  for (const m of raw.matchAll(INLINE_PAREN_KANA_RE)) {
+    for (let i = m.index + m[1].length; i < m.index + m[0].length; i++) hidden.add(i);
+  }
+  let offset = 0;
+  const left = raw.length - raw.trimStart().length;
+  const right = raw.trimEnd().length;
+  for (const w of words) {
+    const chars = Array.from(w.text).filter(ch => {
+      const keep = offset >= left && offset < right && !hidden.has(offset);
+      offset += ch.length;
+      return keep;
+    });
+    if (!chars.length && charEnds.length) charEnds[charEnds.length - 1] = w.end;
+    const len = Math.max(1, chars.length);
+    const step = (w.end - w.start) / len;
+    for (let i = 0; i < chars.length; i++) {
+      charStarts.push(w.start + i * step);
+      charEnds.push(w.start + (i + 1) * step);
+    }
+  }
+  let cursor = 0;
+  const tokens: LyricToken[] = [];
+  for (const token of annotated) {
+    // 一组 ruby 共享原文首尾时间。无注音的英文按词、其他文字按 Unicode 字符对齐。
+    const parts = token.r ? [token.t] : token.t.match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*|\s+|[\s\S]/gu) ?? [];
+    for (const t of parts) {
+      const s = charStarts[cursor];
+      cursor += Array.from(t).length;
+      tokens.push({ ...token, t, s, e: charEnds[cursor - 1] });
+    }
+  }
+  return tokens;
+}
+
+export async function buildLyrics(lrc: string, yrc = "", translation = ""): Promise<LyricLine[]> {
+  const timed = parseYrc(yrc);
+  let rows: YrcLine[] | Array<{ time: number; text: string }>;
+  if (timed.length >= 3 || (timed.length && !lrc.trim())) {
+    rows = timed;
+  } else {
+    const entries = parseLrc(lrc);
+    rows = entries.length
+      ? entries.filter(([, text]) => text).map(([time, text]) => ({ time, text }))
+      : lrc.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map((text, i) => ({ time: i * 4, text }));
+  }
+
+  const translations = parseLrc(translation).filter(([, text]) => text && text !== "//");
+  let nearest = 0;
+  const tokenizer = rows.some(row => /[\u4e00-\u9fff]/.test(row.text))
+    ? await getJapaneseTokenizer().catch(() => null)
+    : null;
+
+  return rows.map(row => {
+    const { time } = row;
+    const text = row.text.replace(INLINE_PAREN_KANA_RE, "$1");
+    const isMeta = META_LINE_RE.test(text);
+    const base = isMeta ? [{ t: text }] : annotateLine(tokenizer, row.text);
+    const tokens = "words" in row && !isMeta ? timedTokens(row.words, base) : base;
+
+    // 两条时间轴已排序，只向前寻找最近的译文，允许少量时间偏差。
+    while (nearest + 1 < translations.length &&
+      Math.abs(translations[nearest + 1][0] - time) <= Math.abs(translations[nearest][0] - time)) {
+      nearest++;
+    }
+    const match = translations[nearest];
+    const trans = !isMeta && match && Math.abs(match[0] - time) <= 0.55 && match[1] !== text
+      ? match[1] : "";
+    return { time, duration: "duration" in row ? row.duration : undefined, text, tokens, trans, isMeta };
+  });
+}
