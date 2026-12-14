@@ -1,31 +1,8 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getSongDetail } from "@/lib/netease";
+import { findNeteaseEdition, getSongDetail } from "@/lib/netease";
 import { providers, parseTrackId } from "@/lib/providers";
-
-function normalizeName(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[\(（\[【][^\)）\]】]*[\)）\]】]/g, "")
-    .replace(/[\s\-_·・/／,，、.。!！?？~～]/g, "")
-    .trim();
-}
-
-function isStrictSameSong(
-  targetName: string,
-  targetArtists: string,
-  candName: string,
-  candArtists: string
-): boolean {
-  const tn = normalizeName(targetName);
-  const cn = normalizeName(candName);
-  if (!tn || !cn || tn !== cn) return false;
-  const ta = normalizeName(targetArtists);
-  const ca = normalizeName(candArtists);
-  if (!ta || !ca) return true;
-  return ta.includes(ca) || ca.includes(ta);
-}
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -35,7 +12,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   const fallback = {
     id, name: params.get("name") || "未知曲目", artists: params.get("artists") || "",
     album: params.get("album") || "", cover: params.get("cover") || "",
-    duration: 0, source: key.platform,
+    duration: Number(params.get("duration")) || 0, source: key.platform,
   };
   try {
     const user = await getCurrentUser();
@@ -48,17 +25,15 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       providers[key.platform].audio(key.id, cookie(key.platform), standard ? "standard" : "auto"),
       key.platform === "netease" && !standard ? getSongDetail(key.id, AbortSignal.timeout(3500)).catch(() => null) : null,
     ]);
-    if (!audio.playable && key.platform === "qq" && params.get("name")) {
-      const candidates = await providers.netease.search([fallback.name, fallback.artists].join(" "), 1, 6);
-      for (const song of candidates) {
-        if (!isStrictSameSong(fallback.name, fallback.artists, song.name, song.artists)) continue;
-        const alt = await providers.netease.audio(song.id, cookie("netease"));
-        if (alt.playable) {
-          return Response.json({
-            track: { ...song, id }, lyricsId: song.id,
-            audio: { ...alt, isFallback: true, message: "已切换至网易云同名音源" },
-          });
-        }
+    const qqFallback = key.platform === "qq" && !audio.playable && params.has("name");
+    if (!standard && (qqFallback || audio.previewSeconds)) {
+      const alt = await findNeteaseEdition(detail || fallback, cookie("netease"),
+        AbortSignal.any([request.signal, AbortSignal.timeout(4000)])).catch(() => null);
+      if (alt && (!alt.audio.previewSeconds || !audio.playable)) {
+        return Response.json({
+          track: detail || (qqFallback ? { ...alt.song, id } : fallback), lyricsId: alt.song.id,
+          audio: { ...alt.audio, isFallback: true, message: "播放网易云版本 · " + (alt.song.album || alt.song.name) },
+        });
       }
     }
     return Response.json({ track: detail || fallback, audio, lyricsId: id });

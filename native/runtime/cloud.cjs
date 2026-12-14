@@ -49,7 +49,7 @@ exports.cloud = async function cloud(request, local) {
   const url = request.nextUrl;
   const token = request.headers.get("cookie")?.match(/(?:^|;\s*)uta_cloud=([A-Za-z0-9_.-]+)(?:;|$)/)?.[1];
   const owner = request.headers.get("x-uta-user");
-  const music = /^\/api\/(?:featured$|track\/)/.test(url.pathname);
+  const music = /^\/api\/(?:featured$|search$|track\/)/.test(url.pathname);
   if (!accountRoutes.test(url.pathname) && !(token && music)) return local();
   if (url.pathname === "/api/auth/logout") {
     return Response.json({ok:true}, {headers:{"Set-Cookie":cookieHeader("")}});

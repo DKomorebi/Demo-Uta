@@ -110,3 +110,9 @@ export function lineLoop(lines: LyricLine[], index: number, duration: number): P
   const end = Math.min(duration, next?.time ?? duration, line.duration ? line.time + line.duration : Infinity);
   return end > line.time ? { kind: "line", start: line.time, end } : null;
 }
+
+export function practicePoint(lines: LyricLine[], sec: number, duration: number, edge: "start" | "end") {
+  if (!lines.length) return sec;
+  const bounds = lineLoop(lines, lineIndexAt(lines, sec), duration);
+  return bounds?.[edge] ?? null;
+}

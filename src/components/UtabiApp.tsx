@@ -71,13 +71,7 @@ export function UtabiApp() {
   const reduceMotionRef = useRef(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
-  // 播放页下滑/下拉返回首页手势状态
-  const pullStateRef = useRef({
-    active: false,
-    startY: 0,
-    dy: 0,
-    didDrag: false,
-  });
+  const swipe = useRef({ id: -1, x: 0, y: 0, axis: "", dragged: false });
 
   // 精选曲单与多维搜索状态
   const [featuredSongs, setFeaturedSongs] = useState<SongMeta[]>([]);
@@ -87,7 +81,7 @@ export function UtabiApp() {
   const heroCarouselRef = useRef<HTMLDivElement | null>(null);
 
 
-  // 播放模式（列表循环 / 单曲循环 / 随机播放）
+  // 队列播放模式（列表循环 / 单曲循环 / 随机播放 / 只播放当前曲）
   const [playMode, setPlayMode] = useState<PlayMode>("list");
   const playModeRef = useRef<PlayMode>("list");
 
@@ -453,6 +447,7 @@ export function UtabiApp() {
       if (!q.length) return;
       const mode = playModeRef.current;
 
+      if (isAutoEnd && mode === "once") return;
       if (isAutoEnd && mode === "single") {
         seekToSec(0);
         startPlayback(false);
@@ -487,7 +482,7 @@ export function UtabiApp() {
   }
 
   const cyclePlayMode = useCallback(() => {
-    setPlayMode((prev) => (prev === "list" ? "single" : prev === "single" ? "shuffle" : "list"));
+    setPlayMode((prev) => (prev === "list" ? "single" : prev === "single" ? "shuffle" : prev === "shuffle" ? "once" : "list"));
   }, []);
 
   const handleEnqueueSong = useCallback((song: SongMeta) => {
@@ -509,68 +504,80 @@ export function UtabiApp() {
     });
   }, []);
 
-  // ==================== 播放页按住鼠标下拉 / 触摸下滑返回首页手势 ====================
-  const handleStagePointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    const target = e.target as HTMLElement;
-    if (
-      target.closest("[data-stop-stage-click]") ||
-      target.closest(".reel-line") ||
-      dockOpen ||
-      drawerOpen ||
-      transitioningRef.current
-    ) {
-      return;
-    }
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    pullStateRef.current = {
-      active: true,
-      startY: e.clientY,
-      dy: 0,
-      didDrag: false,
-    };
-  };
+  const account = <HomeActions user={user} onAccount={() => {
+    setDockOpen(false);
+    if (!user) setAuthModalOpen(true);
+    else { setDrawerTab("favorites"); setDrawerOpen(true); }
+  }} />;
 
-  const handleStagePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    const ps = pullStateRef.current;
-    if (!ps.active) return;
-    const dy = e.clientY - ps.startY;
-    ps.dy = dy;
-    if (dy > 8) {
-      ps.didDrag = true;
-      const clamped = Math.min(280, dy);
-      if (playerStageRef.current) {
-        gsap.set(playerStageRef.current, {
-          y: clamped * 0.48,
-          scale: 1 - Math.min(0.07, clamped / 2400),
-          opacity: 1 - Math.min(0.45, clamped / 420),
-        });
+  // 锁定方向后再跟随手指，防止切歌时触发歌词跳转、暂停或下拉返回。
+  const stageGestures = {
+    onPointerDown(e: React.PointerEvent<HTMLElement>) {
+      if (!e.isPrimary || e.button !== 0) return;
+      swipe.current = { id: -1, x: e.clientX, y: e.clientY, axis: "", dragged: false };
+      if (transitioningRef.current || dockOpen || drawerOpen || authModalOpen || syncModalOpen || catalogTarget ||
+        (view === "hero" && heroResultsOpen) ||
+        (e.target as Element).closest("[data-stop-stage-click],input,textarea")) return;
+      swipe.current.id = e.pointerId;
+    },
+    onPointerMove(e: React.PointerEvent<HTMLElement>) {
+      const state = swipe.current;
+      if (e.pointerId !== state.id) return;
+      const dx = Math.abs(e.clientX - state.x);
+      const dy = e.clientY - state.y;
+      if (!state.axis) {
+        if (Math.max(dx, Math.abs(dy)) < 12) return;
+        state.axis = dx > Math.abs(dy) ? "x" : "y";
+        state.dragged = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
       }
-      if (heroBgRef.current) {
-        gsap.set(heroBgRef.current, {
-          autoAlpha: Math.min(0.68, clamped / 240),
-        });
+      if (view !== "player" || state.axis !== "y" || reduceMotionRef.current) return;
+      const pull = Math.max(0, Math.min(280, dy));
+      gsap.set(playerStageRef.current, {
+        y: pull * .48, scale: 1 - Math.min(.07, pull / 2400), opacity: 1 - Math.min(.45, pull / 420),
+      });
+      gsap.set(heroBgRef.current, { autoAlpha: Math.min(.68, pull / 240) });
+    },
+    onPointerUp(e: React.PointerEvent<HTMLElement>) {
+      const state = swipe.current;
+      if (e.pointerId !== state.id) return;
+      state.id = -1;
+      const dx = e.clientX - state.x;
+      const dy = e.clientY - state.y;
+      const vertical = Math.abs(dy) > Math.abs(dx) * 1.25;
+      if (view === "hero") {
+        if (vertical && dy <= -72 && state.axis !== "x") {
+          state.dragged = true;
+          if (currentTrack && !audioUnavailable) showPlayer(currentTrack);
+          else if (currentTrack) transitionToPlayer(currentTrack, dockQueue, currentIndexRef.current);
+          else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
+        }
+      } else if (state.axis === "y") {
+        if (vertical && dy >= 105) transitionBackToHero();
+        else resetPull();
+      } else if (Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+        state.dragged = true;
+        stepPlaylist(dx < 0 ? 1 : -1);
       }
-    }
+    },
+    onPointerCancel(e: React.PointerEvent<HTMLElement>) {
+      if (e.pointerId !== swipe.current.id) return;
+      swipe.current.id = -1;
+      if (view === "player" && swipe.current.axis === "y") resetPull();
+    },
+    onClickCapture(e: React.MouseEvent<HTMLElement>) {
+      if (swipe.current.dragged && e.detail > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        swipe.current.dragged = false;
+      }
+    },
   };
-
-  const finishStagePull = () => {
-    const ps = pullStateRef.current;
-    if (!ps.active) return;
-    ps.active = false;
-    if (!ps.didDrag) return;
-
-    if (ps.dy >= 105) {
-      transitionBackToHero();
-    } else {
-      // 未达阈值，物理弹簧回弹原位
-      if (playerStageRef.current) {
-        gsap.to(playerStageRef.current, { y: 0, scale: 1, opacity: 1, duration: 0.42, ease: "power3.out" });
-      }
-      if (heroBgRef.current) {
-        gsap.to(heroBgRef.current, { autoAlpha: 0, duration: 0.34, ease: "power2.out" });
-      }
-    }
-  };
+  function resetPull() {
+    if (reduceMotionRef.current) return;
+    gsap.to(playerStageRef.current, { y: 0, scale: 1, opacity: 1, duration: .42, ease: "power3.out" });
+    gsap.to(heroBgRef.current, { autoAlpha: 0, duration: .34, ease: "power2.out" });
+  }
 
   useEffect(() => {
     const onPointer = (e: PointerEvent) => {
@@ -728,15 +735,12 @@ export function UtabiApp() {
       {/* ==================== 第一幕：Demo-Uta 极致纯净全屏 Hero 选歌页（3 等分线构图） ==================== */}
       <section
         ref={heroStageRef}
+        {...stageGestures}
+        style={{ touchAction: heroResultsOpen ? "auto" : "pan-x pinch-zoom" }}
         className="fixed inset-0 z-10 flex flex-col items-center justify-between px-5 pb-[14vh] pt-[24vh] md:px-14"
         aria-label="选歌首页"
       >
-        <HomeActions user={user}
-          onAccount={() => {
-            if (!user) setAuthModalOpen(true);
-            else { setDrawerTab("favorites"); setDrawerOpen(true); }
-          }}
-        />
+        {account}
         <SongSearch heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
           setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback}
           updateHeroHoverWallpaper={updateHeroHoverWallpaper} setCatalogTarget={setCatalogTarget}
@@ -817,15 +821,9 @@ export function UtabiApp() {
       {/* ==================== 第二幕：极致纯净电影级居中播放舞台（支持按住下拉返回首页） ==================== */}
       <main
         ref={playerStageRef}
-        onPointerDown={handleStagePointerDown}
-        onPointerMove={handleStagePointerMove}
-        onPointerUp={finishStagePull}
-        onPointerCancel={finishStagePull}
+        {...stageGestures}
+        style={{ touchAction: "pinch-zoom" }}
         onClick={(e) => {
-          if (pullStateRef.current.didDrag) {
-            pullStateRef.current.didDrag = false;
-            return;
-          }
           const target = e.target as HTMLElement;
           if (
             target.closest("[data-stop-stage-click]") ||
@@ -857,7 +855,7 @@ export function UtabiApp() {
               <ChevronLeft className="h-6 w-6" strokeWidth={1.85} />
             </button>
 
-            <header ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,70vw)] flex-col gap-1 pointer-events-none">
+            <header ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,calc(100vw-164px))] flex-col gap-1 pointer-events-none">
               <h2 className="truncate text-[clamp(1.45rem,2.2vw,2.05rem)] font-extrabold leading-tight tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
                 {currentTrack?.name || ""}
               </h2>
@@ -871,8 +869,8 @@ export function UtabiApp() {
           </div>
         </div>
 
-        {view === "player" && !dockOpen && (
-          <TrackNavigation key={currentTrack?.id} playing={isPlaying} onStep={stepPlaylist} />
+        {view === "player" && (
+          <TrackNavigation account={account} dockOpen={dockOpen} key={currentTrack?.id} playing={isPlaying} onStep={stepPlaylist} />
         )}
 
         <LyricsView onRetry={() => { if (currentTrack) void loadTrackAndPlay(currentTrack); }}
@@ -915,13 +913,7 @@ export function UtabiApp() {
         playlists={playlists}
         onAddTrackToPlaylist={handleAddTrackToPlaylist}
         onQuickCreateAndAdd={handleQuickCreateAndAdd}
-        onOpenLibraryOrAuth={() => {
-          if (!user) setAuthModalOpen(true);
-          else {
-            setDrawerTab("playlists");
-            setDrawerOpen(true);
-          }
-        }}
+        onOpenLibraryOrAuth={() => setAuthModalOpen(true)}
       />
 
       {/* 全局底部极简可拖动进度条：在播放页常驻，返回首页后只要有歌曲播放依然保持显示 */}

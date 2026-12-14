@@ -1,0 +1,56 @@
+import type { ReactNode } from "react";
+
+interface Props {
+  label: string;
+  value: number;
+  min?: number;
+  icon: ReactNode;
+  action: string;
+  onAction: () => void;
+  onChange: (value: number) => void;
+}
+
+export function DockSlider({ label, value, min = 0, icon, action, onAction, onChange }: Props) {
+  const progress = (value - min) / (1 - min);
+  const display = min ? Number(value.toFixed(3)) + "×" : Math.round(value * 100) + "%";
+  return <div className="dock-volume">
+    <button type="button" onClick={onAction} aria-label={action} title={action}
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:text-white">
+      {icon}
+    </button>
+    <div className="volume-range">
+      <input type="range" min={min} max={1} step="any" value={value}
+        aria-label={label} aria-valuetext={display}
+        onChange={event => {
+          const range = event.currentTarget;
+          const raw = range.valueAsNumber;
+          const pos = (raw - min) / (1 - min);
+          const anchor = Math.round(pos * 4) / 4;
+          const snap = range.dataset.dragging && anchor > 0 && anchor < 1 && Math.abs(pos - anchor) < .014;
+          onChange(snap ? min + anchor * (1 - min) : raw);
+        }}
+        onPointerDown={event => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          event.currentTarget.dataset.dragging = "true";
+        }}
+        onLostPointerCapture={event => { delete event.currentTarget.dataset.dragging; }}
+        onPointerMove={event => {
+          const range = event.currentTarget;
+          if (!range.dataset.dragging) return;
+          const { left, right, width } = range.getBoundingClientRect();
+          const overflow = event.clientX - Math.max(left, Math.min(right, event.clientX));
+          const pull = 5 * Math.tanh(overflow / 55);
+          range.parentElement!.style.setProperty("--pull", pull + "px");
+          range.parentElement!.style.setProperty("--stretch", String(1 + 2 * Math.abs(pull) / width));
+        }}
+      />
+      <span aria-hidden="true" className="volume-track">
+        <span className="volume-fill" style={{ transform: "scaleX(" + progress + ")" }} />
+        {[25, 50, 75].map(percent => <span key={percent} className="slider-mark"
+          style={{ left: percent + "%", background: progress * 100 >= percent ? "rgba(0,0,0,.19)" : "rgba(255,255,255,.24)" }} />)}
+      </span>
+    </div>
+    <button type="button" onClick={onAction} title={action} aria-label={label + " " + display + "，" + action}
+      className="volume-value h-11">{display}</button>
+  </div>;
+}

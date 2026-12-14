@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       message: status.message,
       hasCookie: Boolean(status.cookie),
     });
-    if (status.code === 800) {
+    if (status.code === 800 || status.code === 804) {
       qrStore.delete(sessionId);
     }
 

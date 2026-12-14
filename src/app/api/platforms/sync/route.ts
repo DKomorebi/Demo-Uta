@@ -25,11 +25,13 @@ export async function POST(request: NextRequest) {
     console.log("[Platform:Sync] 开始同步歌单", { userId: user.id, platform, uid: account.externalUid });
 
     const remotePlaylists = await providers[platform].playlists(account.externalUid, account.cookie, 8);
+    if (!remotePlaylists.length) return NextResponse.json({message:"未读取到歌单，请检查平台授权"}, {status:422});
+    const incomplete = remotePlaylists.filter(list => list.incomplete).length;
     let syncedCount = 0;
     let totalSongs = 0;
 
     for (const rpl of remotePlaylists) {
-      if (!rpl.id) continue;
+      if (!rpl.id || (rpl.incomplete && !rpl.songs.length)) continue;
       totalSongs += await importPlaylist(
         prisma, { userId: user.id, platform, accountId: account.externalUid },
         rpl, `同步自${platformLabel} (${account.nickname})`,
@@ -40,10 +42,11 @@ export async function POST(request: NextRequest) {
     console.log("[Platform:Sync] 同步完成", { platform, syncedCount, totalSongs });
     libraryChanged(user.id);
     return NextResponse.json({
-      ok: true,
+      ok: true, incomplete,
       syncedPlaylists: syncedCount,
       syncedSongs: totalSongs,
-      message: `已同步 ${syncedCount} 个${platformLabel}歌单（共 ${totalSongs} 首曲目）`,
+      message: `已同步 ${syncedCount} 个${platformLabel}歌单（共 ${totalSongs} 首曲目）` +
+        (incomplete ? `，${incomplete} 个歌单未完整获取，请稍后重试` : ""),
     });
   } catch (err) {
     console.error("[POST /api/platforms/sync] error:", err);

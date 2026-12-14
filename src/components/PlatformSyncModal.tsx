@@ -193,10 +193,10 @@ export function PlatformSyncModal({
           setQqQrStatusText("已登录并保存 Cookie");
           await onRefreshLibrary();
           showToast("QQ 音乐已登录");
-        } else if (data.code === 800) {
+        } else if (data.code === 800 || data.code === 804) {
           window.clearInterval(timer);
           setQqSessionId("");
-          setQqQrStatusText("二维码已过期，请刷新");
+          setQqQrStatusText(data.message || "二维码已过期，请刷新");
         } else if (data.message) {
           setQqQrStatusText(data.message);
         }
@@ -554,7 +554,7 @@ export function PlatformSyncModal({
         </div>
 
         <p className="px-1 text-[11px] text-white/40">
-          绑定后，平台登录凭据将保存在云端，供此账号的设备使用。每次最多导入 8 个歌单，每单 40 首。
+          绑定后，平台登录凭据将保存在云端，供此账号的设备使用。每次最多导入 8 个歌单，按平台可见范围获取全部歌曲。
         </p>
       </div>
     </div>

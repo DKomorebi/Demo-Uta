@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchAlbums, searchArtists } from "@/lib/netease";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { providers } from "@/lib/providers";
 
 export async function GET(request: NextRequest) {
@@ -12,9 +14,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ code: 400, items: [], artists: [], albums: [], message: "请输入关键词" }, { status: 400 });
   }
 
+  async function searchQq(size: number) {
+    const user = await getCurrentUser();
+    const account = user && await prisma.platformAccount.findUnique({
+      where:{ userId_platform: { userId:user.id, platform:"qq" } }, select:{cookie:true},
+    });
+    return providers.qq.search(keyword, page, size, account?.cookie);
+  }
+
   try {
     if (source === "qq") {
-      const qqItems = await providers.qq.search(keyword, page, limit);
+      const qqItems = await searchQq(limit);
       return NextResponse.json({ code: 0, items: qqItems, artists: [], albums: [], keyword });
     }
     if (source === "netease") {
@@ -31,7 +41,7 @@ export async function GET(request: NextRequest) {
       page === 1 ? searchArtists(keyword, 3) : Promise.resolve([]),
       page === 1 ? searchAlbums(keyword, 4) : Promise.resolve([]),
       providers.netease.search(keyword, page, Math.min(limit, 14)),
-      providers.qq.search(keyword, page, 6),
+      searchQq(6),
     ]);
     return NextResponse.json({
       code: 0,

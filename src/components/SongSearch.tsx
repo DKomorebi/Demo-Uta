@@ -94,6 +94,16 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
               : "w-0 min-w-0 flex-none opacity-0 pointer-events-none"
           }`}
         />
+        {heroQuery && <button type="button" aria-label="清空搜索" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/65 hover:bg-white/10 hover:text-white"
+          onClick={() => {
+            request.current?.abort();
+            setHeroQuery("");
+            setHeroSearching(false);
+            setHeroResultsOpen(false);
+            heroSearchInputRef.current?.focus();
+          }}>
+          <X size={17} strokeWidth={2} />
+        </button>}
         <button
           type="submit"
           aria-label="执行搜索"

@@ -295,7 +295,7 @@ export async function getAlbumDetail(albumId: string): Promise<AlbumDetailPayloa
   }
 }
 
-export async function searchSongs(keyword: string, page = 1, limit = 20): Promise<SongMeta[]> {
+export async function searchSongs(keyword: string, page = 1, limit = 20, signal?: AbortSignal): Promise<SongMeta[]> {
   const offset = Math.max(0, (page - 1) * limit);
   const body = new URLSearchParams({
     s: keyword,
@@ -307,7 +307,7 @@ export async function searchSongs(keyword: string, page = 1, limit = 20): Promis
     method: "POST",
     headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
     body,
-    cache: "no-store",
+    cache: "no-store", signal,
   });
   const data = (await resp.json()) as { result?: { songs?: Array<Record<string, unknown>> } };
   const songs = data.result?.songs || [];
@@ -345,8 +345,9 @@ export async function getRawLyrics(
 export async function fetchDirectPlayUrl(
   songId: string,
   userCookie?: string,
-  quality: "auto" | "standard" = "auto"
-): Promise<{ url: string | null; fee: number }> {
+  quality: "auto" | "standard" = "auto",
+  signal?: AbortSignal
+): Promise<{ url: string | null; fee: number; previewSeconds?: number }> {
   const cookie = (userCookie || process.env.NETEASE_COOKIE || "").trim();
   const mergedCookie = cookie ? mergeCookieStrings(NETEASE_CLIENT_COOKIE, cookie) : NETEASE_CLIENT_COOKIE;
   let endpoint = PLAY_URL;
@@ -355,7 +356,7 @@ export async function fetchDirectPlayUrl(
     endpoint = `${PLAY_URL}?csrf_token=${encodeURIComponent(csrfMatch[1])}`;
   }
 
-  // 按当前用户合法权益依次尝试 exhigh -> standard（避免高音质无权限时直接返回空）
+  let preview: { url: string; fee: number; previewSeconds: number } | undefined;
   for (const level of quality === "standard" ? ["standard"] : ["exhigh", "standard"]) {
     const body = buildWeapiPayload({
       ids: `[${Number(songId)}]`,
@@ -368,20 +369,28 @@ export async function fetchDirectPlayUrl(
       Cookie: mergedCookie,
     };
 
-    const resp = await fetch(endpoint, { method: "POST", headers, body, cache: "no-store" });
-    const data = (await resp.json()) as { data?: Array<{ url?: string; fee?: number }> };
-    const first = data.data?.[0];
-    if (first?.url) {
-      return {
-        url: first.url,
-        fee: Number(first.fee ?? -1),
-      };
-    }
-    if (level === "standard") {
-      return { url: null, fee: Number(first?.fee ?? -1) };
+    try {
+      const resp = await fetch(endpoint, { method: "POST", headers, body, cache: "no-store", signal });
+      const data = await resp.json() as { data?: Array<{
+        url?: string; fee?: number; time?: number; level?: string;
+        freeTrialInfo?: { start: number; end: number } | null;
+      }> };
+      const first = data.data?.[0];
+      const fee = Number(first?.fee ?? -1);
+      if (first?.url) {
+        const trial = first.freeTrialInfo;
+        if (!trial) return { url: first.url, fee };
+        const seconds = trial.end - trial.start || Math.round(Number(first.time) / 1000);
+        preview ??= { url: first.url, fee, previewSeconds: seconds > 0 ? seconds : -1 };
+        // 高音质请求有时已降为标准试听，重复请求相同音质没有意义。
+        if (first.level === "standard") return preview;
+      }
+      if (level === "standard") return preview ?? { url: null, fee };
+    } catch (error) {
+      if (signal?.aborted || level === "standard" && !preview) throw error;
     }
   }
-  return { url: null, fee: -1 };
+  return preview ?? { url: null, fee: -1 };
 }
 
 export async function resolveAudioUrl(
@@ -389,14 +398,16 @@ export async function resolveAudioUrl(
   _songName = "",
   _artists = "",
   userCookie?: string,
-  quality: "auto" | "standard" = "auto"
+  quality: "auto" | "standard" = "auto",
+  signal?: AbortSignal
 ): Promise<AudioResolution> {
-  const direct = await fetchDirectPlayUrl(songId, userCookie, quality);
+  const direct = await fetchDirectPlayUrl(songId, userCookie, quality, signal);
   if (direct.url) {
     return {
       playable: true,
       audioUrl: `/api/audio-proxy?url=${encodeURIComponent(direct.url)}`,
-      standardTrackId: quality === "auto" ? songId : undefined,
+      previewSeconds: direct.previewSeconds,
+      standardTrackId: quality === "auto" && !direct.previewSeconds ? songId : undefined,
       rawCdnUrl: direct.url,
       isFallback: false,
       message: "",
@@ -411,6 +422,31 @@ export async function resolveAudioUrl(
     isFallback: false,
     message: "找不到对应音源",
   };
+}
+
+// 只在原曲受限时查找同一录音的其他发行版，不放宽现场版、翻唱或混音的匹配。
+export async function findNeteaseEdition(track: Pick<SongMeta, "id" | "name" | "artists" | "duration">,
+  cookie?: string, signal = AbortSignal.timeout(4000)) {
+  if (!track.name || !track.artists) return;
+  const normalize = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+  // QQ 常给歌手附加本地化姓名（如 LiSA (织部里沙)），曲名中的版本标记仍须匹配。
+  const artistName = (name: string) => name.normalize("NFKC").replace(/\s*\([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}·・ ]+\)(?=\s*(?:\/|$))/gu, "");
+  const artists = artistName(track.artists);
+  if (!artists.trim()) return;
+  const list = await searchSongs(track.name + " " + artists, 1, 12, signal);
+  const candidates = list.filter(s => s.id !== track.id &&
+    normalize(s.name) === normalize(track.name) && normalize(artistName(s.artists)) === normalize(artists) &&
+    (!track.duration || Math.abs(s.duration - track.duration) <= 2500))
+    .sort((a,b) => Number(b.playableHint) - Number(a.playableHint));
+  let preview;
+  for (const song of candidates.slice(0, 3)) {
+    if (signal.aborted) break;
+    const audio = await resolveAudioUrl(song.id, "", "", cookie, "auto", signal).catch(() => null);
+    if (!audio?.playable) continue;
+    if (!audio.previewSeconds) return { song, audio };
+    preview ??= { song, audio };
+  }
+  return preview;
 }
 
 /** 网易云 weapi 通用 POST 请求辅助（用于扫码登录与账密登录，返回 JSON 与 Set-Cookie） */
@@ -573,21 +609,36 @@ export async function fetchNeteaseUserPlaylistsWithSongs(
     if (!pl.id) continue;
     try {
       const detailResp = await fetch(
-        `https://music.163.com/api/v6/playlist/detail?id=${pl.id}&n=40`,
+        `https://music.163.com/api/v6/playlist/detail?id=${pl.id}&n=1000`,
         { headers: { ...NETEASE_HEADERS, Cookie: cookie }, cache: "no-store" }
       );
       const detailData = (await detailResp.json()) as {
-        playlist?: { tracks?: Array<Record<string, unknown>> };
+        playlist?: { tracks?: Array<Record<string, unknown>>; trackIds?: {id:number}[]; trackCount?:number };
       };
-      const tracks = (detailData.playlist?.tracks || []).slice(0, 40).map(parseSongItem);
+      const detail = detailData.playlist;
+      if (!detailResp.ok || !detail || (!detail.tracks && !detail.trackIds)) throw Error("无法读取网易云歌单");
+      const byId = new Map((detail.tracks ?? []).map(song => [String(song.id), parseSongItem(song)]));
+      const ids = [...new Set(detail.trackIds?.length ? detail.trackIds.map(t => String(t.id)) : byId.keys())];
+      const missing = ids.filter(id => !byId.has(id));
+      // 详情接口可能只带部分元数据。按曲目编号补齐，再按原歌单顺序合并。
+      for (let i = 0; i < missing.length; i += 100) {
+        const batch = missing.slice(i, i + 100);
+        const url = SONG_DETAIL_URL + "?ids=" + encodeURIComponent("[" + batch.join(",") + "]");
+        const response = await fetch(url, { headers: { ...NETEASE_HEADERS, Cookie: cookie }, cache: "no-store" });
+        const data = await response.json() as { songs?: Record<string,unknown>[] };
+        if (!response.ok || !data.songs) throw Error("无法获取歌曲详情");
+        for (const song of data.songs) byId.set(String(song.id), parseSongItem(song));
+      }
+      const tracks = ids.flatMap(id => byId.get(id) ?? []);
       results.push({
         id: String(pl.id),
         name: pl.name,
         cover: (pl.coverImgUrl || "").replace(/^http:\/\//i, "https://"),
         songs: tracks,
+        incomplete: tracks.length < Math.max(ids.length, detail.trackCount ?? 0),
       });
     } catch {
-      // 单个歌单失败不中断整体同步
+      results.push({ id: String(pl.id), name: pl.name, cover: "", songs: [], incomplete: true });
     }
   }
   return results;

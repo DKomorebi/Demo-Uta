@@ -29,6 +29,10 @@ test("同名本地和跨平台歌单相互独立，重试与改名复用远程�
     assert.equal(lists.find(p=>p.id===local.id).cover,"local");
     assert.equal(lists.find(p=>p.id===local.id).songs.length,0);
     assert.equal(lists.find(p=>p.name==="改名").songs.length,1);
+    const full = {...remote,songs:Array.from({length:510},(_,i)=>({...remote.songs[0],id:String(i+1)}))};
+    await importPlaylist(db,owner,full,"test");
+    await importPlaylist(db,owner,full,"test");
+    assert.equal(await db.playlistSong.count({where:{playlistId:lists.find(p=>p.name==="改名").id}}),510);
   } finally {
     await db.$disconnect();
     rmSync(dir, { recursive:true, force:true });

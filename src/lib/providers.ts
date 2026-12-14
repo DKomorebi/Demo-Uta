@@ -7,20 +7,20 @@ type Platform = "netease" | "qq";
 interface Provider {
   audio(id: string, cookie?: string, quality?: "auto" | "standard"): Promise<AudioResolution>;
   lyrics(id: string): Promise<{ lrc: string; tlyric: string; yrc?: string }>;
-  search(keyword: string, page: number, limit: number): Promise<SongMeta[]>;
+  search(keyword: string, page: number, limit: number, cookie?: string): Promise<SongMeta[]>;
   playlists(uid: string, cookie: string, limit: number): Promise<RemotePlaylist[]>;
 }
 
 export const providers: Record<Platform, Provider> = {
   netease: {
     audio: (id, cookie, quality) => resolveAudioUrl(id, "", "", cookie, quality),
-    search: searchSongs,
+    search: (keyword,page,limit) => searchSongs(keyword,page,limit),
     lyrics: getRawLyrics,
     playlists: fetchNeteaseUserPlaylistsWithSongs,
   },
   qq: {
     audio: resolveQqAudioUrl,
-    search: (keyword, page, limit) => searchQqSongs(keyword, limit, page),
+    search: (keyword, page, limit, cookie) => searchQqSongs(keyword, limit, page, cookie),
     lyrics: getQqLyrics,
     playlists: fetchQqUserPlaylistsWithSongs,
   },

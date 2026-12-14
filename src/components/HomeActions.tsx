@@ -6,7 +6,7 @@ export function HomeActions({ user, onAccount }: {
   onAccount: () => void;
 }) {
   return (
-    <div className="fixed right-6 top-6 z-20 md:right-12 md:top-9">
+    <div data-stop-stage-click className="account-action fixed right-6 top-6 z-20 md:right-12 md:top-9">
       <button
         type="button"
         onClick={onAccount}
@@ -15,9 +15,6 @@ export function HomeActions({ user, onAccount }: {
         className="relative rounded-full p-2.5 text-white/75 transition duration-200 hover:scale-110 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
       >
         <User className="h-5 w-5" strokeWidth={1.8} />
-        {user && (
-          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]" />
-        )}
       </button>
     </div>
   );

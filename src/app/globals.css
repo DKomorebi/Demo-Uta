@@ -261,7 +261,7 @@ nextjs-portal,
   transition: opacity 220ms ease, transform 320ms var(--ease-cinema);
 }
 .dock-cover {
-  width: clamp(132px, calc(100dvh - 530px), 100%);
+  width: clamp(132px, calc(100dvh - 584px), 100%);
   aspect-ratio: 1;
   align-self: center;
   overflow: hidden;
@@ -284,7 +284,7 @@ nextjs-portal,
   position: absolute;
   z-index: -1;
   inset: 4px auto 4px 4px;
-  width: calc((100% - 20px) / 4);
+  width: calc((100% - 16px) / 3);
   border-radius: 12px;
   background: rgba(255,255,255,.16);
   transform: translateX(calc(var(--tab) * (100% + 4px)));
@@ -425,7 +425,7 @@ nextjs-portal,
 }
 .volume-range input[data-dragging] + .volume-track .volume-fill { transition: none; }
 .volume-value {
-  width: 36px;
+  width: 48px;
   text-align: right;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -434,10 +434,35 @@ nextjs-portal,
 .dock-volume:has(input[data-dragging]) .volume-value { transform: scale(1.08); }
 @media (max-height: 660px) {
   .dock-volume { padding-block: 0; }
-  .dock-cover { width: clamp(120px, calc(100dvh - 530px), 100%); }
+  .dock-cover { width: clamp(120px, calc(100dvh - 584px), 100%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .dock-volume *, .dock-volume { transition: none !important; }
   .volume-range input[data-dragging] + .volume-track,
   .dock-volume:has(input[data-dragging]) .volume-value { transform: none; }
+}
+
+.track-navigation .account-action button {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 340ms ease, transform 300ms var(--ease-cinema);
+}
+.track-navigation[data-visible="true"] .account-action button,
+.track-navigation .account-action button:focus-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) {
+  .track-navigation .account-action:hover button { opacity: 1; transform: none; }
+}
+.slider-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transition: background-color 100ms;
+}
+.search-command-shell input::-webkit-search-cancel-button { appearance: none; }
+@media (prefers-reduced-motion: reduce) {
+  .track-navigation .account-action button { transition: none; }
 }

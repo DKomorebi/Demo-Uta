@@ -1,4 +1,4 @@
-export type PlayMode = "list" | "single" | "shuffle";
+export type PlayMode = "list" | "single" | "shuffle" | "once";
 
 export interface ArtistMeta {
   id: string;
@@ -76,6 +76,7 @@ export interface AudioResolution {
   audioUrl: string;
   backupAudioUrl?: string;
   standardTrackId?: string;
+  previewSeconds?: number;
   rawCdnUrl: string;
   isFallback: boolean;
   fallbackId?: string;

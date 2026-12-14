@@ -1,5 +1,6 @@
 "use client";
 
+import { DockSlider } from "./DockSlider";
 import { CoverImage } from "./CoverImage";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PracticeControls, type PracticeProps } from "./PracticeControls";
@@ -14,7 +15,7 @@ import {
   Repeat1,
   Shuffle,
   SlidersHorizontal,
-  User,
+  CircleStop,
   Volume1,
   Volume2,
   VolumeX,
@@ -23,6 +24,8 @@ import {
 import type { AlbumPalette } from "@/lib/client-utils";
 import { getProxiedCoverUrl, makeFallbackCover } from "@/lib/client-utils";
 import type { PlayMode, PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
+
+const modeNames: Record<PlayMode, string> = { list: "列表循环", single: "单曲循环", shuffle: "列表随机", once: "只播放当前曲" };
 
 type DockSubView = "controls" | "queue" | "playlist";
 
@@ -85,12 +88,25 @@ export function PlayerControlDock({
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!panel || !previousHeight.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    panel.style.overflowY = "hidden";
     const animation = panel.animate(
       [{ height: previousHeight.current + "px" }, { height: panel.offsetHeight + "px" }],
       { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" }
     );
-    return () => animation.cancel();
+    const restore = () => { panel.style.removeProperty("overflow-y"); };
+    animation.onfinish = restore;
+    return () => {
+      animation.onfinish = null;
+      animation.cancel();
+      restore();
+    };
   }, [subView]);
+  const [showMode, setShowMode] = useState(false);
+  useEffect(() => {
+    if (!showMode) return;
+    const timer = window.setTimeout(() => setShowMode(false), 1300);
+    return () => window.clearTimeout(timer);
+  }, [playMode, showMode]);
   const [newPlName, setNewPlName] = useState("");
   const [addedPlId, setAddedPlId] = useState<number | null>(null);
 
@@ -114,7 +130,7 @@ export function PlayerControlDock({
   )}, ${Math.round(b3 * 0.2 + 14)}, 0.96) 100%)`;
 
   const volPct = Math.round(volume * 100);
-  const VolumeIcon = volPct === 0 ? VolumeX : volPct < 50 ? Volume1 : Volume2;
+  const VolumeIcon = volume === 0 ? VolumeX : volPct < 50 ? Volume1 : Volume2;
 
   const handleToggleMute = () => {
     if (volume > 0) {
@@ -166,8 +182,8 @@ export function PlayerControlDock({
           </div>
         )}
 
-        {/* 顶部功能视图切换条（主控 / 播放队列 / 添加至歌单 / 我的曲库） */}
-        <div style={{ "--tab": tab } as CSSProperties} className="dock-tabs grid grid-cols-4 gap-1 rounded-2xl bg-white/[0.06] p-1">
+        {/* 顶部功能视图切换条（主控 / 播放队列 / 添加至歌单） */}
+        <div style={{ "--tab": tab } as CSSProperties} className="dock-tabs grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.06] p-1">
           <button
             type="button"
             onClick={() => setSubView("controls")}
@@ -209,18 +225,6 @@ export function PlayerControlDock({
           >
             <ListPlus className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenLibraryOrAuth();
-            }}
-            title={user ? user.username : "登录 / 我的曲库"}
-            aria-label="我的曲库"
-            className="flex h-9 items-center justify-center rounded-xl text-white/50 transition hover:bg-white/[0.08] hover:text-white"
-          >
-            <User className="h-4 w-4" />
-          </button>
         </div>
 
         {/* 子视图 1：主控制区（三联大圆角按钮 + 音量调节滑条） */}
@@ -231,20 +235,20 @@ export function PlayerControlDock({
             <div className="dock-actions grid grid-cols-3 gap-2.5">
               <button
                 type="button"
-                onClick={onCyclePlayMode}
-                aria-label={
-                  playMode === "single" ? "单曲循环" : playMode === "shuffle" ? "列表随机" : "列表循环"
-                }
-                title={
-                  playMode === "single" ? "单曲循环" : playMode === "shuffle" ? "列表随机" : "列表循环"
-                }
+                onClick={() => { setShowMode(true); onCyclePlayMode(); }}
+                aria-label={modeNames[playMode]}
+                title={modeNames[playMode]}
                 className={`flex h-12 items-center justify-center rounded-2xl transition active:scale-95 ${
                   playMode === "list"
                     ? "bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white"
                     : "bg-white/[0.18] text-white"
                 }`}
               >
-                {playMode === "single" ? (
+                {showMode ? (
+                  <span key={playMode} aria-live="polite" className="dock-content text-xs font-medium">{modeNames[playMode]}</span>
+                ) : playMode === "once" ? (
+                  <CircleStop className="dock-icon h-5 w-5" strokeWidth={1.9} />
+                ) : playMode === "single" ? (
                   <Repeat1 className="h-5 w-5" strokeWidth={1.9} />
                 ) : playMode === "shuffle" ? (
                   <Shuffle className="h-5 w-5" strokeWidth={1.9} />
@@ -292,47 +296,9 @@ export function PlayerControlDock({
             </div>
 
             {/* 音量控制条 */}
-            <div className="dock-volume">
-              <button type="button" onClick={handleToggleMute}
-                aria-label={volPct === 0 ? "取消静音" : "静音"}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:text-white">
-                <span key={VolumeIcon.displayName} className="dock-icon">
-                  <VolumeIcon size={18} />
-                </span>
-              </button>
-              <div className="volume-range">
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={volPct}
-                  aria-label="音量调节"
-                  aria-valuetext={volPct + "%"}
-                  onChange={event => onVolumeChange(Number(event.target.value) / 100)}
-                  onPointerDown={event => {
-                    const range = event.currentTarget;
-                    range.parentElement!.style.removeProperty("--pull");
-                    range.parentElement!.style.removeProperty("--stretch");
-                    range.setPointerCapture(event.pointerId);
-                    range.dataset.dragging = "true";
-                  }}
-                  onLostPointerCapture={event => { delete event.currentTarget.dataset.dragging; }}
-                  onPointerMove={event => {
-                    const range = event.currentTarget;
-                    if (!event.buttons || !range.dataset.dragging) return;
-                    const { left, right, width } = range.getBoundingClientRect();
-                    const overflow = event.clientX - Math.max(left, Math.min(right, event.clientX));
-                    const pull = 5 * Math.tanh(overflow / 55);
-                    range.parentElement!.style.setProperty("--pull", pull + "px");
-                    range.parentElement!.style.setProperty("--stretch", String(1 + 2 * Math.abs(pull) / width));
-                  }}
-                />
-                <span aria-hidden="true" className="volume-track">
-                  <span className="volume-fill" style={{ transform: `scaleX(${volume})` }} />
-                </span>
-              </div>
-              <span aria-hidden="true" className="volume-value">{volPct}%</span>
-            </div>
+            <DockSlider label="音量调节" value={volume} onChange={onVolumeChange}
+              action={volume === 0 ? "取消静音" : "静音"} onAction={handleToggleMute}
+              icon={<span key={VolumeIcon.displayName} className="dock-icon"><VolumeIcon size={18} /></span>} />
           </div>
         )}
 

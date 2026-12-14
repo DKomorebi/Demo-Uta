@@ -1,4 +1,5 @@
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { DockSlider } from "./DockSlider";
+import { Timer, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { lineIndexAt, lineLoop } from "@/lib/lyric-timeline";
 import { formatTime } from "@/lib/client-utils";
 import type { AudioPlayer } from "@/hooks/useAudioPlayer";
@@ -34,13 +35,12 @@ export function PracticeControls({ player, lines, onStep, canStart }: PracticePr
       </button>
       <button type="button" aria-label="下一曲" className="p-3" onClick={() => onStep(1)}><SkipForward size={20} fill="currentColor" /></button>
     </div>
-    <div className="grid grid-cols-3 gap-1.5">
-      <select aria-label="播放倍速" value={rate} onChange={e => setRate(Number(e.target.value))} className={action}>
-        {[0.5,0.65,0.75,0.9,1,1.1,1.25,1.5,1.75,2].map(v => <option className="bg-slate-900" key={v} value={v}>{v}×</option>)}
-      </select>
+    <DockSlider label="播放倍速" value={rate} min={0.5} onChange={setRate}
+      icon={<Timer size={18} />} action="恢复原速" onAction={() => setRate(1)} />
+    <div className="grid grid-cols-2 gap-2">
       <button className={action} type="button" disabled={!ready || !lines.length} aria-pressed={single} onClick={toggleLine}>单句循环</button>
-      <button className={action} type="button" disabled={!ready} aria-pressed={ab} onClick={markAB}>
-        {ab ? "取消 AB" : pointA === null ? "设 A 点" : "设 B 点"}
+      <button className={action} type="button" disabled={!ready} aria-pressed={ab} title={lines.length ? "A 取当前句开头，B 取当前句结尾" : "按当前播放时间设置"} onClick={() => markAB(lines)}>
+        {ab ? "取消 AB" : pointA === null ? (lines.length ? "A · 当前句首" : "设 A 点") : (lines.length ? "B · 当前句尾" : "设 B 点")}
       </button>
     </div>
     {(loop || pointA !== null) && <div role="status" className="dock-content flex items-center justify-between text-xs text-white/80">

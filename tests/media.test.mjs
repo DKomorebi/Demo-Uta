@@ -83,3 +83,41 @@ test("QQ 的 M4A 分段响应兼容非标准类型，重定向仍限制到音频
   assert.equal((await proxyMedia(req, "audio", raw)).status, 502);
   assert.equal(upstream.mock.callCount(), 2);
 });
+
+test("网易云高音质试听时优先使用标准音质完整版本，保留绑定状态", async t => {
+  const { resolveAudioUrl } = await import("../src/lib/netease.ts");
+  const replies = [
+    {url:"preview",freeTrialInfo:{start:0,end:30}},
+    {url:"complete",freeTrialInfo:null},
+  ];
+  t.mock.method(global, "fetch", async (_,options) => {
+    assert.match(options.headers.Cookie,/MUSIC_U=test/);
+    return Response.json({data:[replies.shift()]});
+  });
+  const result = await resolveAudioUrl("1","","","MUSIC_U=test");
+  assert.equal(result.rawCdnUrl, "complete");
+  assert.equal(result.previewSeconds, undefined);
+});
+
+test("标准音质只给试听时标记实际片段时长，不重复请求", async t => {
+  const { resolveAudioUrl } = await import("../src/lib/netease.ts");
+  const mock = t.mock.method(global,"fetch", async () => Response.json({
+    data:[{url:"sample",level:"standard",freeTrialInfo:{start:15,end:60}}]
+  }));
+  assert.equal((await resolveAudioUrl("1")).previewSeconds,45);
+  assert.equal(mock.mock.callCount(),1);
+});
+
+test("选择同歌手同录音的完整专辑版，排除原曲、现场版、其他歌手及不同时长", async t => {
+  const { findNeteaseEdition } = await import("../src/lib/netease.ts");
+  const song = {id:"1",name:"愛錠",ar:[{name:"LiSA"}],dt:245667};
+  const songs = [song,{...song,id:"2",name:"愛錠 (Live)"},{...song,id:"3",dt:228649},
+    {...song,id:"4",ar:[{name:"LiSA2"}]},{...song,id:"5"},{...song,id:"6",dt:245611}];
+  let calls=0;
+  t.mock.method(global,"fetch", async url => url.includes("cloudsearch")
+    ? Response.json({result:{songs}})
+    : Response.json({data:[{url:"test",level:"standard",freeTrialInfo:++calls===1?{start:0,end:30}:null}]}));
+  const best = await findNeteaseEdition({id:"1",name:song.name,artists:"LiSA (织部里沙)",duration:song.dt});
+  assert.equal(best.song.id,"6");
+  assert.equal(calls,2);
+});

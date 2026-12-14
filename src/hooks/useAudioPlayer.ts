@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SongMeta, TrackPayload } from "@/types/music";
-import type { PracticeLoop } from "@/lib/lyric-timeline";
+import type { LyricLine, SongMeta, TrackPayload } from "@/types/music";
+import { practicePoint, type PracticeLoop } from "@/lib/lyric-timeline";
 
 export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (playing: boolean) => void) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -11,6 +11,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const [isPlaying, setIsPlaying] = useState(false);
   const [ready, setReady] = useState(false);
   const [audioUnavailableMsg, setError] = useState("");
+  const [sourceHint, setSourceHint] = useState("");
   const [statusHint, setStatusHint] = useState("");
   const [rate, setRate] = useState(1);
   const [volume, setVolume] = useState(1);
@@ -107,9 +108,13 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     if (value && audioRef.current) audioRef.current.currentTime = value.start;
   }, []);
 
-  function markAB() {
+  function markAB(lines: LyricLine[]) {
     if (loop?.kind === "ab") return setLoop(null);
-    const now = getCurrentSec();
+    const now = practicePoint(lines, getCurrentSec(), durationRef.current, pointA === null ? "start" : "end");
+    if (now === null) {
+      setStatusHint("当前歌词超出可播放范围");
+      return;
+    }
     if (pointA === null) {
       setLoop(null);
       setPointA(now);
@@ -151,12 +156,14 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     setIsPlaying(false);
     setError("");
     setReady(false);
+    setSourceHint("");
+    setStatusHint("");
     setCurrentTrack(song);
     setLyricsId(song.id);
     durationRef.current = song.duration / 1000;
     ensureAudioAnalyser();
     try {
-      const params = new URLSearchParams({ name: song.name, artists: song.artists, album: song.album, cover: song.cover });
+      const params = new URLSearchParams({ name: song.name, artists: song.artists, album: song.album, cover: song.cover, duration: String(song.duration) });
       const res = await fetch("/api/track/" + encodeURIComponent(song.id) + "?" + params, {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
       });
@@ -170,6 +177,10 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
         setError(data.audio.message || "找不到对应音源");
         return;
       }
+      const describe = (a: TrackPayload["audio"]) => a.previewSeconds
+        ? (a.previewSeconds > 0 ? "仅试听 " + a.previewSeconds + " 秒" : "仅试听") + " · 请检查平台绑定和播放权限"
+        : a.isFallback ? a.message : "";
+      setSourceHint(describe(data.audio));
       durationRef.current = resolved.duration / 1000;
       pendingHistory.current = resolved;
       // 仅在首播失败时使用当前音源提供的备用线路或标准音质。
@@ -183,6 +194,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
           });
           if (!response.ok) return "";
           const result: TrackPayload = await response.json();
+          if (!controller.signal.aborted && result.audio.previewSeconds) setSourceHint(describe(result.audio));
           return result.audio.playable ? result.audio.audioUrl : "";
         };
       }
@@ -266,7 +278,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   }
 
   return {
-    audioRef, audioEvents, currentTrack, lyricsId, isPlaying, ready, statusHint, audioUnavailableMsg,
+    audioRef, audioEvents, currentTrack, lyricsId, isPlaying, ready, statusHint: statusHint || sourceHint, audioUnavailableMsg,
     durationRef, isDraggingRef, dragPreviewSecRef, bassRef, highRef, rate, setRate, volume, setVolume,
     getCurrentSec, seek, togglePlayPause, startPlayback, loadTrackAndPlay, repeatOnEnd,
     loop, setLoop, pointA, markAB,
