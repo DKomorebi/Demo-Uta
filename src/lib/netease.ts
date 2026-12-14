@@ -109,6 +109,7 @@ function parseSongItem(s: Record<string, unknown>): SongMeta {
     duration: Number(s.dt || s.duration || 0),
     fee,
     playableHint: fee === 0 || fee === 8,
+    source: "netease" as const,
   };
 }
 
@@ -141,60 +142,58 @@ export async function getFeaturedSongs(count = 8): Promise<SongMeta[]> {
 }
 
 export async function searchArtists(keyword: string, limit = 4): Promise<ArtistMeta[]> {
-  try {
-    const body = new URLSearchParams({ s: keyword, type: "100", limit: String(limit), offset: "0" });
-    const resp = await fetch(CLOUDSEARCH_URL, {
-      method: "POST",
-      headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
-      body,
-      cache: "no-store",
-    });
-    const data = (await resp.json()) as { result?: { artists?: Array<Record<string, unknown>> } };
-    return (data.result?.artists || []).map((a) => {
-      const pic = String(a.img1v1Url || a.picUrl || "").replace(/^http:\/\//i, "https://");
-      const aliasArr = Array.isArray(a.alias) ? (a.alias as string[]) : [];
-      return {
-        id: String(a.id ?? ""),
-        name: String(a.name ?? ""),
-        alias: aliasArr[0] || "",
-        avatar: pic,
-        avatarProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
-        albumSize: Number(a.albumSize || 0),
-        musicSize: Number(a.musicSize || 0),
-      };
-    });
-  } catch {
-    return [];
-  }
+  const body = new URLSearchParams({ s: keyword, type: "100", limit: String(limit), offset: "0" });
+  const resp = await fetch(CLOUDSEARCH_URL, {
+    method: "POST",
+    headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!resp.ok) throw new Error(`网易云歌手搜索失败: ${resp.status}`);
+  const data = (await resp.json()) as { result?: { artists?: Array<Record<string, unknown>> } };
+  return (data.result?.artists || []).map((a) => {
+    const pic = String(a.img1v1Url || a.picUrl || "").replace(/^http:\/\//i, "https://");
+    const aliasArr = Array.isArray(a.alias) ? (a.alias as string[]) : [];
+    return {
+      id: String(a.id ?? ""),
+      name: String(a.name ?? ""),
+      alias: aliasArr[0] || "",
+      avatar: pic,
+      avatarProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
+      albumSize: Number(a.albumSize || 0),
+      musicSize: Number(a.musicSize || 0),
+      source: "netease" as const,
+    };
+  });
 }
 
 export async function searchAlbums(keyword: string, limit = 5): Promise<AlbumMeta[]> {
-  try {
-    const body = new URLSearchParams({ s: keyword, type: "10", limit: String(limit), offset: "0" });
-    const resp = await fetch(CLOUDSEARCH_URL, {
-      method: "POST",
-      headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
-      body,
-      cache: "no-store",
-    });
-    const data = (await resp.json()) as { result?: { albums?: Array<Record<string, unknown>> } };
-    return (data.result?.albums || []).map((al) => {
-      const pic = String(al.picUrl || "").replace(/^http:\/\//i, "https://");
-      const artist = (al.artist || {}) as { id?: number; name?: string };
-      return {
-        id: String(al.id ?? ""),
-        name: String(al.name ?? ""),
-        artistName: String(artist.name || ""),
-        artistId: artist.id ? String(artist.id) : "",
-        cover: pic,
-        coverProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
-        publishTime: Number(al.publishTime || 0),
-        size: Number(al.size || 0),
-      };
-    });
-  } catch {
-    return [];
-  }
+  const body = new URLSearchParams({ s: keyword, type: "10", limit: String(limit), offset: "0" });
+  const resp = await fetch(CLOUDSEARCH_URL, {
+    method: "POST",
+    headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!resp.ok) throw new Error(`网易云专辑搜索失败: ${resp.status}`);
+  const data = (await resp.json()) as { result?: { albums?: Array<Record<string, unknown>> } };
+  return (data.result?.albums || []).map((al) => {
+    const pic = String(al.picUrl || "").replace(/^http:\/\//i, "https://");
+    const artist = (al.artist || {}) as { id?: number; name?: string };
+    return {
+      id: String(al.id ?? ""),
+      name: String(al.name ?? ""),
+      artistName: String(artist.name || ""),
+      artistId: artist.id ? String(artist.id) : "",
+      cover: pic,
+      coverProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
+      publishTime: Number(al.publishTime || 0),
+      size: Number(al.size || 0),
+      source: "netease" as const,
+    };
+  });
 }
 
 export async function getArtistDetail(artistId: string): Promise<ArtistDetailPayload | null> {
@@ -244,6 +243,7 @@ export async function getArtistDetail(artistId: string): Promise<ArtistDetailPay
         albumSize: Number(a.albumSize || albums.length),
         musicSize: Number(a.musicSize || hotSongs.length),
         briefDesc: String(a.briefDesc || ""),
+        source: "netease" as const,
       },
       hotSongs,
       albums,
@@ -296,6 +296,7 @@ export async function getAlbumDetail(albumId: string): Promise<AlbumDetailPayloa
 }
 
 export async function searchSongs(keyword: string, page = 1, limit = 20): Promise<SongMeta[]> {
+  if (limit <= 0) return [];
   const offset = Math.max(0, (page - 1) * limit);
   const body = new URLSearchParams({
     s: keyword,
@@ -308,7 +309,9 @@ export async function searchSongs(keyword: string, page = 1, limit = 20): Promis
     headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
     body,
     cache: "no-store",
+    signal: AbortSignal.timeout(8000),
   });
+  if (!resp.ok) throw new Error(`网易云歌曲搜索失败: ${resp.status}`);
   const data = (await resp.json()) as { result?: { songs?: Array<Record<string, unknown>> } };
   const songs = data.result?.songs || [];
   return songs.map(parseSongItem);

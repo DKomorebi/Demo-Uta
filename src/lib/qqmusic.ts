@@ -1,6 +1,13 @@
 import { isQqAudioHost, mediaUrl } from "./media-proxy.ts";
 import type { RemotePlaylist } from "./import-playlist";
-import type { AudioResolution, SongMeta } from "@/types/music";
+import type {
+  AlbumDetailPayload,
+  AlbumMeta,
+  ArtistDetailPayload,
+  ArtistMeta,
+  AudioResolution,
+  SongMeta,
+} from "@/types/music";
 
 const QQ_MUSICU_URL = "https://u.y.qq.com/cgi-bin/musicu.fcg";
 const QQ_HEADERS: Record<string, string> = {
@@ -15,52 +22,372 @@ function extractQqUin(cookie: string): string {
   return m?.[1] || "0";
 }
 
-export async function searchQqSongs(keyword: string, limit = 10, page = 1): Promise<SongMeta[]> {
-  try {
-    const payload = {
-      req_1: {
+function parseQqSong(s: Record<string, unknown>): SongMeta {
+  const singers = (s.singer || s.singers || []) as Array<{ name?: string }>;
+  const album = (s.album || {}) as { mid?: string; name?: string };
+  const albumMid = album.mid || String(s.albummid || s.albumMid || "");
+  const cover = albumMid
+    ? `https://y.gtimg.cn/music/photo_new/T002R500x500M000${albumMid}.jpg`
+    : "";
+  return {
+    id: `qq:${String(s.mid)}`,
+    name: String(s.name || s.title || s.songname || ""),
+    artists: singers.map((a) => a.name || "").filter(Boolean).join(" / "),
+    album: String(album.name || s.albumname || ""),
+    cover,
+    coverProxy: cover ? `/api/cover-proxy?url=${encodeURIComponent(cover)}` : "",
+    duration: Number(s.interval || 0) * 1000,
+    source: "qq" as const,
+    playableHint: true,
+  };
+}
+
+type QqSearchBody = {
+  song?: { list?: Array<Record<string, unknown>> };
+  singer?: { list?: Array<Record<string, unknown>> };
+  album?: { list?: Array<Record<string, unknown>> };
+};
+
+const QQ_SEARCH_INTERVAL = 150;
+const QQ_SEARCH_TIMEOUT = 5000;
+let qqSearchQueue: Promise<unknown> = Promise.resolve();
+let lastQqSearchAt = 0;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function scheduleQqSearch<T>(task: () => Promise<T>): Promise<T> {
+  const run = qqSearchQueue.then(async () => {
+    const wait = lastQqSearchAt + QQ_SEARCH_INTERVAL - Date.now();
+    if (wait > 0) await sleep(wait);
+    try {
+      return await task();
+    } finally {
+      lastQqSearchAt = Date.now();
+    }
+  });
+  qqSearchQueue = run.catch(() => undefined);
+  return run;
+}
+
+type QqSearchPart = { key: string; searchType: number; limit: number };
+type QqPartResponse = { code: number; body?: QqSearchBody };
+
+// 将多个搜索类型合并到同一次 musicu.fcg 请求，避免串行排队拖慢搜索
+async function qqSearchParts(
+  keyword: string,
+  page: number,
+  parts: QqSearchPart[],
+  signal?: AbortSignal
+): Promise<Record<string, QqPartResponse>> {
+  return scheduleQqSearch(async () => {
+    if (signal?.aborted) throw new DOMException("搜索已取消", "AbortError");
+    const payload: Record<string, unknown> = { comm: { ct: 19, cv: 1859, uin: "0" } };
+    parts.forEach((part, index) => {
+      payload[`req_${index + 1}`] = {
         method: "DoSearchForQQMusicDesktop",
         module: "music.search.SearchCgiService",
         param: {
-          num_per_page: limit,
+          num_per_page: part.limit,
           page_num: page,
           query: keyword,
-          search_type: 0,
+          search_type: part.searchType,
         },
-      },
-    };
+      };
+    });
+    const timeoutSignal = AbortSignal.timeout(QQ_SEARCH_TIMEOUT);
+    const fetchSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
     const resp = await fetch(QQ_MUSICU_URL, {
       method: "POST",
       headers: { ...QQ_HEADERS, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       cache: "no-store",
+      signal: fetchSignal,
     });
-    const data = (await resp.json()) as {
-      req_1?: { data?: { body?: { song?: { list?: Array<Record<string, unknown>> } } } };
-    };
-    const list = data.req_1?.data?.body?.song?.list || [];
-    return list
-      .filter((s) => Boolean(s.mid))
-      .map((s) => {
-        const singers = (s.singer || []) as Array<{ name?: string }>;
-        const album = (s.album || {}) as { mid?: string; name?: string };
-        const cover = album.mid
-          ? `https://y.gtimg.cn/music/photo_new/T002R500x500M000${album.mid}.jpg`
-          : "";
+    if (!resp.ok) throw new Error(`QQ 搜索请求失败: ${resp.status}`);
+    const data = (await resp.json()) as Record<
+      string,
+      { code?: number; data?: { body?: QqSearchBody } } | undefined
+    >;
+    const results: Record<string, QqPartResponse> = {};
+    const codes = parts.map((part, index) => {
+      const node = data[`req_${index + 1}`];
+      const code = node?.code ?? -1;
+      results[part.key] = { code, body: node?.data?.body };
+      return code;
+    });
+    if (!codes.some((code) => code === 0)) {
+      throw new Error(`QQ 搜索返回异常: ${codes.join(",") || "unknown"}`);
+    }
+    return results;
+  });
+}
+
+function parseQqSongs(body?: QqSearchBody): SongMeta[] {
+  return (body?.song?.list || []).filter((s) => Boolean(s.mid)).map(parseQqSong);
+}
+
+function parseQqArtists(body?: QqSearchBody): ArtistMeta[] {
+  return (body?.singer?.list || [])
+    .filter((a) => Boolean(a.singerMID))
+    .map((a) => {
+      const mid = String(a.singerMID);
+      const avatar = String(a.singerPic || "").replace(/^http:\/\//i, "https://");
+      return {
+        id: `qq:${mid}`,
+        name: String(a.singerName || ""),
+        avatar,
+        avatarProxy: avatar ? `/api/cover-proxy?url=${encodeURIComponent(avatar)}` : "",
+        albumSize: Number(a.albumNum || 0),
+        musicSize: Number(a.songNum || 0),
+        source: "qq" as const,
+      };
+    });
+}
+
+function parseQqAlbums(body?: QqSearchBody): AlbumMeta[] {
+  return (body?.album?.list || [])
+    .filter((a) => Boolean(a.albumMID))
+    .map((a) => {
+      const mid = String(a.albumMID);
+      const cover = `https://y.gtimg.cn/music/photo_new/T002R500x500M000${mid}.jpg`;
+      const publishTime = Date.parse(String(a.publicTime || ""));
+      return {
+        id: `qq:${mid}`,
+        name: String(a.albumName || ""),
+        artistName: String(a.singerName || ""),
+        artistId: a.singerMID ? `qq:${String(a.singerMID)}` : "",
+        cover,
+        coverProxy: `/api/cover-proxy?url=${encodeURIComponent(cover)}`,
+        publishTime: Number.isFinite(publishTime) ? publishTime : 0,
+        size: Number(a.song_count || 0),
+        source: "qq" as const,
+      };
+    });
+}
+
+export interface QqSearchBatch {
+  songs: SongMeta[];
+  artists: ArtistMeta[];
+  albums: AlbumMeta[];
+  failed: Array<"songs" | "artists" | "albums">;
+}
+
+export async function searchQq(
+  keyword: string,
+  page: number,
+  limits: { songs: number; artists: number; albums: number },
+  signal?: AbortSignal
+): Promise<QqSearchBatch> {
+  const parts: QqSearchPart[] = [];
+  if (limits.songs > 0) parts.push({ key: "songs", searchType: 0, limit: limits.songs });
+  if (page === 1 && limits.artists > 0) parts.push({ key: "artists", searchType: 1, limit: limits.artists });
+  if (page === 1 && limits.albums > 0) parts.push({ key: "albums", searchType: 2, limit: limits.albums });
+  if (parts.length === 0) return { songs: [], artists: [], albums: [], failed: [] };
+
+  const results = await qqSearchParts(keyword, page, parts, signal);
+  const failed: QqSearchBatch["failed"] = [];
+  const songs: SongMeta[] = [];
+  const artists: ArtistMeta[] = [];
+  const albums: AlbumMeta[] = [];
+  const songRes = results.songs;
+  if (songRes) {
+    if (songRes.code === 0) songs.push(...parseQqSongs(songRes.body));
+    else failed.push("songs");
+  }
+  const artistRes = results.artists;
+  if (artistRes) {
+    if (artistRes.code === 0) artists.push(...parseQqArtists(artistRes.body));
+    else failed.push("artists");
+  }
+  const albumRes = results.albums;
+  if (albumRes) {
+    if (albumRes.code === 0) albums.push(...parseQqAlbums(albumRes.body));
+    else failed.push("albums");
+  }
+  return { songs, artists, albums, failed };
+}
+
+export async function searchQqSongs(keyword: string, limit = 10, page = 1): Promise<SongMeta[]> {
+  if (limit <= 0) return [];
+  const res = await qqSearchParts(keyword, page, [{ key: "songs", searchType: 0, limit }]);
+  return parseQqSongs(res.songs?.body);
+}
+
+export async function searchQqArtists(keyword: string, limit = 3, page = 1): Promise<ArtistMeta[]> {
+  if (limit <= 0) return [];
+  const res = await qqSearchParts(keyword, page, [{ key: "artists", searchType: 1, limit }]);
+  return parseQqArtists(res.artists?.body);
+}
+
+export async function searchQqAlbums(keyword: string, limit = 4, page = 1): Promise<AlbumMeta[]> {
+  if (limit <= 0) return [];
+  const res = await qqSearchParts(keyword, page, [{ key: "albums", searchType: 2, limit }]);
+  return parseQqAlbums(res.albums?.body);
+}
+
+function qqMusicPost(payload: Record<string, unknown>) {
+  return fetch(QQ_MUSICU_URL, {
+    method: "POST",
+    headers: { ...QQ_HEADERS, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  }).then((resp) => {
+    if (!resp.ok) throw new Error(`QQ 接口请求失败: ${resp.status}`);
+    return resp.json();
+  });
+}
+
+function stripQqPrefix(raw: string): string {
+  return raw.startsWith("qq:") ? raw.slice(3) : raw;
+}
+
+export async function getQqArtistDetail(rawId: string): Promise<ArtistDetailPayload | null> {
+  const mid = stripQqPrefix(rawId);
+  if (!mid) return null;
+  try {
+    const [detail, albumsResp] = await Promise.all([
+      qqMusicPost({
+        comm: { ct: 24, cv: 0 },
+        req_1: {
+          module: "music.web_singer_info_svr",
+          method: "get_singer_detail_info",
+          param: { singermid: mid, number: 30, sin: 0 },
+        },
+      }) as Promise<{
+        req_1?: {
+          code?: number;
+          data?: {
+            songlist?: Array<Record<string, unknown>>;
+            singer_info?: { id?: number; mid?: string; name?: string };
+            total_album?: number;
+            total_song?: number;
+          };
+        };
+      }>,
+      fetch(
+        `https://c.y.qq.com/v8/fcg-bin/fcg_v8_singer_album.fcg?singermid=${encodeURIComponent(
+          mid
+        )}&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=h5&needNewCode=1&order=time&begin=0&num=12`,
+        { headers: { "User-Agent": QQ_HEADERS["User-Agent"], Referer: QQ_HEADERS.Referer }, cache: "no-store" }
+      )
+        .then((resp) => (resp.ok ? resp.json() : null))
+        .catch(() => null) as Promise<{
+        data?: { list?: Array<Record<string, unknown>> };
+      } | null>,
+    ]);
+    const req = detail.req_1;
+    if (req?.code !== 0 || !req.data?.singer_info) return null;
+    const info = req.data.singer_info;
+    const avatar = `https://y.gtimg.cn/music/photo_new/T001R300x300M000${String(info.mid || mid)}.jpg`;
+    const hotSongs = (req.data.songlist || []).slice(0, 30).map(parseQqSong).filter((song) => song.id !== "qq:");
+    const albums: AlbumMeta[] = (albumsResp?.data?.list || [])
+      .filter((al) => Boolean(al.albumMID))
+      .map((al) => {
+        const albumMid = String(al.albumMID);
+        const cover = `https://y.gtimg.cn/music/photo_new/T002R500x500M000${albumMid}.jpg`;
+        const publishTime = Date.parse(String(al.pubTime || ""));
+        const latest = (al.latest_song || {}) as { song_count?: number };
         return {
-          id: `qq:${String(s.mid)}`,
-          name: String(s.name || s.title || ""),
-          artists: singers.map((a) => a.name || "").filter(Boolean).join(" / "),
-          album: String(album.name || ""),
+          id: `qq:${albumMid}`,
+          name: String(al.albumName || ""),
+          artistName: String(al.singerName || info.name || ""),
+          artistId: al.singerMID ? `qq:${String(al.singerMID)}` : `qq:${String(info.mid || mid)}`,
           cover,
-          coverProxy: cover ? `/api/cover-proxy?url=${encodeURIComponent(cover)}` : "",
-          duration: Number(s.interval || 0) * 1000,
+          coverProxy: `/api/cover-proxy?url=${encodeURIComponent(cover)}`,
+          publishTime: Number.isFinite(publishTime) ? publishTime : 0,
+          size: Number(latest.song_count || 0),
           source: "qq" as const,
-          playableHint: true,
         };
       });
+    return {
+      artist: {
+        id: `qq:${String(info.mid || mid)}`,
+        name: String(info.name || ""),
+        avatar,
+        avatarProxy: `/api/cover-proxy?url=${encodeURIComponent(avatar)}`,
+        albumSize: Number(req.data.total_album || albums.length),
+        musicSize: Number(req.data.total_song || hotSongs.length),
+        source: "qq",
+      },
+      hotSongs,
+      albums,
+    };
   } catch {
-    return [];
+    return null;
+  }
+}
+
+export async function getQqAlbumDetail(rawId: string): Promise<AlbumDetailPayload | null> {
+  const mid = stripQqPrefix(rawId);
+  if (!mid) return null;
+  try {
+    const [infoResp, songsResp] = await Promise.all([
+      qqMusicPost({
+        comm: { ct: 24, cv: 0 },
+        req_1: {
+          module: "music.musichallAlbum.AlbumInfoServer",
+          method: "GetAlbumDetail",
+          param: { albummid: mid },
+        },
+      }) as Promise<{
+        req_1?: {
+          code?: number;
+          data?: {
+            basicInfo?: {
+              albumMid?: string;
+              albumName?: string;
+              publishDate?: string;
+              desc?: string;
+            };
+            singer?: { singerList?: Array<{ mid?: string; name?: string }> };
+          };
+        };
+      }>,
+      qqMusicPost({
+        comm: { ct: 24, cv: 0 },
+        req_1: {
+          module: "music.musichallAlbum.AlbumSongList",
+          method: "GetAlbumSongList",
+          param: { albummid: mid, begin: 0, num: 100 },
+        },
+      }) as Promise<{
+        req_1?: {
+          code?: number;
+          data?: { songList?: Array<{ songInfo?: Record<string, unknown> }> };
+        };
+      }>,
+    ]);
+    const info = infoResp.req_1;
+    const basic = info?.data?.basicInfo;
+    if (info?.code !== 0 || !basic) return null;
+    const singers = info.data?.singer?.singerList || [];
+    const artistName = singers.map((s) => s.name || "").filter(Boolean).join(" / ");
+    const artistMid = singers[0]?.mid || "";
+    const cover = `https://y.gtimg.cn/music/photo_new/T002R500x500M000${String(basic.albumMid || mid)}.jpg`;
+    const publishTime = Date.parse(String(basic.publishDate || ""));
+    const songs = (songsResp.req_1?.data?.songList || [])
+      .map((item) => item.songInfo)
+      .filter((song): song is Record<string, unknown> => Boolean(song?.mid))
+      .map(parseQqSong);
+    return {
+      album: {
+        id: `qq:${String(basic.albumMid || mid)}`,
+        name: String(basic.albumName || ""),
+        artistName,
+        artistId: artistMid ? `qq:${artistMid}` : "",
+        cover,
+        coverProxy: `/api/cover-proxy?url=${encodeURIComponent(cover)}`,
+        publishTime: Number.isFinite(publishTime) ? publishTime : 0,
+        size: songs.length,
+        description: String(basic.desc || ""),
+        source: "qq",
+      },
+      songs,
+    };
+  } catch {
+    return null;
   }
 }
 
