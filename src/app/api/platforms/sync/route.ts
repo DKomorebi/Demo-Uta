@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { importPlaylist } from "@/lib/import-playlist";
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
     }
 
     console.log("[Platform:Sync] 同步完成", { platform, syncedCount, totalSongs });
+    libraryChanged(user.id);
     return NextResponse.json({
       ok: true,
       syncedPlaylists: syncedCount,

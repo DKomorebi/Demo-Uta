@@ -1,0 +1,22 @@
+[Unit]
+Description=Demo-Uta music player
+After=network.target
+
+[Service]
+User=demo-uta
+Group=demo-uta
+WorkingDirectory=/opt/demo-uta/web
+ExecStart=/opt/demo-uta/node --max-old-space-size=320 server.cjs /var/lib/demo-uta
+Environment=NODE_ENV=production
+UMask=0077
+Restart=on-failure
+RestartSec=5
+MemoryMax=540M
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+ReadWritePaths=/var/lib/demo-uta
+
+[Install]
+WantedBy=multi-user.target

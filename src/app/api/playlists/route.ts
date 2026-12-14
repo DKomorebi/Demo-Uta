@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
       },
       include: { songs: true },
     });
+    libraryChanged(user.id);
     return NextResponse.json({ item }, { status: 201 });
   } catch (err) {
     console.error("[POST /api/playlists] error:", err);

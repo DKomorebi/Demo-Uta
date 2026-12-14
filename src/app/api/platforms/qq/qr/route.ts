@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -82,6 +83,7 @@ export async function GET(request: NextRequest) {
         nickname: saved.nickname,
         externalUid: saved.externalUid,
       });
+      libraryChanged(user.id);
       return NextResponse.json({ code: 803, message: "已登录并保存 Cookie", item: saved });
     }
 

@@ -1,6 +1,7 @@
+import { CoverImage } from "./CoverImage";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowRight, Disc3, Plus, Search, X } from "lucide-react";
-import { formatTime, getProxiedCoverUrl, makeFallbackCover } from "@/lib/client-utils";
+import { formatTime } from "@/lib/client-utils";
 import type { AlbumMeta, ArtistMeta, SongMeta } from "@/types/music";
 import type { CatalogTarget } from "./CatalogModal";
 
@@ -147,8 +148,8 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                             }}
                             className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
                           >
-                            <img
-                              src={getProxiedCoverUrl(ar.avatar) || makeFallbackCover(ar.name)}
+                            <CoverImage
+                              cover={ar.avatar} name={ar.name}
                               alt={ar.name}
                               className="h-10 w-10 rounded-full object-cover"
                             />
@@ -174,8 +175,8 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                             }}
                             className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
                           >
-                            <img
-                              src={getProxiedCoverUrl(al.cover) || makeFallbackCover(al.name)}
+                            <CoverImage
+                              cover={al.cover} name={al.name}
                               alt={al.name}
                               className="h-10 w-10 rounded-xl object-cover"
                             />
@@ -209,8 +210,8 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                         }}
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
-                        <img
-                          src={getProxiedCoverUrl(item.cover) || makeFallbackCover(item.name)}
+                        <CoverImage
+                          cover={item.cover} name={item.name}
                           alt=""
                           className="h-10 w-10 shrink-0 rounded-xl bg-white/10 object-cover"
                         />

@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -21,5 +22,6 @@ export async function DELETE(
   if (deleted.count === 0) {
     return NextResponse.json({ message: "歌单不存在" }, { status: 404 });
   }
+  libraryChanged(user.id);
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { CoverImage } from "./CoverImage";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PracticeControls, type PracticeProps } from "./PracticeControls";
 import {
@@ -14,6 +15,7 @@ import {
   Shuffle,
   SlidersHorizontal,
   User,
+  Volume1,
   Volume2,
   VolumeX,
   X,
@@ -41,7 +43,7 @@ interface PlayerControlDockProps extends PracticeProps {
   onSelectQueueTrack: (song: SongMeta, index: number) => void;
   user: UserProfile | null;
   playlists: PlaylistRecord[];
-  onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<void>;
+  onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<boolean>;
   onQuickCreateAndAdd: (name: string) => Promise<number | undefined>;
   onOpenLibraryOrAuth: () => void;
 }
@@ -96,7 +98,7 @@ export function PlayerControlDock({
     if (!open) return;
     if (panelRef.current) panelRef.current.scrollTop = 0;
     const dismiss = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) onClose();
+      if (rootRef.current && !event.composedPath().includes(rootRef.current)) onClose();
     };
     document.addEventListener("click", dismiss);
     return () => document.removeEventListener("click", dismiss);
@@ -112,9 +114,10 @@ export function PlayerControlDock({
   )}, ${Math.round(b3 * 0.2 + 14)}, 0.96) 100%)`;
 
   const volPct = Math.round(volume * 100);
+  const VolumeIcon = volPct === 0 ? VolumeX : volPct < 50 ? Volume1 : Volume2;
 
   const handleToggleMute = () => {
-    if (volume > 0.01) {
+    if (volume > 0) {
       lastNonZeroVolRef.current = volume;
       onVolumeChange(0);
     } else {
@@ -289,30 +292,46 @@ export function PlayerControlDock({
             </div>
 
             {/* 音量控制条 */}
-            <div className="dock-volume flex flex-col gap-2 rounded-2xl bg-white/[0.05] px-3.5 py-3">
-              <div className="flex items-center justify-between text-xs text-white/55">
-                <span>音量</span>
-                <span>{volPct}%</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  aria-label={volPct === 0 ? "取消静音" : "静音"}
-                  className="text-white/65 transition hover:text-white"
-                >
-                  {volPct === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                </button>
+            <div className="dock-volume">
+              <button type="button" onClick={handleToggleMute}
+                aria-label={volPct === 0 ? "取消静音" : "静音"}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:text-white">
+                <span key={VolumeIcon.displayName} className="dock-icon">
+                  <VolumeIcon size={18} />
+                </span>
+              </button>
+              <div className="volume-range">
                 <input
                   type="range"
                   min={0}
                   max={100}
                   value={volPct}
-                  onChange={(e) => onVolumeChange(Number(e.target.value) / 100)}
                   aria-label="音量调节"
-                  className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-white/20 accent-white"
+                  aria-valuetext={volPct + "%"}
+                  onChange={event => onVolumeChange(Number(event.target.value) / 100)}
+                  onPointerDown={event => {
+                    const range = event.currentTarget;
+                    range.parentElement!.style.removeProperty("--pull");
+                    range.parentElement!.style.removeProperty("--stretch");
+                    range.setPointerCapture(event.pointerId);
+                    range.dataset.dragging = "true";
+                  }}
+                  onLostPointerCapture={event => { delete event.currentTarget.dataset.dragging; }}
+                  onPointerMove={event => {
+                    const range = event.currentTarget;
+                    if (!event.buttons || !range.dataset.dragging) return;
+                    const { left, right, width } = range.getBoundingClientRect();
+                    const overflow = event.clientX - Math.max(left, Math.min(right, event.clientX));
+                    const pull = 5 * Math.tanh(overflow / 55);
+                    range.parentElement!.style.setProperty("--pull", pull + "px");
+                    range.parentElement!.style.setProperty("--stretch", String(1 + 2 * Math.abs(pull) / width));
+                  }}
                 />
+                <span aria-hidden="true" className="volume-track">
+                  <span className="volume-fill" style={{ transform: `scaleX(${volume})` }} />
+                </span>
               </div>
+              <span aria-hidden="true" className="volume-value">{volPct}%</span>
             </div>
           </div>
         )}
@@ -334,8 +353,8 @@ export function PlayerControlDock({
                       isCur ? "bg-white/[0.15]" : "hover:bg-white/[0.08]"
                     }`}
                   >
-                    <img
-                      src={getProxiedCoverUrl(song.cover) || makeFallbackCover(song.name)}
+                    <CoverImage
+                      cover={song.cover} name={song.name}
                       alt=""
                       className="h-9 w-9 shrink-0 rounded-lg bg-white/10 object-cover"
                     />
@@ -387,7 +406,7 @@ export function PlayerControlDock({
                       key={pl.id}
                       type="button"
                       onClick={async () => {
-                        await onAddTrackToPlaylist(pl.id, currentTrack);
+                        if (!await onAddTrackToPlaylist(pl.id, currentTrack)) return;
                         setAddedPlId(pl.id);
                         setTimeout(() => setAddedPlId(null), 1600);
                       }}

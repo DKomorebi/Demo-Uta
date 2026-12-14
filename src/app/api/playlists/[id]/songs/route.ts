@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -57,6 +58,7 @@ export async function POST(
     });
   }
 
+  libraryChanged(user.id);
   return NextResponse.json({ item: song }, { status: 201 });
 }
 
@@ -80,5 +82,6 @@ export async function DELETE(
   await prisma.playlistSong.deleteMany({
     where: { playlistId, songId },
   });
+  libraryChanged(user.id);
   return NextResponse.json({ ok: true });
 }

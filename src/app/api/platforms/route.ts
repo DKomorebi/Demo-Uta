@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { verifyNeteaseCookie } from "@/lib/netease";
@@ -77,6 +78,7 @@ export async function POST(request: NextRequest) {
       nickname: saved.nickname,
       externalUid: saved.externalUid,
     });
+    libraryChanged(user.id);
     return NextResponse.json({ item: saved }, { status: 201 });
   } catch (err) {
     console.error("[POST /api/platforms] error:", err);
@@ -94,5 +96,6 @@ export async function DELETE(request: NextRequest) {
   await prisma.platformAccount.deleteMany({
     where: { userId: user.id, platform },
   });
+  libraryChanged(user.id);
   return NextResponse.json({ ok: true });
 }

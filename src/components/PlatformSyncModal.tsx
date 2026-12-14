@@ -554,7 +554,7 @@ export function PlatformSyncModal({
         </div>
 
         <p className="px-1 text-[11px] text-white/40">
-          登录后自动保存 Cookie，每次最多导入 8 个歌单、每单 40 首。保留本地已有歌曲。
+          绑定后，平台登录凭据将保存在云端，供此账号的设备使用。每次最多导入 8 个歌单，每单 40 首。
         </p>
       </div>
     </div>

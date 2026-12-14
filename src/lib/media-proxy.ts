@@ -1,7 +1,12 @@
 type MediaKind = "audio" | "cover";
 
+export function isQqAudioHost(host: string) {
+  return host === "aqqmusic.tc.qq.com" ||
+    ["stream.qqmusic.qq.com", "stream.qqmusic.tc.qq.com"].some(domain => host === domain || host.endsWith("." + domain));
+}
+
 const hosts = {
-  audio: ["music.126.net", "stream.qqmusic.qq.com", "stream.qqmusic.tc.qq.com"],
+  audio: ["music.126.net"],
   cover: ["music.126.net", "y.gtimg.cn", "qpic.cn"],
 };
 const types = {
@@ -13,7 +18,8 @@ export function mediaUrl(raw: string, kind: MediaKind) {
   if (!raw || raw.length > 8192 || !URL.canParse(raw)) return null;
   const url = new URL(raw);
   if (!["http:", "https:"].includes(url.protocol) || url.port || url.username || url.password) return null;
-  if (!hosts[kind].some(host => url.hostname === host || url.hostname.endsWith("." + host))) return null;
+  const allowed = hosts[kind].some(host => url.hostname === host || url.hostname.endsWith("." + host));
+  if (!allowed && !(kind === "audio" && isQqAudioHost(url.hostname))) return null;
   url.protocol = "https:";
   url.hash = "";
   return url;
@@ -54,7 +60,9 @@ export async function proxyMedia(request: Request, kind: MediaKind, raw: string)
         if (!url) return failure(502);
         continue;
       }
-      const type = res.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
+      const rawType = res.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
+      const type = rawType === "image/jpg" ? "image/jpeg" :
+        rawType === "audio/m4a" ? "audio/mp4" : rawType;
       const length = res.headers.get("content-length");
       const limit = (audio ? 256 : 8) * 1024 * 1024;
       if (!(res.status === 200 || (audio && res.status === 206)) || !res.body ||

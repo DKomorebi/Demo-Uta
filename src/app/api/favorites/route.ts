@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
         duration: Number(body.duration || 0),
       },
     });
+    libraryChanged(user.id);
     return NextResponse.json({ item }, { status: 201 });
   } catch (err) {
     console.error("[POST /api/favorites] error:", err);
@@ -67,5 +69,6 @@ export async function DELETE(request: NextRequest) {
   await prisma.favorite.deleteMany({
     where: { userId: user.id, songId },
   });
+  libraryChanged(user.id);
   return NextResponse.json({ ok: true });
 }

@@ -6,12 +6,13 @@ interface Props {
   lyrics: ReturnType<typeof useLyrics>;
   timeline: ReturnType<typeof useLyricTimeline>;
   audioUnavailableMsg: string;
+  onRetry: () => void;
   onBack: () => void;
   onBind: () => void;
   onSeek: (index: number) => void;
 }
 
-export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onBack, onBind, onSeek }: Props) {
+export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onBack, onBind, onSeek }: Props) {
   const { preparedLyrics, hint } = lyrics;
   const { lyricsViewportRef, lyricsReelRef, reelLineRefs, unitSpanRefs, activeLyricIdx,
     handleLyricsWheel, exitManualBrowse, isBrowsingLyrics } = timeline;
@@ -36,7 +37,12 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onBack, onBi
           <p className="max-w-md text-sm text-white/55">
             请检查网络或平台账号，或尝试其他歌曲
           </p>
-          <div className="mt-2 flex items-center gap-3">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+            <button type="button" onClick={onRetry}
+              className="rounded-full bg-white/90 px-5 py-2 text-xs font-bold text-[#0c101a] transition hover:bg-white"
+            >
+              重新播放
+            </button>
             <button
               type="button"
               onClick={onBack}
@@ -45,7 +51,7 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onBack, onBi
               返回选歌
             </button>
             <button type="button" onClick={onBind}
-              className="rounded-full bg-white/90 px-5 py-2 text-xs font-bold text-[#0c101a] transition hover:bg-white"
+              className="rounded-full bg-white/10 px-5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
             >
               绑定平台会员音源
             </button>
@@ -104,12 +110,19 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onBack, onBi
                           className={`kara-unit ${u.type === "word" ? "is-latin" : ""}`}
                           style={{ ["--fill" as string]: "0%" }}
                         >
-                          <span className="kara-text">{u.text}</span>
+                          {u.reading ? (
+                            <ruby lang="ja">
+                              <span className="kara-text">{u.text}</span>
+                              <rt>{u.reading}</rt>
+                            </ruby>
+                          ) : (
+                            <span className="kara-text">{u.text}</span>
+                          )}
                         </span>
                       )
                     )}
                   </div>
-
+                  {line.trans && <div className="reel-trans" aria-hidden={!isActive}>{line.trans}</div>}
                 </button>
               );
             })

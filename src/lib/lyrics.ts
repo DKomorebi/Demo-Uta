@@ -1,3 +1,4 @@
+import { annotateLine, getJapaneseTokenizer } from "./furigana.ts";
 import type { LyricLine, LyricToken } from "@/types/music";
 import { INLINE_PAREN_KANA_RE, META_LINE_RE, parseLrc } from "./lyrics-text.ts";
 
@@ -49,7 +50,7 @@ function parseYrc(yrcText: string): YrcLine[] {
   return lines;
 }
 
-function timedTokens(words: YrcWord[]): LyricToken[] {
+function timedTokens(words: YrcWord[], annotated: LyricToken[]): LyricToken[] {
   const charStarts: number[] = [];
   const charEnds: number[] = [];
   // 先按原文位置移除括号读音，再在各自的 YRC 时间段内分配正文字符。
@@ -75,34 +76,53 @@ function timedTokens(words: YrcWord[]): LyricToken[] {
       charEnds.push(w.start + (i + 1) * step);
     }
   }
-  const text = raw.trim().replace(INLINE_PAREN_KANA_RE, "$1");
   let cursor = 0;
   const tokens: LyricToken[] = [];
-  // 英文单词保持完整，其他字符分别对齐逐字时间戳。
-  for (const [t] of text.matchAll(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*|\s+|[\s\S]/gu)) {
-    const s = charStarts[cursor];
-    cursor += Array.from(t).length;
-    tokens.push({ t, s, e: charEnds[cursor - 1] });
+  for (const token of annotated) {
+    // 一组 ruby 共享原文首尾时间。无注音的英文按词、其他文字按 Unicode 字符对齐。
+    const parts = token.r ? [token.t] : token.t.match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*|\s+|[\s\S]/gu) ?? [];
+    for (const t of parts) {
+      const s = charStarts[cursor];
+      cursor += Array.from(t).length;
+      tokens.push({ ...token, t, s, e: charEnds[cursor - 1] });
+    }
   }
   return tokens;
 }
 
-export function buildLyrics(lrc: string, yrc = ""): LyricLine[] {
+export async function buildLyrics(lrc: string, yrc = "", translation = ""): Promise<LyricLine[]> {
   const timed = parseYrc(yrc);
+  let rows: YrcLine[] | Array<{ time: number; text: string }>;
   if (timed.length >= 3 || (timed.length && !lrc.trim())) {
-    return timed.map(({time, duration, words}) => {
-      const tokens = timedTokens(words);
-      const text = tokens.map(token => token.t).join("");
-      return { time, duration, text, tokens, isMeta: META_LINE_RE.test(text) };
-    });
+    rows = timed;
+  } else {
+    const entries = parseLrc(lrc);
+    rows = entries.length
+      ? entries.filter(([, text]) => text).map(([time, text]) => ({ time, text }))
+      : lrc.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map((text, i) => ({ time: i * 4, text }));
   }
 
-  let entries = parseLrc(lrc);
-  if (!entries.length) {
-    entries = lrc.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map((text, i) => [i * 4, text]);
-  }
-  return entries.filter(([, raw]) => raw).map(([time, raw]) => {
-    const text = raw.replace(INLINE_PAREN_KANA_RE, "$1");
-    return { time, text, tokens: [{ t: text }], isMeta: META_LINE_RE.test(text) };
+  const translations = parseLrc(translation).filter(([, text]) => text && text !== "//");
+  let nearest = 0;
+  const tokenizer = rows.some(row => /[\u4e00-\u9fff]/.test(row.text))
+    ? await getJapaneseTokenizer().catch(() => null)
+    : null;
+
+  return rows.map(row => {
+    const { time } = row;
+    const text = row.text.replace(INLINE_PAREN_KANA_RE, "$1");
+    const isMeta = META_LINE_RE.test(text);
+    const base = isMeta ? [{ t: text }] : annotateLine(tokenizer, row.text);
+    const tokens = "words" in row && !isMeta ? timedTokens(row.words, base) : base;
+
+    // 两条时间轴已排序，只向前寻找最近的译文，允许少量时间偏差。
+    while (nearest + 1 < translations.length &&
+      Math.abs(translations[nearest + 1][0] - time) <= Math.abs(translations[nearest][0] - time)) {
+      nearest++;
+    }
+    const match = translations[nearest];
+    const trans = !isMeta && match && Math.abs(match[0] - time) <= 0.55 && match[1] !== text
+      ? match[1] : "";
+    return { time, duration: "duration" in row ? row.duration : undefined, text, tokens, trans, isMeta };
   });
 }

@@ -43,9 +43,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       where: { userId: user.id }, select: { platform: true, cookie: true },
     }) : [];
     const cookie = (platform: string) => accounts.find(a => a.platform === platform)?.cookie;
+    const standard = key.platform === "netease" && params.get("quality") === "standard";
     const [audio, detail] = await Promise.all([
-      providers[key.platform].audio(key.id, cookie(key.platform)),
-      key.platform === "netease" ? getSongDetail(key.id, AbortSignal.timeout(3500)).catch(() => null) : null,
+      providers[key.platform].audio(key.id, cookie(key.platform), standard ? "standard" : "auto"),
+      key.platform === "netease" && !standard ? getSongDetail(key.id, AbortSignal.timeout(3500)).catch(() => null) : null,
     ]);
     if (!audio.playable && key.platform === "qq" && params.get("name")) {
       const candidates = await providers.netease.search([fallback.name, fallback.artists].join(" "), 1, 6);

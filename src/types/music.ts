@@ -55,6 +55,7 @@ export interface PlatformAccountInfo {
 
 export interface LyricToken {
   t: string;
+  r?: string;
   /** 可选：来自 YRC 逐字歌词的精确开始秒数 */
   s?: number;
   /** 可选：来自 YRC 逐字歌词的精确结束秒数 */
@@ -67,11 +68,14 @@ export interface LyricLine {
   text: string;
   isMeta: boolean;
   tokens: LyricToken[];
+  trans: string;
 }
 
 export interface AudioResolution {
   playable: boolean;
   audioUrl: string;
+  backupAudioUrl?: string;
+  standardTrackId?: string;
   rawCdnUrl: string;
   isFallback: boolean;
   fallbackId?: string;

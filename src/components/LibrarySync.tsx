@@ -1,0 +1,41 @@
+import { useState } from "react";
+import { Cloud, CloudOff } from "lucide-react";
+import type { useLibrary } from "@/hooks/useLibrary";
+
+type Sync = Pick<ReturnType<typeof useLibrary>, "online" | "warning" | "canImport" | "refreshUserLibrary" | "mergeLegacy">;
+
+export function LibrarySync({ sync, email }: { sync: Sync; email: string }) {
+  const [show,setShow] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [note,setNote] = useState("");
+  const Icon = sync.online ? Cloud : CloudOff;
+  return <div className="shrink-0 px-7 pb-3 text-xs text-white/65">
+    <div className="flex items-center justify-between gap-2">
+      <button type="button" className="flex items-center gap-2 py-2 hover:text-white" title="刷新云端曲库"
+        onClick={() => void sync.refreshUserLibrary()}>
+        <Icon size={15} className={sync.online ? "text-emerald-300" : "text-amber-300"}/>
+        {sync.online ? "云端同步已开启" : "连接中断，正在重试"}
+      </button>
+      {sync.canImport && <button type="button" className="py-2 hover:text-white"
+        onClick={() => { setShow(!show); setNote(""); }}>{show ? "取消" : "合并旧版曲库"}</button>}
+    </div>
+    {show && <form className="space-y-2 rounded-xl bg-white/[.06] p-3" onSubmit={async event=>{
+      event.preventDefault();
+      const form = event.currentTarget;
+      const password = String(new FormData(form).get("password"));
+      form.reset();
+      setBusy(true);
+      const message = await sync.mergeLegacy(password);
+      setBusy(false);
+      if (message) { setNote(message); setShow(false); }
+    }}>
+      <p className="break-words leading-5">将这台设备上 {email} 的旧收藏、歌单和历史合并到当前账号。旧密码仅在本机验证。</p>
+      <div className="flex gap-2">
+        <input type="password" name="password" autoComplete="off" required aria-label="旧版本机密码"
+          placeholder="旧版本机密码" className="min-w-0 flex-1 rounded-lg bg-black/20 px-3 text-white"/>
+        <button type="submit" disabled={busy} className="rounded-lg bg-white px-3 py-2 text-slate-900">{busy?"合并中":"确认合并"}</button>
+      </div>
+    </form>}
+    {(sync.warning || note) && <p role="status" className="text-amber-200">{sync.warning || note}</p>}
+  </div>;
+}

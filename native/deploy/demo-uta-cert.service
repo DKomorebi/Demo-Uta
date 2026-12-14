@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew TLS certificate for uta.anistart.cn
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/opt/demo-uta/python/usr/lib/python3/dist-packages:/usr/lib/python3/dist-packages
+ExecStart=/usr/bin/python3 /usr/bin/certbot renew --cert-name uta.anistart.cn --quiet --deploy-hook "nginx -t && systemctl reload nginx"

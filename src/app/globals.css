@@ -102,6 +102,12 @@ nextjs-portal,
   filter: drop-shadow(0 0 18px var(--accent-glow));
 }
 
+.kara-unit ruby {
+  ruby-align: center;
+  ruby-position: over;
+  margin: 0 0.055em;
+}
+
 .kara-text {
   background-image: linear-gradient(
     90deg,
@@ -114,6 +120,56 @@ nextjs-portal,
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
+}
+
+.kara-unit rt {
+  font-size: 0.33em;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.22;
+  padding-bottom: 0.12em;
+  background-image: linear-gradient(
+    90deg,
+    var(--accent-lit) 0%,
+    var(--accent-lit) var(--fill, 0%),
+    rgba(255, 255, 255, 0.70) var(--fill, 0%),
+    rgba(255, 255, 255, 0.70) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* 中文翻译：纯净无装饰样式，紧贴主歌词，仅在当前句展开 */
+.reel-trans {
+  margin-top: 8px;
+  font-size: clamp(1.24rem, 1.78vw, 1.62rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: 0.05em;
+  line-height: 1.45;
+  max-width: 64ch;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  overflow: hidden;
+  transition:
+    opacity 300ms var(--ease-cinema),
+    max-height 300ms var(--ease-cinema),
+    margin-top 300ms var(--ease-cinema);
+}
+
+.reel-line:not(.is-active) .reel-trans {
+  opacity: 0;
+  max-height: 0;
+  margin-top: 0;
+}
+
+.reel-line.is-active .reel-trans {
+  opacity: 1;
+  max-height: 4.5em;
 }
 
 /* 细滚动条样式 */
@@ -294,6 +350,94 @@ nextjs-portal,
   .player-dock { padding: 12px; gap: 8px; }
   .dock-controls { gap: 6px; }
   .dock-actions > * { height: 40px; }
-  .dock-volume { padding-block: 9px; }
-  .dock-volume > :first-child { display: none; }
+}
+
+/* 固定触控区域，只让内部轨道形变，拖动时不会改变音量的坐标映射。 */
+.dock-volume {
+  display: flex;
+  align-items: center;
+  column-gap: 10px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 16px;
+  background: rgba(255,255,255,.05);
+  color: rgba(255,255,255,.78);
+  transition: background-color 240ms ease, color 180ms ease;
+}
+.dock-volume:has(input[data-dragging]), .dock-volume:focus-within {
+  background: rgba(255,255,255,.095);
+  color: white;
+}
+.volume-range {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  height: 44px;
+}
+.volume-range input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+  touch-action: none;
+  appearance: none;
+}
+.volume-range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 100%;
+}
+.volume-range input::-moz-range-thumb { width: 1px; border: 0; }
+.volume-track {
+  position: relative;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255,255,255,.2);
+  transition: height 420ms cubic-bezier(.22,1.65,.38,1),
+              transform 420ms cubic-bezier(.2,1.55,.35,1);
+}
+.volume-fill {
+  position: absolute;
+  inset: 0;
+  background: white;
+  transform-origin: left;
+  transition: transform 190ms cubic-bezier(.22,1,.36,1);
+}
+.volume-range input:focus-visible + .volume-track {
+  outline: 2px solid white;
+  outline-offset: 4px;
+  height: 10px;
+}
+@media (hover: hover) {
+  .volume-range input:hover + .volume-track { height: 9px; }
+}
+.volume-range input[data-dragging] + .volume-track {
+  height: 16px;
+  transform: translateX(var(--pull, 0px)) scaleX(var(--stretch, 1));
+  transition: height 170ms cubic-bezier(.22,1,.36,1), transform 45ms linear;
+}
+.volume-range input[data-dragging] + .volume-track .volume-fill { transition: none; }
+.volume-value {
+  width: 36px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transition: transform 320ms cubic-bezier(.22,1.6,.4,1);
+}
+.dock-volume:has(input[data-dragging]) .volume-value { transform: scale(1.08); }
+@media (max-height: 660px) {
+  .dock-volume { padding-block: 0; }
+  .dock-cover { width: clamp(120px, calc(100dvh - 530px), 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-volume *, .dock-volume { transition: none !important; }
+  .volume-range input[data-dragging] + .volume-track,
+  .dock-volume:has(input[data-dragging]) .volume-value { transform: none; }
 }

@@ -1,3 +1,4 @@
+import { isQqAudioHost, mediaUrl } from "./media-proxy.ts";
 import type { RemotePlaylist } from "./import-playlist";
 import type { AudioResolution, SongMeta } from "@/types/music";
 
@@ -63,18 +64,19 @@ export async function searchQqSongs(keyword: string, limit = 10, page = 1): Prom
   }
 }
 
-export async function getQqLyrics(songMid: string): Promise<{ lrc: string }> {
+export async function getQqLyrics(songMid: string): Promise<{ lrc: string; tlyric: string }> {
   try {
     const url = `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${encodeURIComponent(
       songMid
     )}&format=json&nobase64=1`;
     const resp = await fetch(url, { headers: QQ_HEADERS, cache: "no-store" });
-    const data = (await resp.json()) as { lyric?: string };
+    const data = (await resp.json()) as { lyric?: string; trans?: string };
     return {
       lrc: data.lyric || "",
+      tlyric: data.trans || "",
     };
   } catch {
-    return { lrc: "" };
+    return { lrc: "", tlyric: "" };
   }
 }
 
@@ -111,12 +113,23 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string): P
       req_0?: { data?: { midurlinfo?: Array<{ purl?: string }>; sip?: string[] } };
     };
     const purl = data.req_0?.data?.midurlinfo?.[0]?.purl || "";
-    const sip = data.req_0?.data?.sip?.[0] || "https://ws.stream.qqmusic.qq.com/";
+    const sip = data.req_0?.data?.sip;
+    const urls = new Set<string>();
     if (purl) {
-      const fullUrl = `${sip}${purl}`;
+      for (const server of sip?.length ? sip : ["https://ws.stream.qqmusic.qq.com/"]) {
+        const base = mediaUrl(server, "audio");
+        if (!base || !isQqAudioHost(base.hostname) || !URL.canParse(purl, base)) continue;
+        const url = mediaUrl(new URL(purl, base).href, "audio");
+        if (url && isQqAudioHost(url.hostname)) urls.add(url.href);
+        if (urls.size === 2) break;
+      }
+    }
+    const [fullUrl, backup] = urls;
+    if (fullUrl) {
       return {
         playable: true,
         audioUrl: `/api/audio-proxy?url=${encodeURIComponent(fullUrl)}`,
+        backupAudioUrl: backup ? `/api/audio-proxy?url=${encodeURIComponent(backup)}` : undefined,
         rawCdnUrl: fullUrl,
         isFallback: false,
         message: "QQ 音乐直连音源",

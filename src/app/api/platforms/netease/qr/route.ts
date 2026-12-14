@@ -1,3 +1,4 @@
+import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import QRCode from "qrcode";
 import { getCurrentUser } from "@/lib/auth";
@@ -76,6 +77,7 @@ export async function GET(request: NextRequest) {
         nickname: saved.nickname,
         externalUid: saved.externalUid,
       });
+      libraryChanged(user.id);
       return NextResponse.json({ code: 803, message: "授权成功，已自动保存 Cookie", item: saved });
     }
 

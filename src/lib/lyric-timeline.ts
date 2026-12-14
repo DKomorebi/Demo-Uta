@@ -2,8 +2,9 @@ import type { LyricLine } from "@/types/music";
 import { countMoraWeight } from "./client-utils.ts";
 
 interface KaraUnitModel {
-  type: "char" | "word" | "space";
+  type: "ruby" | "char" | "word" | "space";
   text: string;
+  reading?: string;
   pStart: number;
   pEnd: number;
   /** 可选：来自官方 YRC 的精确起止秒数 */
@@ -27,6 +28,7 @@ export function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
     const rawUnits: Array<{
       type: KaraUnitModel["type"];
       text: string;
+      reading?: string;
       w: number;
       s?: number;
       e?: number;
@@ -37,6 +39,13 @@ export function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
     for (const tok of tokens) {
       const hasTokTime = typeof tok.s === "number" && typeof tok.e === "number";
       if (hasTokTime) hasWordTiming = true;
+
+      if (tok.r) {
+        const w = countMoraWeight(tok.r);
+        rawUnits.push({ type: "ruby", text: tok.t, reading: tok.r, w, s: tok.s, e: tok.e });
+        totalW += w;
+        continue;
+      }
 
       const pieces: Array<{ type: KaraUnitModel["type"]; text: string; w: number }> = [];
       let match: RegExpExecArray | null;
@@ -77,7 +86,7 @@ export function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
       const pStart = acc / safeTotal;
       acc += u.w;
       const pEnd = acc / safeTotal;
-      return { type: u.type, text: u.text, pStart, pEnd, s: u.s, e: u.e };
+      return { type: u.type, text: u.text, reading: u.reading, pStart, pEnd, s: u.s, e: u.e };
     });
 
     return { ...line, units, totalWeight: safeTotal, hasWordTiming };

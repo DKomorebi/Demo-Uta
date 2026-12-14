@@ -21,6 +21,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const isDraggingRef = useRef(false);
   const dragPreviewSecRef = useRef(0);
   const loadRef = useRef<AbortController | null>(null);
+  const retrySource = useRef<(() => Promise<string>) | null>(null);
   const pendingHistory = useRef<SongMeta | null>(null);
   const bassRef = useRef(0);
   const highRef = useRef(0);
@@ -85,7 +86,9 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       }
     } catch (err) {
       if (load !== loadRef.current || (err instanceof DOMException && err.name === "AbortError")) return;
-      setStatusHint("无法自动播放，请点击播放");
+      if (err instanceof DOMException && err.name === "NotAllowedError") {
+        setStatusHint("无法自动播放，请点击播放");
+      }
     }
   }, [ensureAudioAnalyser, feedback]);
 
@@ -132,12 +135,13 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     }
   }, []);
 
-  const loadTrackAndPlay = useCallback(async (song: SongMeta, autoPlay = true) => {
+  const loadTrackAndPlay = useCallback(async (song: SongMeta) => {
     const audio = audioRef.current;
     if (!audio) return;
     loadRef.current?.abort();
     const controller = new AbortController();
     loadRef.current = controller;
+    retrySource.current = null;
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -168,10 +172,24 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       }
       durationRef.current = resolved.duration / 1000;
       pendingHistory.current = resolved;
+      // 仅在首播失败时使用当前音源提供的备用线路或标准音质。
+      const { backupAudioUrl: backup, standardTrackId } = data.audio;
+      if (backup) {
+        retrySource.current = async () => backup;
+      } else if (standardTrackId) {
+        retrySource.current = async () => {
+          const response = await fetch("/api/track/" + encodeURIComponent(standardTrackId) + "?quality=standard", {
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+          });
+          if (!response.ok) return "";
+          const result: TrackPayload = await response.json();
+          return result.audio.playable ? result.audio.audioUrl : "";
+        };
+      }
       audio.src = data.audio.audioUrl;
       audio.playbackRate = audio.defaultPlaybackRate;
       setReady(true);
-      if (autoPlay) void startPlayback(false);
+      void startPlayback(false);
     } catch {
       if (!controller.signal.aborted) setError("音频加载失败，请重试");
     }
@@ -202,6 +220,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       const audio = audioRef.current;
       if (!audio || audio.paused || audio.currentSrc !== audio.src) return;
       setIsPlaying(true);
+      retrySource.current = null;
       if (pendingHistory.current) {
         onPlayed(pendingHistory.current);
         pendingHistory.current = null;
@@ -213,11 +232,30 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       const d = audioRef.current?.duration;
       if (d && Number.isFinite(d)) durationRef.current = d;
     },
-    onError() {
-      if (!audioRef.current?.error || !audioRef.current.hasAttribute("src")) return;
+    async onError() {
+      const audio = audioRef.current;
+      const load = loadRef.current;
+      if (!audio?.error || !audio.hasAttribute("src") || !load || load.signal.aborted) return;
+      const code = audio.error.code;
+      const retry = retrySource.current;
+      retrySource.current = null;
       setReady(false);
       setIsPlaying(false);
-      setError("音频不可用或格式不支持");
+      if (retry) {
+        setStatusHint("正在重试音频加载…");
+        const url = await retry().catch(() => "");
+        if (load.signal.aborted || load !== loadRef.current) return;
+        if (url) {
+          audio.src = url;
+          audio.playbackRate = audio.defaultPlaybackRate;
+          setReady(true);
+          setStatusHint("");
+          void startPlayback(false);
+          return;
+        }
+      }
+      setStatusHint("");
+      setError(code === 3 ? "当前浏览器无法解码这首歌" : "音频加载失败，请重试");
     },
   };
   function repeatOnEnd() {

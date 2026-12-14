@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildLyrics } from "../src/lib/lyrics.ts";
 import { lineIndexAt, lineLoop, prepareLyrics } from "../src/lib/lyric-timeline.ts";
-test("原文保留日文、完整英文单词和表情，隐藏括号读音与署名行", () => {
-  const [line] = prepareLyrics(buildLyrics("[00:00]作曲：A\n[00:01]今日(きょう)も LIVE🎵"));
-  assert.deepEqual(line.units.map(u => u.text), ["今","日","も"," ","LIVE","🎵"]);
+test("原文保留日文、完整英文单词和表情，合并括号注音并隐藏署名行", async () => {
+  const [line] = prepareLyrics(await buildLyrics("[00:00]作曲：A\n[00:01]今日(きょう)も LIVE🎵"));
+  assert.deepEqual(line.units.map(u => u.text), ["今日","も"," ","LIVE","🎵"]);
+  assert.equal(line.units[0].reading, "きょう");
 });
 
 test("单句循环按下一句、逐字时长或音频结尾确定边界", () => {

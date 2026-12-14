@@ -2,7 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  serverExternalPackages: ["bcryptjs", "@prisma/client"],
+  outputFileTracingIncludes: { "/api/lyrics/*": ["./node_modules/kuromoji/dict/**/*"] },
+  serverExternalPackages: ["kuromoji", "bcryptjs", "@prisma/client"],
   images: {
     unoptimized: true,
   },

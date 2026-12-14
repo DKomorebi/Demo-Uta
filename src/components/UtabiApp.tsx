@@ -1,5 +1,6 @@
 "use client";
 
+import { CoverImage } from "./CoverImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -173,10 +174,6 @@ export function UtabiApp() {
       .catch(() => {});
   }, [updateHeroHoverWallpaper]);
 
-  useEffect(() => {
-    loadFeaturedSongs();
-    return () => featuredRequest.current?.abort();
-  }, [loadFeaturedSongs]);
 
   const applyCoverPalette = useCallback((rawCover?: string) => {
     const proxied = getProxiedCoverUrl(rawCover);
@@ -229,9 +226,19 @@ export function UtabiApp() {
   });
 
   const library = useLibrary();
-  const { user, setUser, favorites, playlists, history, platformAccounts, favoriteIds,
+  const { user, favorites, playlists, history, platformAccounts, favoriteIds,
     refreshUserLibrary, handleDeletePlaylist, handleAddTrackToPlaylist,
     handleRemoveSongFromPlaylist, handleClearHistory } = library;
+  const featuredKey = JSON.stringify([user?.id, favorites.slice(0,8).map(f=>f.songId),
+    playlists.slice(0,6).map(p=>[p.id,p.songs.slice(0,8).map(s=>s.songId)])]);
+  useEffect(() => {
+    loadFeaturedSongs();
+    return () => featuredRequest.current?.abort();
+  }, [loadFeaturedSongs,featuredKey]);
+  useEffect(() => {
+    if (drawerOpen && user) void refreshUserLibrary();
+    if (!user) { setDrawerOpen(false); setSyncModalOpen(false); }
+  }, [drawerOpen, user?.id, refreshUserLibrary]);
   const player = useAudioPlayer(library.recordPlayback, flashPlaybackToast);
   const { audioRef, isPlaying, audioUnavailableMsg, statusHint, getCurrentSec, startPlayback,
     togglePlayPause, loadTrackAndPlay, currentTrack, durationRef, isDraggingRef, dragPreviewSecRef,
@@ -303,7 +310,7 @@ export function UtabiApp() {
     playlistRef.current = queue;
     currentIndexRef.current = index;
 
-    void loadTrackAndPlay(songMeta, true);
+    void loadTrackAndPlay(songMeta);
     showPlayer(songMeta, sourceImgEl);
   });
 
@@ -458,13 +465,13 @@ export function UtabiApp() {
           next = Math.floor(Math.random() * q.length);
         }
         currentIndexRef.current = next;
-        loadTrackAndPlay(q[next], true);
+        loadTrackAndPlay(q[next]);
         return;
       }
 
       const next = (currentIndexRef.current + delta + q.length) % q.length;
       currentIndexRef.current = next;
-      loadTrackAndPlay(q[next], true);
+      loadTrackAndPlay(q[next]);
     },
     [loadTrackAndPlay, seekToSec, startPlayback]
   );
@@ -639,23 +646,16 @@ export function UtabiApp() {
   const handleToggleFavorite = async (song: SongMeta) => {
     if (!user) { setDockOpen(false); setAuthModalOpen(true); return; }
     await library.toggleFavorite(song);
-    loadFeaturedSongs();
   };
   const handleLogout = async () => {
-    await library.logout();
-    setDrawerOpen(false);
-    loadFeaturedSongs();
+    if (await library.logout()) setDrawerOpen(false);
   };
   const handleQuickCreateAndAdd = async (name: string) => {
     if (!currentTrack) return;
     const id = await library.createPlaylist(name);
-    if (id) await handleAddTrackToPlaylist(id, currentTrack);
-    return id;
+    if (id && await handleAddTrackToPlaylist(id, currentTrack)) return id;
   };
-  const refreshPlatforms = useCallback(async (synced = false) => {
-    await refreshUserLibrary(synced ? ["playlists"] : ["platforms"]);
-    if (synced) loadFeaturedSongs();
-  }, [refreshUserLibrary, loadFeaturedSongs]);
+  const refreshPlatforms = useCallback(() => refreshUserLibrary(), [refreshUserLibrary]);
 
   // ==================== 底部进度条拖动 ====================
   const getProgressRatio = (clientX: number) => {
@@ -783,8 +783,8 @@ export function UtabiApp() {
                       : "scale-[0.96] shadow-[0_16px_36px_rgba(0,0,0,0.4)]"
                   }`}
                 >
-                  <img
-                    src={getProxiedCoverUrl(song.cover) || makeFallbackCover(song.name)}
+                  <CoverImage
+                    cover={song.cover} name={song.name}
                     alt={song.name}
                     className="block h-full w-full object-cover"
                   />
@@ -875,7 +875,8 @@ export function UtabiApp() {
           <TrackNavigation key={currentTrack?.id} playing={isPlaying} onStep={stepPlaylist} />
         )}
 
-        <LyricsView lyrics={lyrics} timeline={timeline} audioUnavailableMsg={audioUnavailableMsg}
+        <LyricsView onRetry={() => { if (currentTrack) void loadTrackAndPlay(currentTrack); }}
+          lyrics={lyrics} timeline={timeline} audioUnavailableMsg={audioUnavailableMsg}
           onBack={transitionBackToHero}
           onBind={() => user ? setSyncModalOpen(true) : setAuthModalOpen(true)}
           onSeek={index => {
@@ -1019,6 +1020,7 @@ export function UtabiApp() {
 
       {/* 我的音乐库侧边栏 */}
       <LibraryDrawer
+        sync={library}
         open={drawerOpen}
         initialTab={drawerTab}
         user={user}
@@ -1047,10 +1049,7 @@ export function UtabiApp() {
       <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-        onAuthSuccess={(loggedInUser) => {
-          setUser(loggedInUser);
-          refreshUserLibrary().then(() => loadFeaturedSongs());
-        }}
+        onAuthSuccess={library.signedIn}
       />
 
       {/* 独立居中音源与账号同步弹窗 */}

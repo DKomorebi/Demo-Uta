@@ -5,8 +5,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const key = parseTrackId((await context.params).id);
   if (!key) return Response.json({ lyrics: [] }, { status: 400 });
   try {
-    const { lrc, yrc } = await providers[key.platform].lyrics(key.id);
-    const lyrics = buildLyrics(lrc, yrc);
+    const { lrc, yrc, tlyric } = await providers[key.platform].lyrics(key.id);
+    const lyrics = await buildLyrics(lrc, yrc, tlyric);
     return Response.json({ lyrics });
   } catch {
     return Response.json({ lyrics: [], message: "歌词暂时无法加载" }, { status: 502 });

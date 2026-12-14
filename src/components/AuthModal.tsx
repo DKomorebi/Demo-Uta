@@ -31,7 +31,6 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
     () => {
       if (!backdropRef.current || !cardRef.current || !rootRef.current) return;
       if (open) {
-        gsap.set(rootRef.current, { pointerEvents: "auto" });
         gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.25, ease: "power2.out" });
         gsap.fromTo(
           cardRef.current,
@@ -46,9 +45,6 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
           autoAlpha: 0,
           duration: 0.22,
           ease: "power2.in",
-          onComplete: () => {
-            if (rootRef.current) gsap.set(rootRef.current, { pointerEvents: "none" });
-          },
         });
       }
     },
@@ -99,7 +95,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
     <div
       ref={rootRef}
       className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none"
-      aria-hidden={!open}
+      inert={!open} style={{pointerEvents:open ? "auto" : "none"}} aria-hidden={!open}
     >
       <div
         ref={backdropRef}
@@ -108,7 +104,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
       />
       <div
         ref={cardRef}
-        className="thin-glass relative z-10 flex w-full max-w-[400px] flex-col gap-5 rounded-[28px] p-7 opacity-0"
+        className="thin-glass relative z-10 flex max-h-[calc(100dvh-32px)] overflow-y-auto w-full max-w-[400px] flex-col gap-5 rounded-[28px] p-7 opacity-0"
       >
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
@@ -117,7 +113,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
             </div>
             <div>
               <h2 className="text-lg font-bold tracking-tight text-white">Demo-Uta</h2>
-              <p className="text-xs text-white/50">でも、歌 · 收藏、歌单与跨平台同步</p>
+              <p className="text-xs text-white/50">收藏、歌单和历史随账号同步</p>
             </div>
           </div>
           <button
@@ -157,6 +153,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
           </button>
         </div>
 
+        <p className="text-xs leading-5 text-white/60">使用 uta.anistart.cn 账号。仅在旧版应用注册过？请用原邮箱注册云端账号，再到音乐库合并旧数据。</p>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           {authMode === "login" ? (
             <input
