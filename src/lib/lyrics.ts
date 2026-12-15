@@ -82,12 +82,31 @@ function timedTokens(words: YrcWord[], annotated: LyricToken[]): LyricToken[] {
     // 一组 ruby 共享原文首尾时间。无注音的英文按词、其他文字按 Unicode 字符对齐。
     const parts = token.r ? [token.t] : token.t.match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*|\s+|[\s\S]/gu) ?? [];
     for (const t of parts) {
-      const s = charStarts[cursor];
+      const start = cursor;
       cursor += Array.from(t).length;
-      tokens.push({ ...token, t, s, e: charEnds[cursor - 1] });
+      const unit: LyricToken = { ...token, t, s: charStarts[start], e: charEnds[cursor - 1] };
+      if (token.r && cursor - start > 1 && cursor <= charEnds.length) {
+        unit.beats = charStarts.slice(start, cursor).map((s, i) => [s, charEnds[start + i]]);
+      }
+      tokens.push(unit);
     }
   }
   return tokens;
+}
+
+const kana = /[ぁ-ゖァ-ヺｦ-ﾝ]/u;
+const chinese = /[这们吗么说爱还让过将给里没听见梦觉时边从为与对样变风开岁声谁话你她妳它們嗎麼還讓裡沒覺邊從給對樣變歲聲]|我的|你的|了吧|的心|不再|一起走|我想|我們|是我|在我/u;
+
+// 只统计原唱正文，日文署名、译文和一行外语客串不应改变中文歌词。
+function japaneseLines(rows: { text: string }[], translated: boolean) {
+  const vocal = rows.filter(row => !META_LINE_RE.test(row.text));
+  const kanaCount = vocal.filter(row => kana.test(row.text)).length;
+  const chineseCount = vocal.filter(row => !kana.test(row.text) && chinese.test(row.text)).length;
+  const japanese = (kanaCount > chineseCount && (kanaCount >= 2 || vocal.length < 5)) || (
+    !kanaCount && !chineseCount && translated &&
+    vocal.some(row => /[僕桜涙唄恋髪図駅読気届伝歩帰]|今日|明日|昨日/.test(row.text))
+  );
+  return (text: string) => kana.test(text) || (japanese && !chinese.test(text));
 }
 
 export async function buildLyrics(lrc: string, yrc = "", translation = ""): Promise<LyricLine[]> {
@@ -104,7 +123,8 @@ export async function buildLyrics(lrc: string, yrc = "", translation = ""): Prom
 
   const translations = parseLrc(translation).filter(([, text]) => text && text !== "//");
   let nearest = 0;
-  const tokenizer = rows.some(row => /[\u4e00-\u9fff]/.test(row.text))
+  const shouldAnnotate = japaneseLines(rows, translations.length > 0);
+  const tokenizer = rows.some(row => shouldAnnotate(row.text) && /\p{Script=Han}/u.test(row.text))
     ? await getJapaneseTokenizer().catch(() => null)
     : null;
 
@@ -112,7 +132,7 @@ export async function buildLyrics(lrc: string, yrc = "", translation = ""): Prom
     const { time } = row;
     const text = row.text.replace(INLINE_PAREN_KANA_RE, "$1");
     const isMeta = META_LINE_RE.test(text);
-    const base = isMeta ? [{ t: text }] : annotateLine(tokenizer, row.text);
+    const base = isMeta || !shouldAnnotate(row.text) ? [{ t: text }] : annotateLine(tokenizer, row.text);
     const tokens = "words" in row && !isMeta ? timedTokens(row.words, base) : base;
 
     // 两条时间轴已排序，只向前寻找最近的译文，允许少量时间偏差。

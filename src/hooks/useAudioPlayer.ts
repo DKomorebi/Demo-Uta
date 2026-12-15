@@ -170,7 +170,14 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       if (!res.ok) throw new Error("加载失败");
       const data: TrackPayload = await res.json();
       if (controller.signal.aborted) return;
-      const resolved = { ...data.track, duration: data.track.duration || song.duration, cover: data.track.cover || song.cover };
+      const resolved = {
+        ...data.track,
+        artistLinks: data.track.artistLinks?.length ? data.track.artistLinks
+          : data.audio.catalog?.artistLinks?.length ? data.audio.catalog.artistLinks : song.artistLinks,
+        albumId: data.track.albumId || data.audio.catalog?.albumId || song.albumId,
+        duration: data.track.duration || song.duration,
+        cover: data.track.cover || song.cover,
+      };
       setCurrentTrack(resolved);
       setLyricsId(data.lyricsId);
       if (!data.audio.playable || !data.audio.audioUrl) {
@@ -178,7 +185,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
         return;
       }
       const describe = (a: TrackPayload["audio"]) => a.previewSeconds
-        ? (a.previewSeconds > 0 ? "仅试听 " + a.previewSeconds + " 秒" : "仅试听") + " · 请检查平台绑定和播放权限"
+        ? (a.previewSeconds > 0 ? "仅试听 " + a.previewSeconds + " 秒" : "仅试听") + " · " + (a.message || "请检查平台绑定和播放权限")
         : a.isFallback ? a.message : "";
       setSourceHint(describe(data.audio));
       durationRef.current = resolved.duration / 1000;
@@ -189,7 +196,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
         retrySource.current = async () => backup;
       } else if (standardTrackId) {
         retrySource.current = async () => {
-          const response = await fetch("/api/track/" + encodeURIComponent(standardTrackId) + "?quality=standard", {
+          const response = await fetch("/api/track/" + encodeURIComponent(standardTrackId) + "?quality=standard&duration=" + resolved.duration, {
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
           });
           if (!response.ok) return "";

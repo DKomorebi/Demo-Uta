@@ -19,7 +19,7 @@ import {
 
 type Platform = "netease" | "qq";
 interface Provider {
-  audio(id: string, cookie?: string, quality?: "auto" | "standard"): Promise<AudioResolution>;
+  audio(id: string, cookie?: string, quality?: "auto" | "standard", durationMs?: number, signal?: AbortSignal): Promise<AudioResolution>;
   lyrics(id: string): Promise<{ lrc: string; tlyric: string; yrc?: string }>;
   search(keyword: string, page: number, limit: number): Promise<SongMeta[]>;
   searchArtists(keyword: string, page: number, limit: number): Promise<ArtistMeta[]>;
@@ -29,7 +29,7 @@ interface Provider {
 
 export const providers: Record<Platform, Provider> = {
   netease: {
-    audio: (id, cookie, quality) => resolveAudioUrl(id, "", "", cookie, quality),
+    audio: (id, cookie, quality, durationMs, signal) => resolveAudioUrl(id, "", "", cookie, quality, signal, durationMs),
     search: searchSongs,
     searchArtists: (keyword, _page, limit) => searchNeteaseArtists(keyword, limit),
     searchAlbums: (keyword, _page, limit) => searchNeteaseAlbums(keyword, limit),
@@ -37,7 +37,7 @@ export const providers: Record<Platform, Provider> = {
     playlists: fetchNeteaseUserPlaylistsWithSongs,
   },
   qq: {
-    audio: resolveQqAudioUrl,
+    audio: (id, cookie, _quality, _durationMs, signal) => resolveQqAudioUrl(id, cookie, signal),
     search: (keyword, page, limit) => searchQqSongs(keyword, limit, page),
     searchArtists: (keyword, page, limit) => searchQqArtists(keyword, limit, page),
     searchAlbums: (keyword, page, limit) => searchQqAlbums(keyword, limit, page),

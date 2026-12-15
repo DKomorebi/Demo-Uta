@@ -466,3 +466,68 @@ nextjs-portal,
 @media (prefers-reduced-motion: reduce) {
   .track-navigation .account-action button { transition: none; }
 }
+
+/* 手机单手操作：底栏常驻，播放设置与队列共用底部抽屉。 */
+@media (max-width: 767px) {
+  :root { --phone-bottom: calc(78px + env(safe-area-inset-bottom)); }
+  [aria-label="选歌首页"] {
+    padding: calc(22px + env(safe-area-inset-top)) 20px calc(var(--phone-bottom) + 60px);
+    justify-content: flex-start;
+    gap: 20px;
+  }
+  .account-action { top: calc(16px + env(safe-area-inset-top)); right: 16px; }
+  .phone-title { align-self: flex-start; font-size: 24px; font-weight: 750; letter-spacing: -.04em; }
+  .search-command-shell { width: 100%; height: 48px; opacity: 1; justify-content: flex-start; }
+  .search-command-shell.is-dimmed { opacity: 1; }
+  .search-results { height: max(140px, calc(100dvh - 235px - env(safe-area-inset-bottom))); }
+  [aria-label="选歌首页"][data-search-open="true"] .phone-picks { visibility: hidden; }
+  .phone-picks { min-height: 0; flex: 1; }
+  .phone-picks [role="group"] {
+    flex-direction: column; gap: 4px; overflow: hidden auto; overscroll-behavior: contain;
+    padding: 0 0 16px; touch-action: pan-y pinch-zoom; mask-image: linear-gradient(black 96%, transparent);
+  }
+  .phone-picks button {
+    display: flex; align-items: center; gap: 14px; width: 100%; aspect-ratio: auto;
+    padding: 6px 10px 6px 6px; background: transparent; border-radius: 16px;
+    transform: none !important; box-shadow: none;
+  }
+  .phone-picks button:active, .phone-picks button:has(.eq-bar,.eq-bar-paused) { background: #ffffff14; }
+  .phone-picks button > img { width: 54px; height: 54px; border-radius: 12px; }
+  .phone-picks button > span.absolute { position: static; }
+  [aria-label="沉浸播放舞台"] {
+    padding: calc(18px + env(safe-area-inset-top)) 14px calc(var(--phone-bottom) + 48px);
+  }
+  [aria-label="沉浸播放舞台"] header { max-width: calc(100vw - 148px); }
+  .track-edge { display: none; }
+  .lyrics-reel-mask { padding: 0; }
+  .reel-line > div:first-child { font-size: clamp(23px, 6.6vw, 32px); overflow-wrap: anywhere; }
+  .reel-trans { font-size: clamp(16px, 4.5vw, 19px); }
+  .progress-footer { bottom: var(--phone-bottom); padding: 0 22px 3px; gap: 3px; font-size: 12px; }
+  .dock-root { inset: auto 0 0; }
+  .phone-controls {
+    padding: 6px 6vw calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, #080b184a);
+  }
+  .phone-controls button { display: grid; place-items: center; width: 46px; height: 50px; color: #ffffffda; }
+  .phone-controls button:active { transform: scale(.9); }
+  .phone-controls button[aria-pressed="true"] { color: var(--accent-lit); }
+  .phone-controls .phone-play { border-radius: 50%; width: 56px; height: 56px; background: white; color: #121528; }
+  .phone-play:disabled { opacity: .5; }
+  .dock-root .player-dock {
+    width: 100%; position: relative; max-height: calc(94dvh - var(--phone-bottom));
+    padding: 0 20px 20px; gap: 10px; margin: 0; transform-origin: bottom;
+    border-radius: 26px 26px 0 0; box-shadow: none;
+  }
+  .player-dock[aria-hidden="true"] { transform: translateY(100%); }
+  .dock-cover { display: none; }
+  .dock-tabs button, .dock-controls button:not(.dock-volume button) { min-height: 44px; min-width: 44px; }
+  .player-dock > .subtle-scroll { max-height: 52dvh; }
+  .player-dock .dock-controls { gap: 12px; }
+}
+@media (max-width: 767px) and (max-height: 560px) {
+  [aria-label="选歌首页"] { padding-top: 12px; gap: 8px; padding-bottom: 80px; }
+  .phone-title { display: none; }
+  .search-command-shell { width: calc(100% - 54px); align-self: flex-start; }
+  .search-results { height: calc(100dvh - 84px); }
+  body:has([data-search-open="true"]) :is(.dock-root,.progress-footer) { display: none; }
+}

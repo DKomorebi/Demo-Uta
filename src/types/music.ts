@@ -27,6 +27,7 @@ export interface ArtistDetailPayload {
   artist: ArtistMeta & { briefDesc?: string };
   hotSongs: SongMeta[];
   albums: AlbumMeta[];
+  nextAlbumOffset?: number | null;
 }
 
 export interface AlbumDetailPayload {
@@ -35,6 +36,8 @@ export interface AlbumDetailPayload {
 }
 
 export interface SongMeta {
+  artistLinks?: { id: string; name: string }[];
+  albumId?: string;
   id: string;
   name: string;
   tns?: string;
@@ -56,6 +59,8 @@ export interface PlatformAccountInfo {
 }
 
 export interface LyricToken {
+  /** 共用一组假名的各字起止秒数。 */
+  beats?: [number, number][];
   t: string;
   r?: string;
   /** 可选：来自 YRC 逐字歌词的精确开始秒数 */
@@ -74,6 +79,7 @@ export interface LyricLine {
 }
 
 export interface AudioResolution {
+  catalog?: Pick<SongMeta, "artistLinks" | "albumId">;
   playable: boolean;
   audioUrl: string;
   backupAudioUrl?: string;

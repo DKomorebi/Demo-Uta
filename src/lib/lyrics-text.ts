@@ -5,6 +5,7 @@ export const META_LINE_RE =
 
 export function parseLrc(lrcText: string): Array<[number, string]> {
   if (!lrcText) return [];
+  const offsetMs = Number(lrcText.match(/^\s*\[offset:\s*([+-]?\d+)\]/im)?.[1] ?? 0);
   const entries: Array<[number, string]> = [];
   for (const rawLine of lrcText.split(/\r?\n/)) {
     LRC_TIME_RE.lastIndex = 0;
@@ -22,7 +23,7 @@ export function parseLrc(lrcText: string): Array<[number, string]> {
           : frac.length === 2
           ? Number(frac) * 10
           : Number(frac.slice(0, 3));
-      const tSec = Math.round((min * 60 + sec + ms / 1000) * 1000) / 1000;
+      const tSec = Math.round((min * 60 + sec + (ms - offsetMs) / 1000) * 1000) / 1000;
       entries.push([tSec, content]);
     }
   }

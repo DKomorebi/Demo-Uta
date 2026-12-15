@@ -39,10 +39,31 @@ test("自动注音与译文匹配，略去重复、空白和偏移过大的译�
 test("YRC 汉字词组的假名保留起止时间，后续歌词不偏移", async () => {
   const [row] = await buildLyrics("", "[1000,1500](1000,300,0)今(1300,700,0)日(2000,500,0)も", "[00:01]今天也");
   assert.equal(row.trans, "今天也");
-  assert.deepEqual(row.tokens, [{t:"今日", r:"きょう", s:1, e:2}, {t:"も", s:2, e:2.5}]);
+  assert.deepEqual(row.tokens, [{t:"今日", r:"きょう", s:1, e:2, beats:[[1,1.3],[1.3,2]]}, {t:"も", s:2, e:2.5}]);
 });
 
 test("同一时间有多条译文时，后续歌词仍能匹配", async () => {
   const rows = await buildLyrics("[00:01]a\n[00:05]b", "", "[00:01]甲\n[00:01]甲\n[00:05]乙");
   assert.deepEqual(rows.map(row => row.trans), ["甲", "乙"]);
+});
+
+test("简繁中文、日文署名及日文译文不触发原文注音", async () => {
+  const lines = await buildLyrics("[00:00]作詞：さくら\n[00:02]你听见了吗\n[00:05]我們的愛\n[00:08]夜空", "", "[00:02]聞こえるかい");
+  assert.equal(lines[1].trans, "聞こえるかい");
+  assert.ok(lines.every(line => line.tokens.every(token => !token.r)));
+  const [timed] = await buildLyrics("", "[1000,600](1000,200,0)我(1200,200,0)爱(1400,200,0)你");
+  assert.deepEqual(timed.tokens.map(t => [t.t, t.s, t.r]), [["我",1,undefined],["爱",1.2,undefined],["你",1.4,undefined]]);
+});
+
+test("混合歌曲逐行注音，日文跨词读音和原文指定读音均保留", async () => {
+  const lines = await buildLyrics("[00:01]这是我的歌\n[00:02]木漏れ日に向日葵が咲く\n[00:03]運命（さだめ）を信じた\n[00:04]星屑");
+  assert.ok(lines[0].tokens.every(t => !t.r));
+  assert.equal(lines[1].tokens.map(t => t.r || t.t).join(""), "こもれびにひまわりがさく");
+  assert.equal(lines[2].tokens[0].r, "さだめ");
+  assert.equal(lines[3].tokens[0].r, "ほしくず");
+});
+
+test("LRC offset 以毫秒校准，正值提前，负值延后", async () => {
+  assert.equal((await buildLyrics("[offset:+300]\n[00:01.50]Hello"))[0].time, 1.2);
+  assert.equal((await buildLyrics("[offset:-200]\n[00:01.50]Hello"))[0].time, 1.7);
 });

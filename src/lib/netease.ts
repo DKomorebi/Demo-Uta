@@ -1,4 +1,5 @@
 import type { RemotePlaylist } from "./import-playlist";
+import { findEdition } from "./recording.ts";
 import crypto from "crypto";
 import type {
   AlbumDetailPayload,
@@ -92,9 +93,9 @@ function buildWeapiPayload(payload: Record<string, unknown>): URLSearchParams {
 }
 
 function parseSongItem(s: Record<string, unknown>): SongMeta {
-  const arList = (s.ar || s.artists || []) as Array<{ name?: string }>;
+  const arList = (s.ar || s.artists || []) as Array<{ id?: number; name?: string }>;
   const artists = arList.map((a) => a.name || "").filter(Boolean).join(" / ");
-  const al = (s.al || s.album || {}) as { name?: string; picUrl?: string };
+  const al = (s.al || s.album || {}) as { id?: number; name?: string; picUrl?: string };
   const rawPic = String(al.picUrl || s.picUrl || "").replace(/^http:\/\//i, "https://");
   const tnsArr = Array.isArray(s.tns) ? (s.tns as string[]) : [];
   const fee = Number(s.fee ?? 0);
@@ -103,6 +104,8 @@ function parseSongItem(s: Record<string, unknown>): SongMeta {
     name: String(s.name ?? ""),
     tns: tnsArr[0] || "",
     artists,
+    artistLinks: arList.filter(a => a.name).map(a => ({ id: a.id ? String(a.id) : "", name: a.name! })),
+    albumId: al.id ? String(al.id) : undefined,
     album: String(al.name ?? ""),
     cover: rawPic,
     coverProxy: rawPic ? `/api/cover-proxy?url=${encodeURIComponent(rawPic)}` : "",
@@ -196,43 +199,52 @@ export async function searchAlbums(keyword: string, limit = 5): Promise<AlbumMet
   });
 }
 
+export async function getArtistAlbums(artistId: string, offset = 0, limit = 12) {
+  const response = await fetch(`https://music.163.com/api/artist/albums/${encodeURIComponent(artistId)}?limit=${limit}&offset=${offset}`, {
+    headers: NETEASE_HEADERS,
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Album request failed");
+  const data = await response.json();
+  const rows: Record<string, unknown>[] = data.hotAlbums;
+  if (!Array.isArray(rows)) throw new Error("Invalid album response");
+  const albums: AlbumMeta[] = rows.map((al) => {
+    const pic = String(al.picUrl || "").replace(/^http:\/\//i, "https://");
+    return {
+      id: String(al.id ?? ""),
+      name: String(al.name ?? ""),
+      artistName: String((al.artist as { name?: string })?.name ?? ""),
+      artistId: String(artistId),
+      cover: pic,
+      coverProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
+      publishTime: Number(al.publishTime || 0),
+      size: Number(al.size || 0),
+    };
+  });
+  const next = offset + rows.length;
+  const more = data.more ?? (rows.length === limit);
+  return { albums, nextAlbumOffset: rows.length && more ? next : null };
+}
+
 export async function getArtistDetail(artistId: string): Promise<ArtistDetailPayload | null> {
   try {
-    const [artistResp, albumsResp] = await Promise.all([
+    const [artistResp, page] = await Promise.all([
       fetch(`https://music.163.com/api/v1/artist/${encodeURIComponent(artistId)}`, {
         headers: NETEASE_HEADERS,
         cache: "no-store",
       }),
-      fetch(`https://music.163.com/api/artist/albums/${encodeURIComponent(artistId)}?limit=12&offset=0`, {
-        headers: NETEASE_HEADERS,
-        cache: "no-store",
-      }),
+      getArtistAlbums(artistId).catch(() => ({ albums: [], nextAlbumOffset: 0 })),
     ]);
     const artistData = (await artistResp.json()) as {
       artist?: Record<string, unknown>;
       hotSongs?: Array<Record<string, unknown>>;
-    };
-    const albumsData = (await albumsResp.json()) as {
-      hotAlbums?: Array<Record<string, unknown>>;
     };
     const a = artistData.artist;
     if (!a) return null;
     const avatar = String(a.picUrl || a.img1v1Url || "").replace(/^http:\/\//i, "https://");
     const aliasArr = Array.isArray(a.alias) ? (a.alias as string[]) : [];
     const hotSongs = (artistData.hotSongs || []).slice(0, 30).map(parseSongItem);
-    const albums: AlbumMeta[] = (albumsData.hotAlbums || []).map((al) => {
-      const pic = String(al.picUrl || "").replace(/^http:\/\//i, "https://");
-      return {
-        id: String(al.id ?? ""),
-        name: String(al.name ?? ""),
-        artistName: String(a.name ?? ""),
-        artistId: String(a.id ?? ""),
-        cover: pic,
-        coverProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
-        publishTime: Number(al.publishTime || 0),
-        size: Number(al.size || 0),
-      };
-    });
+    const { albums, nextAlbumOffset } = page;
     return {
       artist: {
         id: String(a.id ?? artistId),
@@ -247,6 +259,7 @@ export async function getArtistDetail(artistId: string): Promise<ArtistDetailPay
       },
       hotSongs,
       albums,
+      nextAlbumOffset,
     };
   } catch {
     return null;
@@ -273,6 +286,7 @@ export async function getAlbumDetail(albumId: string): Promise<AlbumDetailPayloa
         parsed.cover = pic;
         parsed.coverProxy = `/api/cover-proxy?url=${encodeURIComponent(pic)}`;
       }
+      parsed.albumId ||= String(al.id ?? albumId);
       if (!parsed.album) parsed.album = String(al.name || "");
       return parsed;
     });
@@ -349,7 +363,8 @@ export async function fetchDirectPlayUrl(
   songId: string,
   userCookie?: string,
   quality: "auto" | "standard" = "auto",
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  durationMs = 0
 ): Promise<{ url: string | null; fee: number; previewSeconds?: number }> {
   const cookie = (userCookie || process.env.NETEASE_COOKIE || "").trim();
   const mergedCookie = cookie ? mergeCookieStrings(NETEASE_CLIENT_COOKIE, cookie) : NETEASE_CLIENT_COOKIE;
@@ -382,15 +397,19 @@ export async function fetchDirectPlayUrl(
       const fee = Number(first?.fee ?? -1);
       if (first?.url) {
         const trial = first.freeTrialInfo;
-        if (!trial) return { url: first.url, fee };
-        const seconds = trial.end - trial.start || Math.round(Number(first.time) / 1000);
+        // 部分返回只带实际媒体时长。必须结合曲目时长，避免把短曲误判为试听。
+        const mediaMs = Number(first.time);
+        const clipped = mediaMs > 0 && mediaMs <= 61000 && durationMs > mediaMs + 15000;
+        if (!trial && !clipped) return { url: first.url, fee };
+        const seconds = (trial && trial.end - trial.start) || Math.round(mediaMs / 1000);
         preview ??= { url: first.url, fee, previewSeconds: seconds > 0 ? seconds : -1 };
-        // 高音质请求有时已降为标准试听，重复请求相同音质没有意义。
-        if (first.level === "standard") return preview;
+        // 登录后再显式请求一次标准音质，避免自动降级时遗漏账号可用的音源。
+        if (first.level === "standard" && !cookie) return preview;
       }
       if (level === "standard") return preview ?? { url: null, fee };
     } catch (error) {
-      if (signal?.aborted || level === "standard" && !preview) throw error;
+      if (signal?.aborted && preview) return preview;
+      if (signal?.aborted || (level === "standard" && !preview)) throw error;
     }
   }
   return preview ?? { url: null, fee: -1 };
@@ -402,9 +421,10 @@ export async function resolveAudioUrl(
   _artists = "",
   userCookie?: string,
   quality: "auto" | "standard" = "auto",
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  durationMs = 0
 ): Promise<AudioResolution> {
-  const direct = await fetchDirectPlayUrl(songId, userCookie, quality, signal);
+  const direct = await fetchDirectPlayUrl(songId, userCookie, quality, signal, durationMs);
   if (direct.url) {
     return {
       playable: true,
@@ -430,26 +450,10 @@ export async function resolveAudioUrl(
 // 只在原曲受限时查找同一录音的其他发行版，不放宽现场版、翻唱或混音的匹配。
 export async function findNeteaseEdition(track: Pick<SongMeta, "id" | "name" | "artists" | "duration">,
   cookie?: string, signal = AbortSignal.timeout(4000)) {
-  if (!track.name || !track.artists) return;
-  const normalize = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
-  // QQ 常给歌手附加本地化姓名（如 LiSA (织部里沙)），曲名中的版本标记仍须匹配。
-  const artistName = (name: string) => name.normalize("NFKC").replace(/\s*\([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}·・ ]+\)(?=\s*(?:\/|$))/gu, "");
-  const artists = artistName(track.artists);
-  if (!artists.trim()) return;
-  const list = await searchSongs(track.name + " " + artists, 1, 12, signal);
-  const candidates = list.filter(s => s.id !== track.id &&
-    normalize(s.name) === normalize(track.name) && normalize(artistName(s.artists)) === normalize(artists) &&
-    (!track.duration || Math.abs(s.duration - track.duration) <= 2500))
-    .sort((a,b) => Number(b.playableHint) - Number(a.playableHint));
-  let preview;
-  for (const song of candidates.slice(0, 3)) {
-    if (signal.aborted) break;
-    const audio = await resolveAudioUrl(song.id, "", "", cookie, "auto", signal).catch(() => null);
-    if (!audio?.playable) continue;
-    if (!audio.previewSeconds) return { song, audio };
-    preview ??= { song, audio };
-  }
-  return preview;
+  return findEdition(track,
+    query => searchSongs(query, 1, 30, signal),
+    song => resolveAudioUrl(song.id, "", "", cookie, "auto", signal, song.duration),
+    signal);
 }
 
 /** 网易云 weapi 通用 POST 请求辅助（用于扫码登录与账密登录，返回 JSON 与 Set-Cookie） */

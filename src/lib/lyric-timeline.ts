@@ -1,7 +1,8 @@
-import type { LyricLine } from "@/types/music";
+import type { LyricLine, LyricToken } from "@/types/music";
 import { countMoraWeight } from "./client-utils.ts";
 
 interface KaraUnitModel {
+  beats?: LyricToken["beats"];
   type: "ruby" | "char" | "word" | "space";
   text: string;
   reading?: string;
@@ -16,6 +17,7 @@ export interface PreparedLyricLine extends LyricLine {
   units: KaraUnitModel[];
   totalWeight: number;
   hasWordTiming: boolean;
+  sweepSeconds: number;
 }
 
 export function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
@@ -23,9 +25,10 @@ export function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
   const source = vocal.length ? vocal : rawLyrics;
   const segmentRe = /([A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*)|(\s+)|([\s\S])/gu;
 
-  return source.map((line) => {
+  const prepared = source.map((line) => {
     const tokens = line.tokens.length ? line.tokens : [{ t: line.text }];
     const rawUnits: Array<{
+      beats?: LyricToken["beats"];
       type: KaraUnitModel["type"];
       text: string;
       reading?: string;
@@ -42,7 +45,7 @@ export function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
 
       if (tok.r) {
         const w = countMoraWeight(tok.r);
-        rawUnits.push({ type: "ruby", text: tok.t, reading: tok.r, w, s: tok.s, e: tok.e });
+        rawUnits.push({ type: "ruby", text: tok.t, reading: tok.r, beats: tok.beats, w, s: tok.s, e: tok.e });
         totalW += w;
         continue;
       }
@@ -86,12 +89,54 @@ export function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
       const pStart = acc / safeTotal;
       acc += u.w;
       const pEnd = acc / safeTotal;
-      return { type: u.type, text: u.text, reading: u.reading, pStart, pEnd, s: u.s, e: u.e };
+      return { beats: u.beats, type: u.type, text: u.text, reading: u.reading, pStart, pEnd, s: u.s, e: u.e };
     });
 
-    return { ...line, units, totalWeight: safeTotal, hasWordTiming };
+    return { ...line, units, totalWeight: safeTotal, hasWordTiming, sweepSeconds: 0 };
   });
+
+  // 用相邻短句的中位语速估计 LRC，不让本句后的间奏参与估速。
+  prepared.forEach((line, index) => {
+    if (line.hasWordTiming) {
+      // 保留每个音的起点和停顿，只缩短收尾长音的变色过程。
+      let remaining = 3;
+      for (let i = line.units.length - 1; i >= 0 && remaining; i--) {
+        const unit = line.units[i];
+        if (unit.s == null || unit.e == null || !/[\p{L}\p{N}]/u.test(unit.text)) continue;
+        if (unit.beats?.length) {
+          unit.beats = unit.beats.map(([s, e], j, beats) =>
+            j >= beats.length - remaining ? [s, Math.min(e, s + 0.45)] : [s, e]);
+          remaining = Math.max(0, remaining - unit.beats.length);
+        } else {
+          const weight = (unit.pEnd - unit.pStart) * line.totalWeight;
+          unit.e = Math.min(unit.e, unit.s + Math.max(0.42, weight * 0.23));
+          remaining--;
+        }
+      }
+      return;
+    }
+    const rates: number[] = [];
+    for (let i = Math.max(0, index - 5); i <= index + 5 && i + 1 < prepared.length; i++) {
+      if (i === index || prepared[i].totalWeight < 4) continue;
+      const rate = (prepared[i+1].time - prepared[i].time) / prepared[i].totalWeight;
+      if (rate >= 0.09 && rate <= 0.55) rates.push(rate);
+    }
+    rates.sort((a, b) => a - b);
+    const cadence = rates[Math.floor((rates.length - 1) / 2)] ?? 0.29;
+    const gap = (prepared[index+1]?.time ?? Infinity) - line.time;
+    const estimate = Math.max(0.45, line.totalWeight * Math.min(0.45, cadence));
+    line.sweepSeconds = Math.max(0.04, Math.min(estimate, gap * 0.92,
+      line.duration && line.duration > 0 ? line.duration : Infinity));
+  });
+  return prepared;
 }
+
+export function timedFill(sec: number, start: number, end: number, beats?: LyricToken["beats"]) {
+  const fraction = (s: number, e: number) => Math.min(1, Math.max(0, (sec - s) / Math.max(0.04, e - s)));
+  if (!beats?.length) return fraction(start, end);
+  return beats.reduce((sum, [s, e]) => sum + fraction(s, e), 0) / beats.length;
+}
+
 export function lineIndexAt(lines: { time: number }[], sec: number) {
   let low = 0, high = lines.length;
   while (low < high) {
@@ -108,7 +153,8 @@ export function lineLoop(lines: LyricLine[], index: number, duration: number): P
   if (!line) return null;
   const next = lines.slice(index + 1).find(l => l.time > line.time);
   const end = Math.min(duration, next?.time ?? duration, line.duration ? line.time + line.duration : Infinity);
-  return end > line.time ? { kind: "line", start: line.time, end } : null;
+  const start = Math.max(0, line.time);
+  return end > start ? { kind: "line", start, end } : null;
 }
 
 export function practicePoint(lines: LyricLine[], sec: number, duration: number, edge: "start" | "end") {

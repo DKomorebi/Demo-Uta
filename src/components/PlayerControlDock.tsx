@@ -5,6 +5,7 @@ import { CoverImage } from "./CoverImage";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PracticeControls, type PracticeProps } from "./PracticeControls";
 import {
+  SkipBack, SkipForward, Play, Pause,
   Check,
   Download,
   Heart,
@@ -30,6 +31,7 @@ const modeNames: Record<PlayMode, string> = { list: "列表循环", single: "单
 type DockSubView = "controls" | "queue" | "playlist";
 
 interface PlayerControlDockProps extends PracticeProps {
+  onExpand: () => void;
   open: boolean;
   onToggleOpen: () => void;
   onClose: () => void;
@@ -52,7 +54,7 @@ interface PlayerControlDockProps extends PracticeProps {
 }
 
 export function PlayerControlDock({
-  player, lines, onStep,
+  player, lines, onStep, onExpand,
   open,
   onToggleOpen,
   onClose,
@@ -101,12 +103,7 @@ export function PlayerControlDock({
       restore();
     };
   }, [subView]);
-  const [showMode, setShowMode] = useState(false);
-  useEffect(() => {
-    if (!showMode) return;
-    const timer = window.setTimeout(() => setShowMode(false), 1300);
-    return () => window.clearTimeout(timer);
-  }, [playMode, showMode]);
+  const ModeIcon = { list: Repeat, single: Repeat1, shuffle: Shuffle, once: CircleStop }[playMode];
   const [newPlName, setNewPlName] = useState("");
   const [addedPlId, setAddedPlId] = useState<number | null>(null);
 
@@ -153,13 +150,19 @@ export function PlayerControlDock({
     setNewPlName("");
   };
 
+  const dragStart = useRef(0);
+  function toggleSheet(next: DockSubView) {
+    if (open && subView === next) return onClose();
+    setSubView(next);
+    if (!open) onToggleOpen();
+  }
   const coverTrack = currentTrack ?? playlist[0];
   const coverSrc = getProxiedCoverUrl(coverTrack?.cover) || makeFallbackCover(coverTrack?.name);
   const tab = subView === "controls" ? 0 : subView === "queue" ? 1 : 2;
 
   return (
-    <div ref={rootRef} data-stop-stage-click className="pointer-events-none fixed bottom-[78px] right-5 z-[45] cursor-default md:bottom-[86px] md:right-10">
-      {/* 集成控制面板卡片 */}
+    <div ref={rootRef} data-stop-stage-click className="dock-root pointer-events-none fixed bottom-[78px] right-5 z-[45] cursor-default md:bottom-[86px] md:right-10">
+      {open && <button aria-label="关闭面板" onClick={onClose} className="pointer-events-auto fixed inset-0 bg-black/45 md:hidden" tabIndex={-1} />}
       <div
         ref={panelRef}
         id="player-dock"
@@ -170,6 +173,13 @@ export function PlayerControlDock({
         aria-hidden={!open}
         inert={!open}
       >
+        <button type="button" aria-label="收起面板" className="grid h-8 w-full touch-none place-items-center md:hidden"
+          onClick={onClose} onPointerDown={e => {
+            dragStart.current = e.clientY;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }} onPointerUp={e => { if (e.clientY - dragStart.current > 48) onClose(); }}>
+          <span className="h-1 w-10 rounded-full bg-white/35" />
+        </button>
         {coverTrack && (
           <div className="dock-cover">
             <img key={coverTrack.id} src={coverSrc} alt={coverTrack.name}
@@ -235,7 +245,7 @@ export function PlayerControlDock({
             <div className="dock-actions grid grid-cols-3 gap-2.5">
               <button
                 type="button"
-                onClick={() => { setShowMode(true); onCyclePlayMode(); }}
+                onClick={onCyclePlayMode}
                 aria-label={modeNames[playMode]}
                 title={modeNames[playMode]}
                 className={`flex h-12 items-center justify-center rounded-2xl transition active:scale-95 ${
@@ -244,17 +254,7 @@ export function PlayerControlDock({
                     : "bg-white/[0.18] text-white"
                 }`}
               >
-                {showMode ? (
-                  <span key={playMode} aria-live="polite" className="dock-content text-xs font-medium">{modeNames[playMode]}</span>
-                ) : playMode === "once" ? (
-                  <CircleStop className="dock-icon h-5 w-5" strokeWidth={1.9} />
-                ) : playMode === "single" ? (
-                  <Repeat1 className="h-5 w-5" strokeWidth={1.9} />
-                ) : playMode === "shuffle" ? (
-                  <Shuffle className="h-5 w-5" strokeWidth={1.9} />
-                ) : (
-                  <Repeat className="h-5 w-5" strokeWidth={1.9} />
-                )}
+                <span className="dock-icon" key={playMode}><ModeIcon size={20} strokeWidth={1.9} /></span>
               </button>
 
               <button
@@ -314,7 +314,10 @@ export function PlayerControlDock({
                   <button
                     key={`${song.id}-${idx}`}
                     type="button"
-                    onClick={() => onSelectQueueTrack(song, idx)}
+                    onClick={() => {
+                      onSelectQueueTrack(song, idx);
+                      if (window.matchMedia("(max-width: 767px)").matches) onClose();
+                    }}
                     className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-left transition ${
                       isCur ? "bg-white/[0.15]" : "hover:bg-white/[0.08]"
                     }`}
@@ -396,7 +399,17 @@ export function PlayerControlDock({
       </div>
 
       {/* 右下角圆形触发按钮（打开时变为白色圆底 X，与参考图一致） */}
-      <div className="flex justify-end">
+      <nav aria-label="移动播放控制" className="phone-controls pointer-events-auto relative flex items-center justify-between md:hidden">
+        <button aria-label="播放设置" aria-pressed={open && subView === "controls"} onClick={() => toggleSheet("controls")}><SlidersHorizontal size={21}/></button>
+        <button aria-label="上一曲" onClick={() => onStep(-1)}><SkipBack size={22} fill="currentColor"/></button>
+        <button className="phone-play" disabled={currentTrack ? !player.ready : !playlist.length} aria-label={player.isPlaying ? "暂停" : "播放"}
+          onClick={() => currentTrack ? player.togglePlayPause() : onExpand()}>
+          {player.isPlaying ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
+        </button>
+        <button aria-label="下一曲" onClick={() => onStep(1)}><SkipForward size={22} fill="currentColor"/></button>
+        <button aria-label="打开队列" aria-pressed={open && subView === "queue"} onClick={() => toggleSheet("queue")}><ListMusic size={22}/></button>
+      </nav>
+      <div className="hidden justify-end md:flex">
         <button
           type="button"
           onClick={() => { if (!open) setSubView("controls"); onToggleOpen(); }}

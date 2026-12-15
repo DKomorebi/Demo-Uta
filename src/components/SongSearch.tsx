@@ -7,6 +7,8 @@ import { addSearchHistory, loadSearchHistory, removeSearchHistory, saveSearchHis
 import type { AlbumMeta, ArtistMeta, SongMeta } from "@/types/music";
 import type { CatalogTarget } from "./CatalogModal";
 
+const sections = ["综合", "单曲", "歌手", "专辑"];
+
 interface Props {
   heroSearchInputRef: RefObject<HTMLInputElement | null>;
   heroResultsOpen: boolean;
@@ -20,6 +22,13 @@ interface Props {
 
 export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResultsOpen,
   hasActivePlayback, updateHeroHoverWallpaper, setCatalogTarget, transitionToPlayer, handleEnqueueSong }: Props) {
+  const [section, setSection] = useState(0);
+  const gesture = useRef({ id: -1, x: 0, y: 0, moved: false });
+  const wheelUntil = useRef(0);
+
+  function changeSection(delta: number) {
+    setSection(index => Math.min(sections.length - 1, Math.max(0, index + delta)));
+  }
   const [heroQuery, setHeroQuery] = useState("");
   const [heroResults, setHeroResults] = useState<SongMeta[]>([]);
   const [heroArtists, setHeroArtists] = useState<ArtistMeta[]>([]);
@@ -77,6 +86,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
     if (!kw) return;
     if (saveHistory) rememberKeyword(kw);
     if (!append && targetPage === 1) {
+      setSection(0);
       const hit = resultCacheRef.current.get(kw);
       if (hit) {
         request.current?.abort();
@@ -225,6 +235,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
     const kw = heroQuery.trim();
     if (!kw) return;
     if (searchTimer.current) clearTimeout(searchTimer.current);
+    if (window.matchMedia("(max-width: 767px)").matches) heroSearchInputRef.current?.blur();
     void executeSearch(kw, 1, false, true);
   };
 
@@ -263,6 +274,12 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
     if (searchedKeyword) rememberKeyword(searchedKeyword);
   };
 
+  const resultCount = [
+    heroArtists.length + heroAlbums.length + heroResults.length,
+    heroResults.length,
+    heroArtists.length,
+    heroAlbums.length,
+  ][section];
   const showHistoryPanel = searchFocused && !heroQuery.trim() && !heroResultsOpen && history.length > 0;
 
   return (
@@ -382,26 +399,64 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
 
       {/* 专业音乐软件式多维搜索结果面板：歌手 / 专辑优先 + 单曲 */}
       {heroResultsOpen && (
-        <div className="thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex max-h-[min(54vh,460px)] flex-col gap-2 overflow-hidden rounded-[26px] p-3">
-          <div className="flex items-center px-2">
-            <span className="text-[11px] font-semibold tracking-wider text-white/45">
-              {heroSearching ? "搜索中..." : "搜索结果"}
-            </span>
+        <div className="search-results thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex h-[min(54dvh,460px)] flex-col gap-2 overflow-hidden rounded-[26px] p-3"
+          data-stop-stage-click style={{ touchAction: "pan-y pinch-zoom" }}
+          onPointerDown={e => {
+            if (!e.isPrimary || e.button !== 0) return;
+            gesture.current = { id:e.pointerId, x:e.clientX, y:e.clientY, moved:false };
+          }}
+          onPointerMove={e => {
+            const g = gesture.current;
+            if (g.id !== e.pointerId) return;
+            const dx = Math.abs(e.clientX - g.x), dy = Math.abs(e.clientY - g.y);
+            if (!g.moved && dy > 12 && dy > dx) g.id = -1;
+            else if (!g.moved && dx > 12 && dx > dy * 1.3) {
+              g.moved = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }
+          }}
+          onPointerUp={e => {
+            const g = gesture.current;
+            if (g.id !== e.pointerId) return;
+            g.id = -1;
+            const dx = e.clientX - g.x;
+            if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(e.clientY - g.y) * 1.3) {
+              g.moved = true;
+              changeSection(dx < 0 ? 1 : -1);
+            }
+          }}
+          onPointerCancel={() => { gesture.current.id = -1; }}
+          onClickCapture={e => {
+            if (gesture.current.moved && e.detail) { e.preventDefault(); e.stopPropagation(); }
+          }}
+          onDragStart={e => e.preventDefault()}
+          onWheel={e => {
+            const dx = e.shiftKey ? e.deltaY : e.deltaX;
+            if (Math.abs(dx) < 10 || (!e.shiftKey && Math.abs(dx) <= Math.abs(e.deltaY))) return;
+            const now = performance.now();
+            if (now > wheelUntil.current) changeSection(Math.sign(dx));
+            wheelUntil.current = now + 220;
+          }}>
+          <div role="group" aria-label="搜索分类" className="flex shrink-0 items-center gap-1">
+            {sections.map((label, i) => <button key={label} type="button" aria-pressed={section === i}
+              className="h-9 flex-1 rounded-full text-sm font-medium text-white/60 transition-colors hover:bg-white/10 aria-pressed:bg-white/15 aria-pressed:text-white"
+              onClick={() => setSection(i)}>{label}</button>)}
+            <button type="button" aria-label="关闭结果" className="grid h-9 w-9 place-items-center rounded-full text-white/60 hover:bg-white/10"
+              onClick={() => setHeroResultsOpen(false)}><X size={16} /></button>
           </div>
-
-          <div className="subtle-scroll flex flex-col gap-3 overflow-y-auto px-1 pb-1">
+          <div key={section} style={{ touchAction: "pan-y pinch-zoom" }} className="dock-content subtle-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 pb-1">
             {heroSearching ? (
               <div className="px-3 py-6 text-center text-sm text-white/55">正在搜索…</div>
-            ) : searchError || !(heroArtists.length || heroAlbums.length || heroResults.length) ? (
+            ) : searchError || resultCount === 0 ? (
               <p role="status" className="py-6 text-center text-sm text-white/75">{searchError ? "搜索失败，请重试" : "没有找到匹配的结果"}</p>
             ) : (
               <>
                 {/* 优先展示：匹配的歌手与专辑 */}
-                {(heroArtists.length > 0 || heroAlbums.length > 0) && (
+                {section !== 1 && (heroArtists.length > 0 || heroAlbums.length > 0) && (
                   <div className="flex flex-col gap-2">
-                    {heroArtists.length > 0 && (
-                      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                        {heroArtists.map((ar) => (
+                    {(section === 0 || section === 2) && heroArtists.length > 0 && (
+                      <div className="grid grid-cols-2 gap-2 pb-0.5">
+                        {heroArtists.slice(0, section === 0 ? 2 : undefined).map((ar) => (
                           <button
                             key={ar.id}
                             type="button"
@@ -411,12 +466,12 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                               setHeroResultsOpen(false);
                               setCatalogTarget({ type: "artist", id: ar.id, name: ar.name });
                             }}
-                            className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
+                            className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
                           >
                             <CoverImage
                               cover={ar.avatar} name={ar.name}
                               alt={ar.name}
-                              className="h-10 w-10 rounded-full object-cover"
+                              className="h-10 w-10 shrink-0 rounded-full object-cover"
                             />
                             <div className="min-w-0 max-w-[140px]">
                               <div className="flex min-w-0 items-center gap-1 text-xs font-bold text-white">
@@ -430,9 +485,9 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                       </div>
                     )}
 
-                    {heroAlbums.length > 0 && (
-                      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                        {heroAlbums.map((al) => (
+                    {(section === 0 || section === 3) && heroAlbums.length > 0 && (
+                      <div className="grid grid-cols-2 gap-2 pb-0.5">
+                        {heroAlbums.slice(0, section === 0 ? 2 : undefined).map((al) => (
                           <button
                             key={al.id}
                             type="button"
@@ -442,12 +497,12 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                               setHeroResultsOpen(false);
                               setCatalogTarget({ type: "album", id: al.id, name: al.name });
                             }}
-                            className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
+                            className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
                           >
                             <CoverImage
                               cover={al.cover} name={al.name}
                               alt={al.name}
-                              className="h-10 w-10 rounded-xl object-cover"
+                              className="h-10 w-10 shrink-0 rounded-xl object-cover"
                             />
                             <div className="min-w-0 max-w-[160px]">
                               <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-white">
@@ -466,7 +521,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                   </div>
                 )}
 
-                {/* 单曲列表 */}
+                {(section === 0 || section === 1) && <>
                 <div className="flex flex-col gap-0.5">
                   {heroResults.map((item, idx) => (
                     <div
@@ -533,6 +588,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                     </button>
                   </div>
                 )}
+                </>}
               </>
             )}
           </div>

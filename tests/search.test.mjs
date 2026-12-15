@@ -239,7 +239,7 @@ test("QQ 歌手与专辑详情可解析热门歌曲、专辑和曲目", async t 
             songlist: [{
               mid: "0027oMO61wWi55",
               name: "发如雪",
-              singer: [{ name: "周杰伦" }],
+              singer: [{ mid: "0025NhlN2yWrP4", name: "周杰伦" }],
               album: { mid: "0024bjiL2aocxT", name: "十一月的萧邦" },
               interval: 299,
             }],
@@ -285,6 +285,8 @@ test("QQ 歌手与专辑详情可解析热门歌曲、专辑和曲目", async t 
   assert.equal(artist.artist.name, "周杰伦");
   assert.equal(artist.artist.source, "qq");
   assert.equal(artist.hotSongs[0].id, "qq:0027oMO61wWi55");
+  assert.equal(artist.hotSongs[0].artistLinks[0].id, "qq:0025NhlN2yWrP4");
+  assert.equal(artist.hotSongs[0].albumId, "qq:0024bjiL2aocxT");
   assert.equal(artist.albums[0].id, "qq:0041WVfh2vtlJE");
 
   const album = await getQqAlbumDetail("qq:0041WVfh2vtlJE");
@@ -324,4 +326,37 @@ test("网易云搜索请求失败时抛出错误，limit 为 0 不请求上游",
   assert.equal(mock.mock.callCount(), 1);
   assert.deepEqual(await searchSongs("Lemon", 1, 0), []);
   assert.equal(mock.mock.callCount(), 1);
+});
+
+test("歌手专辑分页遵循平台游标，网易云合唱保留独立歌手与专辑入口", async t => {
+  const { getArtistDetail, getArtistAlbums } = await import("../src/lib/netease.ts");
+  const { getQqArtistAlbums } = await import("../src/lib/qqmusic.ts");
+  t.mock.method(globalThis, "fetch", async input => {
+    const url = new URL(input);
+    if (url.pathname.includes("/v1/artist/")) {
+      return Response.json({ artist: { id: 8 }, hotSongs: [{
+        id: 1, ar: [{ id: 8, name: "A" }, { id: 9, name: "B" }], al: { id: 33, name: "Live" },
+      }] });
+    }
+    if (url.hostname === "music.163.com") {
+      const offset = Number(url.searchParams.get("offset"));
+      const count = Math.min(13 - offset, Number(url.searchParams.get("limit")));
+      return Response.json({ hotAlbums: Array.from({ length: count }, (_, i) => ({ id: offset + i + 1 })), more: offset + count < 13 });
+    }
+    const start = Number(url.searchParams.get("begin"));
+    const count = Math.min(43 - start, Number(url.searchParams.get("num")));
+    return Response.json({ data: { total: 43, list: Array.from({ length: count }, (_, i) => ({ albumMID: String(start + i + 1) })) } });
+  });
+  const first = await getArtistDetail("8");
+  assert.deepEqual(first.hotSongs[0].artistLinks, [{id: "8", name: "A"}, {id: "9", name: "B"}]);
+  assert.equal(first.hotSongs[0].albumId, "33");
+  assert.equal(first.nextAlbumOffset, 12);
+  const last = await getArtistAlbums("8", first.nextAlbumOffset, 30);
+  assert.equal(last.albums[0].id, "13");
+  assert.equal(last.nextAlbumOffset, null);
+  const middle = await getQqArtistAlbums("qq:abc", 12, 30);
+  assert.equal(middle.nextAlbumOffset, 42);
+  const end = await getQqArtistAlbums("qq:abc", middle.nextAlbumOffset, 30);
+  assert.equal(end.albums[0].id, "qq:43");
+  assert.equal(end.nextAlbumOffset, null);
 });

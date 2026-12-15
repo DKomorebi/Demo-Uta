@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import gsap from "gsap";
-import { lineIndexAt, type PreparedLyricLine } from "@/lib/lyric-timeline";
+import { timedFill, lineIndexAt, type PreparedLyricLine } from "@/lib/lyric-timeline";
 import type { AudioPlayer } from "./useAudioPlayer";
 
 export function useLyricTimeline(
@@ -101,14 +101,13 @@ export function useLyricTimeline(
     [scrollReelTo]
   );
 
-  const handleLyricsWheel = useCallback(
-    (e: React.WheelEvent<HTMLElement>) => {
+  const browseBy = useCallback(
+    (deltaY: number) => {
       const reel = lyricsReelRef.current;
       const viewport = lyricsViewportRef.current;
       const lines = reelLineRefs.current;
       if (!reel || !viewport || !lines.length || audioUnavailable) return;
 
-      e.stopPropagation();
       const vpH = viewport.clientHeight || window.innerHeight * 0.68;
       const maxScrollY = vpH * 0.42;
       const lastEl = lines[lines.length - 1];
@@ -132,7 +131,7 @@ export function useLyricTimeline(
         });
       }
 
-      const nextY = Math.max(minScrollY, Math.min(maxScrollY, manualBrowseRef.current.currentY - e.deltaY * 0.92));
+      const nextY = Math.max(minScrollY, Math.min(maxScrollY, manualBrowseRef.current.currentY - deltaY * 0.92));
       manualBrowseRef.current.currentY = nextY;
       gsap.to(reel, { y: nextY, duration: 0.28, ease: "power2.out", overwrite: "auto" });
 
@@ -145,6 +144,11 @@ export function useLyricTimeline(
     },
     [audioUnavailable, exitManualBrowse]
   );
+
+  function handleLyricsWheel(e: React.WheelEvent<HTMLElement>) {
+    e.stopPropagation();
+    browseBy(e.deltaY);
+  }
 
   const updateKtvSweep = useCallback((curSec: number, lineIdx: number) => {
     const lines = lyricsRef.current;
@@ -159,9 +163,10 @@ export function useLyricTimeline(
         if (!span) return;
         const s = u.s ?? item.time;
         const e = u.e ?? s + 0.25;
-        const localP = Math.min(1, Math.max(0, (curSec - s) / Math.max(0.04, e - s)));
+        const localP = timedFill(curSec, s, e, u.beats);
         span.style.setProperty("--fill", `${(localP * 100).toFixed(1)}%`);
-        const singing = u.type !== "space" && localP > 0.02 && localP < 0.98;
+        const singing = u.type !== "space" && localP > 0.02 && localP < 0.98 &&
+          (!u.beats || u.beats.some(([start, end]) => curSec >= start && curSec < end));
         if (singing !== span.classList.contains("is-singing")) {
           span.classList.toggle("is-singing", singing);
         }
@@ -169,16 +174,9 @@ export function useLyricTimeline(
       return;
     }
 
-    // 2. 无 YRC 时：结合行时长与音拍权重估算实际演唱区间
-    const nextLine = lines[lineIdx + 1];
-    const rawSpan =
-      item.duration && item.duration > 0.4
-        ? item.duration
-        : nextLine
-        ? Math.max(0.45, nextLine.time - item.time)
-        : Math.min(7.5, Math.max(2.5, durationRef.current - item.time));
-    const estimatedSingSec = Math.max(1.1, item.totalWeight * 0.27);
-    const vocalSpan = Math.max(0.55, Math.min(rawSpan * 0.92, Math.max(estimatedSingSec, rawSpan * 0.62)));
+    // 逐行歌词的收尾速度与间奏长度无关。
+    const remaining = durationRef.current - item.time;
+    const vocalSpan = remaining > 0 ? Math.min(item.sweepSeconds, remaining) : item.sweepSeconds;
     const lineProgress = Math.min(1, Math.max(0, (curSec - item.time) / vocalSpan));
 
     item.units.forEach((u, idx) => {
@@ -241,5 +239,5 @@ export function useLyricTimeline(
     return () => cancelAnimationFrame(frame);
   }, [isPlaying, getCurrentSec, syncLyricsFrame, isDraggingRef]);
   return { lyricsViewportRef, lyricsReelRef, reelLineRefs, unitSpanRefs, activeLyricIdx,
-    activeLyricIdxRef, scrollReelTo, syncLyricsFrame, handleLyricsWheel, exitManualBrowse, isBrowsingLyrics };
+    activeLyricIdxRef, scrollReelTo, syncLyricsFrame, browseBy, handleLyricsWheel, exitManualBrowse, isBrowsingLyrics };
 }

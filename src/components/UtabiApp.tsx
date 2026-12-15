@@ -71,6 +71,8 @@ export function UtabiApp() {
   const reduceMotionRef = useRef(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
+  const miniPlayerStart = useRef(0);
+  const lyricTouch = useRef<number | null>(null);
   const swipe = useRef({ id: -1, x: 0, y: 0, axis: "", dragged: false });
 
   // 精选曲单与多维搜索状态
@@ -261,7 +263,7 @@ export function UtabiApp() {
   // 首页歌曲栏顺延与首位高亮入场动效（当前歌曲置顶，其余向后顺延）
   useGSAP(
     () => {
-      if (!heroCarouselRef.current || !hasActivePlayback || reduceMotionRef.current) return;
+      if (window.matchMedia("(max-width: 767px)").matches || !heroCarouselRef.current || !hasActivePlayback || reduceMotionRef.current) return;
       const cards = Array.from(heroCarouselRef.current.children) as HTMLElement[];
       if (!cards.length) return;
       gsap.fromTo(
@@ -518,6 +520,9 @@ export function UtabiApp() {
       if (transitioningRef.current || dockOpen || drawerOpen || authModalOpen || syncModalOpen || catalogTarget ||
         (view === "hero" && heroResultsOpen) ||
         (e.target as Element).closest("[data-stop-stage-click],input,textarea")) return;
+      lyricTouch.current = view === "player" && e.pointerType === "touch" &&
+        window.matchMedia("(max-width: 767px)").matches &&
+        (e.target as Element).closest(".lyrics-reel-mask") && preparedLyrics.length ? e.clientY : null;
       swipe.current.id = e.pointerId;
     },
     onPointerMove(e: React.PointerEvent<HTMLElement>) {
@@ -530,6 +535,11 @@ export function UtabiApp() {
         state.axis = dx > Math.abs(dy) ? "x" : "y";
         state.dragged = true;
         e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      if (state.axis === "y" && lyricTouch.current !== null) {
+        timeline.browseBy(lyricTouch.current - e.clientY);
+        lyricTouch.current = e.clientY;
+        return;
       }
       if (view !== "player" || state.axis !== "y" || reduceMotionRef.current) return;
       const pull = Math.max(0, Math.min(280, dy));
@@ -553,6 +563,7 @@ export function UtabiApp() {
           else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
         }
       } else if (state.axis === "y") {
+        if (lyricTouch.current !== null) return;
         if (vertical && dy >= 105) transitionBackToHero();
         else resetPull();
       } else if (Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.35) {
@@ -735,12 +746,14 @@ export function UtabiApp() {
       {/* ==================== 第一幕：Demo-Uta 极致纯净全屏 Hero 选歌页（3 等分线构图） ==================== */}
       <section
         ref={heroStageRef}
+        data-search-open={heroResultsOpen}
         {...stageGestures}
         style={{ touchAction: heroResultsOpen ? "auto" : "pan-x pinch-zoom" }}
         className="fixed inset-0 z-10 flex flex-col items-center justify-between px-5 pb-[14vh] pt-[24vh] md:px-14"
         aria-label="选歌首页"
       >
         {account}
+        <h1 className="phone-title md:hidden">Demo-Uta</h1>
         <SongSearch heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
           setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback}
           updateHeroHoverWallpaper={updateHeroHoverWallpaper} setCatalogTarget={setCatalogTarget}
@@ -748,7 +761,8 @@ export function UtabiApp() {
         />
 
         {/* 下三分之一线：PS5 横向高清专辑封面流（播放时当前曲目置顶首位高亮+声波律动，其余后移淡出） */}
-        <div className="hero-anim-in flex w-full max-w-[1280px] flex-col items-center">
+        <div className="hero-anim-in phone-picks flex w-full max-w-[1280px] flex-col items-center">
+          <h2 className="mb-3 self-start text-base font-semibold tracking-wide text-white/85 md:hidden">精选歌曲</h2>
           <div
             ref={heroCarouselRef}
             className="no-scrollbar flex w-full items-center justify-start gap-4 overflow-x-auto px-6 py-6 md:justify-center md:gap-5"
@@ -792,6 +806,10 @@ export function UtabiApp() {
                     alt={song.name}
                     className="block h-full w-full object-cover"
                   />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1 text-left md:hidden">
+                    <span className="truncate text-[15px] font-semibold">{song.name}</span>
+                    <span className="truncate text-xs text-white/55">{song.artists}</span>
+                  </span>
                   {isNowPlayingCard && (
                     <span
                       aria-hidden="true"
@@ -855,15 +873,26 @@ export function UtabiApp() {
               <ChevronLeft className="h-6 w-6" strokeWidth={1.85} />
             </button>
 
-            <header ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,calc(100vw-164px))] flex-col gap-1 pointer-events-none">
+            <header data-stop-stage-click ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,calc(100vw-164px))] flex-col gap-1 pointer-events-auto">
               <h2 className="truncate text-[clamp(1.45rem,2.2vw,2.05rem)] font-extrabold leading-tight tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
                 {currentTrack?.name || ""}
               </h2>
-              <p className="truncate text-base font-medium text-white/75">
-                {currentTrack?.artists || ""}
+              <p className="no-scrollbar overflow-x-auto whitespace-nowrap text-base font-medium text-white/75">
+                {currentTrack?.artistLinks?.length ? currentTrack.artistLinks.map(({ id, name }, i) => (
+                  <span key={id + i}>
+                    {i > 0 && " / "}
+                    {id ? <button type="button" className="hover:text-white transition hover:brightness-125 hover:drop-shadow-[0_0_8px_currentColor] focus-visible:text-white"
+                      onClick={() => setCatalogTarget({ type: "artist", id, name })}>{name}</button> : name}
+                  </span>
+                )) : currentTrack?.artists}
               </p>
               <p className="truncate text-sm font-semibold tracking-[0.02em]" style={{ color: "var(--accent-lit)" }}>
-                {currentTrack?.album || ""}
+                {currentTrack?.albumId ? (
+                  <button type="button" className="block max-w-full truncate transition hover:brightness-125 hover:drop-shadow-[0_0_8px_currentColor] focus-visible:text-white"
+                    onClick={() => setCatalogTarget({ type: "album", id: currentTrack.albumId!, name: currentTrack.album })}>
+                    {currentTrack.album}
+                  </button>
+                ) : currentTrack?.album}
               </p>
             </header>
           </div>
@@ -879,13 +908,17 @@ export function UtabiApp() {
           onBind={() => user ? setSyncModalOpen(true) : setAuthModalOpen(true)}
           onSeek={index => {
             if (player.loop?.kind === "line") player.setLoop(lineLoop(preparedLyrics, index, durationRef.current));
-            seekToSec(preparedLyrics[index].time);
+            seekToSec(Math.max(0, preparedLyrics[index].time));
             if (!isPlaying) void startPlayback(false);
           }}
         />
       </main>
 
       <PlayerControlDock
+        onExpand={() => {
+          if (currentTrack) showPlayer(currentTrack);
+          else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
+        }}
         player={player}
         lines={preparedLyrics}
         onStep={delta => {
@@ -919,16 +952,29 @@ export function UtabiApp() {
       {/* 全局底部极简可拖动进度条：在播放页常驻，返回首页后只要有歌曲播放依然保持显示 */}
       <footer
         data-stop-stage-click
-        className={`fixed bottom-0 left-0 right-0 z-[35] flex w-full flex-col gap-2 px-6 pb-6 pt-2 cursor-default transition-opacity duration-300 md:px-16 md:pb-8 ${
+        className={`progress-footer fixed bottom-0 left-0 right-0 z-[35] flex w-full flex-col gap-2 px-6 pb-6 pt-2 cursor-default transition-opacity duration-300 md:px-16 md:pb-8 ${
           view === "player" || hasActivePlayback
             ? "opacity-100 pointer-events-auto"
             : "opacity-0 pointer-events-none"
         }`}
       >
         <div className="flex min-w-0 items-center justify-between gap-4 text-sm text-white/45 pointer-events-none">
-          <span className="min-w-0 truncate tracking-[0.04em]">
+          <span className="min-w-0 truncate tracking-[0.04em] max-md:hidden">
             {view === "hero" && currentTrack ? `${currentTrack.name} · ${currentTrack.artists}` : statusHint}
           </span>
+          <button className="pointer-events-auto flex min-w-0 flex-1 touch-none items-center gap-2 py-1 text-left text-xs text-white/85 md:hidden"
+            onPointerDown={e => {
+              miniPlayerStart.current = e.clientY;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerUp={e => {
+              if (currentTrack && miniPlayerStart.current - e.clientY > 36) showPlayer(currentTrack);
+            }}
+            disabled={view !== "hero" || !currentTrack}
+            onClick={() => currentTrack && showPlayer(currentTrack)}>
+            {view === "hero" && currentTrack && <CoverImage cover={currentTrack.cover} name={currentTrack.name} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />}
+            <span className="truncate">{view === "hero" && currentTrack ? currentTrack.name + " · " + currentTrack.artists : statusHint}</span>
+          </button>
           <span ref={clockRef} className="shrink-0 tracking-[0.04em]">
             0:00 / 0:00
           </span>

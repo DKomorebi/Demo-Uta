@@ -30,9 +30,33 @@ const JUKUJIKUN_OVERRIDES: Array<[string, string]> = [
   ["居場所", "いばしょ"],
   ["行方", "ゆくえ"],
   ["運命", "うんめい"],
+  ["一昨日", "おととい"], ["明後日", "あさって"], ["今朝", "けさ"],
+  ["今夜", "こんや"], ["真夜中", "まよなか"], ["明け方", "あけがた"],
+  ["木漏れ日", "こもれび"], ["木洩れ日", "こもれび"], ["陽だまり", "ひだまり"],
+  ["微笑み", "ほほえみ"], ["眼差し", "まなざし"], ["溜息", "ためいき"],
+  ["溜め息", "ためいき"], ["星屑", "ほしくず"], ["夜空", "よぞら"],
+  ["夕暮れ", "ゆうぐれ"], ["夕陽", "ゆうひ"], ["朝陽", "あさひ"],
+  ["青空", "あおぞら"], ["黄昏", "たそがれ"], ["刹那", "せつな"],
+  ["儚い", "はかない"], ["眩しい", "まぶしい"], ["愛しい", "いとしい"],
+  ["独り", "ひとり"], ["永遠", "えいえん"], ["涙雨", "なみだあめ"],
+  ["紫陽花", "あじさい"], ["向日葵", "ひまわり"], ["海月", "くらげ"],
+  ["流星群", "りゅうせいぐん"], ["七夕", "たなばた"], ["花火", "はなび"],
+  ["迷子", "まいご"], ["言霊", "ことだま"], ["泡沫", "うたかた"],
+  ["彼方", "かなた"], ["何処", "どこ"], ["何故", "なぜ"], ["何時か", "いつか"],
 ];
 
-const KANJI_RE = /[\u4e00-\u9fff々〆ヵヶ]/;
+const readings = new Map(JUKUJIKUN_OVERRIDES);
+const maxWordLength = Math.max(...Array.from(readings.keys(), word => word.length));
+const unknownReadings = new Map(Object.entries({
+  瞳: "ひとみ", 絆: "きずな", 雫: "しずく", 嘘: "うそ", 噓: "うそ", 唄: "うた",
+  夢: "ゆめ", 涙: "なみだ", 泪: "なみだ", 棘: "とげ", 翼: "つばさ", 虹: "にじ",
+  祈: "いの", 繋: "つな", 繫: "つな", 逢: "あ", 溢: "あふ", 滲: "にじ",
+  儚: "はかな", 眩: "まぶ", 彷徨: "さまよ", 囁: "ささや",
+  瞼: "まぶた", 頬: "ほお", 頰: "ほお", 蕾: "つぼみ", 鎖: "くさり",
+  櫻: "さくら", 靑: "あお", 戀: "こい", 髙: "たか", 神: "かみ", 羽: "はね",
+}));
+
+const KANJI_RE = /[\u3400-\u9fff\uf900-\ufaff々〆ヵヶ]/;
 const globalForKuromoji = globalThis as unknown as {
   kuromojiPromise?: Promise<KuromojiTokenizer>;
 };
@@ -112,7 +136,7 @@ function alignFurigana(surface: string, readingHira: string): LyricToken[] {
   const midRead = readingHira.slice(prefixLen, readingHira.length - suffixLen);
 
   if (midSurf && midRead) {
-    const parts = midSurf.match(/[\u4e00-\u9fff々〆ヵヶ]+|[^\u4e00-\u9fff々〆ヵヶ]+/g) || [midSurf];
+    const parts = midSurf.match(/[\u3400-\u9fff\uf900-\ufaff々〆ヵヶ]+|[^\u3400-\u9fff\uf900-\ufaff々〆ヵヶ]+/g) || [midSurf];
     if (parts.length > 1) {
       const patternParts: string[] = [];
       const kanjiIdxs = new Set<number>();
@@ -173,39 +197,32 @@ export function annotateLine(tokenizer: KuromojiTokenizer | null, text: string):
   const annotated: LyricToken[] = [];
   let i = 0;
   while (i < rawTokens.length) {
-    let matched: [string, string, number] | null = null;
-    if (i + 1 < rawTokens.length) {
-      const pair = rawTokens[i].surface_form + rawTokens[i + 1].surface_form;
-      for (const [w, r] of JUKUJIKUN_OVERRIDES) {
-        if (pair === w) {
-          matched = [w, r, 2];
-          break;
-        }
-      }
+    // 跨分词边界取最长匹配，保留原文中的送假名。
+    let matchEnd = i;
+    let matchTokens: LyricToken[] = [];
+    let word = "";
+    for (let j = i; j < rawTokens.length; j++) {
+      word += rawTokens[j].surface_form;
+      if (word.length > maxWordLength) break;
+      const reading = readings.get(word);
+      if (!reading) continue;
+      matchEnd = j + 1;
+      matchTokens = alignFurigana(word, reading);
     }
-    if (!matched) {
-      const single = rawTokens[i].surface_form;
-      for (const [w, r] of JUKUJIKUN_OVERRIDES) {
-        if (single === w) {
-          matched = [w, r, 1];
-          break;
-        }
-      }
-    }
-
-    if (matched) {
-      annotated.push({ t: matched[0], r: matched[1] });
-      i += matched[2];
+    if (matchEnd > i) {
+      annotated.push(...matchTokens);
+      i = matchEnd;
       continue;
     }
-
     const tok = rawTokens[i++];
     const surf = tok.surface_form;
     const read = tok.reading && tok.reading !== "*" ? kataToHira(tok.reading) : "";
     if (containsKanji(surf) && read) {
       annotated.push(...alignFurigana(surf, read));
     } else {
-      annotated.push({ t: surf });
+      const fallback = unknownReadings.get(surf);
+      if (fallback) annotated.push({ t: surf, r: fallback });
+      else annotated.push({ t: surf });
     }
   }
 

@@ -91,8 +91,48 @@ export function CatalogModal({
     { dependencies: [Boolean(target)], scope: rootRef }
   );
 
+  const albumRequest = useRef<AbortController | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [albumStatus, setAlbumStatus] = useState<"idle" | "loading" | "error">("idle");
+
+  async function showAllAlbums() {
+    if (!artistData || albumRequest.current) return;
+    setExpanded(true);
+    const request = new AbortController();
+    albumRequest.current = request;
+    setAlbumStatus("loading");
+    const albums = new Map(artistData.albums.map(album => [album.id, album]));
+    let offset = artistData.nextAlbumOffset;
+    try {
+      while (offset != null) {
+        const response = await fetch(
+          `/api/artist/${encodeURIComponent(artistData.artist.id)}?offset=${offset}`,
+          { signal: request.signal }
+        );
+        if (!response.ok) throw new Error("Album request failed");
+        const page: Pick<ArtistDetailPayload, "albums" | "nextAlbumOffset"> = await response.json();
+        if (request.signal.aborted) return;
+        const previousSize = albums.size;
+        for (const album of page.albums) albums.set(album.id, album);
+        const next = page.nextAlbumOffset;
+        if (next != null && (next <= offset || albums.size === previousSize)) {
+          throw new Error("Album pagination stalled");
+        }
+        offset = next;
+        setArtistData({ ...artistData, albums: Array.from(albums.values()), nextAlbumOffset: offset });
+      }
+      setAlbumStatus("idle");
+    } catch {
+      if (!request.signal.aborted) setAlbumStatus("error");
+    } finally {
+      if (albumRequest.current === request) albumRequest.current = null;
+    }
+  }
+
   useEffect(() => {
     if (!target) return;
+    setExpanded(false);
+    setAlbumStatus("idle");
     let alive = true;
     setLoading(true);
     setLoadFailed(false);
@@ -129,6 +169,8 @@ export function CatalogModal({
 
     return () => {
       alive = false;
+      albumRequest.current?.abort();
+      albumRequest.current = null;
     };
   }, [target, reloadKey]);
 
@@ -237,11 +279,11 @@ export function CatalogModal({
               </div>
 
               {/* 专辑列表 */}
-              {artistData.albums.length > 0 && (
+              {(artistData.albums.length > 0 || artistData.nextAlbumOffset != null) && (
                 <section className="flex flex-col gap-3">
                   <h3 className="text-sm font-bold text-white/90">专辑</h3>
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-                    {artistData.albums.map((al) => (
+                    {artistData.albums.slice(0, expanded ? undefined : 12).map((al) => (
                       <button
                         key={al.id}
                         type="button"
@@ -253,22 +295,31 @@ export function CatalogModal({
                             fromArtist: { id: artistData.artist.id, name: artistData.artist.name },
                           })
                         }
-                        className="group flex flex-col gap-2 rounded-2xl p-2 text-left transition hover:bg-white/[0.07]"
+                        title={al.name}
+                        className="group flex min-w-0 flex-col gap-2 rounded-2xl p-2 text-left transition hover:bg-white/[0.07]"
                       >
                         <div className="aspect-square w-full overflow-hidden rounded-xl border border-white/10 bg-white/5">
                           <CoverImage
-                            cover={al.cover} name={al.name}
+                            loading="lazy" cover={al.cover} name={al.name}
                             alt={al.name}
                             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                           />
                         </div>
-                        <div className="min-w-0">
+                        <div className="w-full min-w-0">
                           <div className="truncate text-xs font-semibold text-white">{al.name}</div>
                           <div className="truncate text-[11px] text-white/50">{formatYear(al.publishTime)}</div>
                         </div>
                       </button>
                     ))}
                   </div>
+                  {(artistData.nextAlbumOffset != null || artistData.albums.length > 12) && (
+                    <button type="button" disabled={albumStatus === "loading"}
+                      onClick={() => expanded && artistData.nextAlbumOffset == null ? setExpanded(false) : void showAllAlbums()}
+                      className="mx-auto block rounded-full bg-white/10 px-5 py-2 text-sm text-white/85 transition hover:bg-white/20 disabled:opacity-60">
+                      {albumStatus === "loading" ? "正在加载专辑…" : albumStatus === "error" || artistData.nextAlbumOffset === 0
+                        ? "重试加载专辑" : expanded ? "收起专辑" : "显示更多"}
+                    </button>
+                  )}
                 </section>
               )}
 

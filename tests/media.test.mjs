@@ -121,3 +121,53 @@ test("选择同歌手同录音的完整专辑版，排除原曲、现场版、�
   assert.equal(best.song.id,"6");
   assert.equal(calls,2);
 });
+
+test("已绑定时自动降为标准试听仍显式检查该账号的标准音质", async t => {
+  const { resolveAudioUrl } = await import("../src/lib/netease.ts");
+  const replies = [{url:"sample", level:"standard", freeTrialInfo:{start:0,end:30}}, {url:"full", time:240000}];
+  t.mock.method(global, "fetch", async (_, options) => {
+    assert.match(options.headers.Cookie, /MUSIC_U=bound/);
+    return Response.json({data:[replies.shift()]});
+  });
+  const audio = await resolveAudioUrl("1","","","MUSIC_U=bound","auto",undefined,240000);
+  assert.equal(audio.rawCdnUrl, "full");
+  assert.equal(audio.previewSeconds, undefined);
+});
+
+test("没有试听标记时比较实际时长，避免把完整短曲识别为片段", async t => {
+  const { resolveAudioUrl } = await import("../src/lib/netease.ts");
+  t.mock.method(global, "fetch", async () => Response.json({data:[{url:"sample", time:30040,level:"standard"}]}));
+  const get = ms => resolveAudioUrl("1","","",undefined,"auto",undefined,ms);
+  assert.equal((await get(240000)).previewSeconds,30);
+  assert.equal((await get(30000)).previewSeconds,undefined);
+});
+
+test("同录音候选去重，不因前三个发行版均为试听而遗漏完整版本", async () => {
+  const { findEdition } = await import("../src/lib/recording.ts");
+  const track = {id:"1",name:"LOSER",artists:"米津玄師",duration:240000};
+  const calls = [];
+  const result = await findEdition(track, async () => ["1","2","2","3","4","5"].map(id=>({...track,id})),
+    async song => {
+      calls.push(song.id);
+      return {playable:true,previewSeconds:song.id==="5"?undefined:30};
+    }, new AbortController().signal);
+  assert.deepEqual(calls, ["2","3","4","5"]);
+  assert.equal(result.song.id, "5");
+});
+
+test("QQ 绑定账号查找同录音，忽略现场版，保留平台标识", async t => {
+  const { findQqEdition } = await import("../src/lib/qqmusic.ts");
+  t.mock.method(global,"fetch",async (_,options) => {
+    assert.match(options.headers.Cookie,/test-key/);
+    const body = JSON.parse(options.body);
+    if(body.req_1) return Response.json({req_1:{code:0,data:{body:{song:{list:[
+      {mid:"live",name:"死神 (Live)",singer:[{name:"米津玄師"}],interval:180},
+      {mid:"orig",name:"死神",singer:[{name:"米津玄師"}],interval:180},
+    ]}}}}});
+    return Response.json({req_0:{data:{midurlinfo:[{purl:"M500orig.mp3",songmid:"orig"}]}}});
+  });
+  const item = await findQqEdition({id:"1",name:"死神",artists:"米津玄師",duration:180000},
+    "uin=123; qqmusic_key=test-key",new AbortController().signal);
+  assert.equal(item?.song.id,"qq:orig");
+  assert.equal(item?.audio.playable,true);
+});

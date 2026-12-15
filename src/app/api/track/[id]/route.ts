@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { findNeteaseEdition, getSongDetail } from "@/lib/netease";
+import { findQqEdition } from "@/lib/qqmusic";
 import { providers, parseTrackId } from "@/lib/providers";
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -20,23 +21,45 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       where: { userId: user.id }, select: { platform: true, cookie: true },
     }) : [];
     const cookie = (platform: string) => accounts.find(a => a.platform === platform)?.cookie;
+    function previewHint() {
+      if (!user) return "请登录并绑定音乐平台";
+      if (!cookie("netease")) return "请绑定网易云账号";
+      return "网易云仅提供试听，请检查绑定和曲目权限";
+    }
     const standard = key.platform === "netease" && params.get("quality") === "standard";
     const [audio, detail] = await Promise.all([
-      providers[key.platform].audio(key.id, cookie(key.platform), standard ? "standard" : "auto"),
+      providers[key.platform].audio(key.id, cookie(key.platform), standard ? "standard" : "auto", fallback.duration,
+        AbortSignal.any([request.signal, AbortSignal.timeout(14000)])),
       key.platform === "netease" && !standard ? getSongDetail(key.id, AbortSignal.timeout(3500)).catch(() => null) : null,
     ]);
-    const qqFallback = key.platform === "qq" && !audio.playable && params.has("name");
-    if (!standard && (qqFallback || audio.previewSeconds)) {
-      const alt = await findNeteaseEdition(detail || fallback, cookie("netease"),
-        AbortSignal.any([request.signal, AbortSignal.timeout(4000)])).catch(() => null);
-      if (alt && (!alt.audio.previewSeconds || !audio.playable)) {
+    const track = detail || fallback;
+    if (!standard && (!audio.playable || audio.previewSeconds) && track.name && track.artists) {
+      const stop = new AbortController();
+      const signal = AbortSignal.any([request.signal, stop.signal, AbortSignal.timeout(5000)]);
+      const qqCookie = cookie("qq");
+      const netease = findNeteaseEdition(track, cookie("netease"), signal).catch(() => null);
+      const candidates = [netease];
+      if (qqCookie && track.duration > 0) {
+        candidates.push(findQqEdition(track, qqCookie, signal).catch(() => null));
+      }
+      // 有完整音源就停止其他查询，慢平台不阻塞播放。
+      const complete = await Promise.any(candidates.map(async task => {
+        const match = await task;
+        if (!match || match.audio.previewSeconds) throw new Error("No full recording");
+        return match;
+      })).catch(() => null);
+      stop.abort();
+      const alt = complete ?? (!audio.playable ? await netease : null);
+      if (alt) {
+        const platform = alt.song.source === "qq" ? "QQ 音乐" : "网易云";
         return Response.json({
-          track: detail || (qqFallback ? { ...alt.song, id } : fallback), lyricsId: alt.song.id,
-          audio: { ...alt.audio, isFallback: true, message: "播放网易云版本 · " + (alt.song.album || alt.song.name) },
+          track: detail || { ...alt.song, id }, lyricsId: alt.song.id,
+          audio: { ...alt.audio, isFallback: true, message: alt.audio.previewSeconds ? previewHint() : "播放" + platform + "版本 · " + (alt.song.album || alt.song.name) },
         });
       }
     }
-    return Response.json({ track: detail || fallback, audio, lyricsId: id });
+    if (audio.previewSeconds) audio.message = previewHint();
+    return Response.json({ track, audio, lyricsId: id });
   } catch {
     return Response.json({ message: "曲目解析失败" }, { status: 502 });
   }
