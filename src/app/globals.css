@@ -260,20 +260,8 @@ nextjs-portal,
   transform: translateY(0) scale(1);
   transition: opacity 220ms ease, transform 320ms var(--ease-cinema);
 }
-/* 封面占用剩余高度，控制行保持固定尺寸。 */
-.dock-cover {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  aspect-ratio: 1;
-  min-height: 76px;
-}
-.dock-cover img {
-  min-width: 0;
-  background: rgba(255,255,255,.06);
-  box-shadow: 0 14px 32px rgba(0,0,0,.4);
-  animation: dock-art 360ms var(--ease-cinema);
-}
+.dock-track img { animation: dock-art 360ms var(--ease-cinema); }
+.dock-body { display: flex; flex-direction: column; }
 .dock-content { animation: dock-in 260ms var(--ease-cinema); }
 .dock-icon { display: grid; animation: dock-icon 230ms var(--ease-cinema); }
 .player-dock :is(button, a, select) {
@@ -355,19 +343,44 @@ nextjs-portal,
   .dock-actions { margin-bottom: 4px; }
 }
 
+.dock-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 44px;
+  border-radius: 14px;
+  color: rgba(255,255,255,.78);
+}
+.dock-adjustments .dock-action { border-radius: 10px; }
+.dock-action[aria-disabled="true"] { opacity: .4; }
+@media (hover: hover) {
+  .dock-action:is(button:enabled, a):hover {
+    background-color: rgba(255,255,255,.08);
+    color: white;
+  }
+}
+.dock-controls .dock-action:is([aria-pressed="true"], [data-active="true"]) {
+  color: var(--accent-lit);
+  background-color: color-mix(in srgb, var(--accent-lit) 10%, transparent);
+}
+.player-dock .dock-action:focus-visible {
+  outline: 2px solid var(--accent-lit);
+  outline-offset: -2px;
+}
+
 /* 固定触控区域，只让内部轨道形变，拖动时不会改变音量的坐标映射。 */
 .dock-volume {
   display: flex;
   align-items: center;
   column-gap: 10px;
   padding: 0 12px 0 4px;
-  border-radius: 14px;
-  background: rgba(255,255,255,.05);
+  border-radius: 10px;
   color: rgba(255,255,255,.78);
   transition: background-color 240ms ease, color 180ms ease;
 }
 .dock-volume:has(input[data-dragging]), .dock-volume:focus-within {
-  background: rgba(255,255,255,.095);
+  background: rgba(255,255,255,.05);
   color: white;
 }
 .volume-range {
@@ -518,9 +531,7 @@ nextjs-portal,
     border-radius: 26px 26px 0 0; box-shadow: none;
   }
   .player-dock[aria-hidden="true"] { transform: translateY(100%); }
-  .dock-cover { display: none; }
   .dock-controls button:not(.dock-volume button) { min-height: 44px; min-width: 44px; }
-  .player-dock > .subtle-scroll { max-height: 52dvh; }
   .player-dock .dock-controls { gap: 8px; }
 }
 @media (max-width: 767px) and (max-height: 560px) {
