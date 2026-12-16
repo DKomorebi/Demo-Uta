@@ -31,6 +31,7 @@ const modeNames: Record<PlayMode, string> = { list: "列表循环", single: "单
 type DockSubView = "controls" | "queue" | "playlist";
 
 interface PlayerControlDockProps extends PracticeProps {
+  onStep: (delta: number) => void;
   onExpand: () => void;
   open: boolean;
   onToggleOpen: () => void;
@@ -75,6 +76,8 @@ export function PlayerControlDock({
   onQuickCreateAndAdd,
   onOpenLibraryOrAuth,
 }: PlayerControlDockProps) {
+  const canStart = !currentTrack && playlist.length > 0;
+  const { isPlaying, ready, togglePlayPause } = player;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const lastNonZeroVolRef = useRef(1);
@@ -169,7 +172,7 @@ export function PlayerControlDock({
         role="region"
         aria-label="播放控制面板"
         style={{ background: panelBg }}
-        className="player-dock pointer-events-none mb-3.5 subtle-scroll flex max-h-[calc(100dvh-168px)] w-[min(324px,calc(100vw-40px))] flex-col gap-3 overflow-y-auto overscroll-contain [&>*]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
+        className="player-dock pointer-events-none mb-3.5 subtle-scroll flex max-h-[calc(100dvh-168px)] w-[min(324px,calc(100vw-40px))] flex-col gap-2 overflow-y-auto overscroll-contain [&>*:not(.dock-cover)]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
         aria-hidden={!open}
         inert={!open}
       >
@@ -188,12 +191,12 @@ export function PlayerControlDock({
                 const img = event.currentTarget;
                 if (!img.src.startsWith("data:")) img.src = makeFallbackCover(coverTrack.name);
               }}
-              className="block h-full w-full object-cover" />
+              className="block h-full w-auto aspect-square rounded-[18px] object-cover" />
           </div>
         )}
 
         {/* 顶部功能视图切换条（主控 / 播放队列 / 添加至歌单） */}
-        <div style={{ "--tab": tab } as CSSProperties} className="dock-tabs grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.06] p-1">
+        <div style={{ "--tab": tab } as CSSProperties} className="dock-tabs grid grid-cols-3 gap-1 rounded-[14px] bg-white/[0.06] p-1">
           <button
             type="button"
             onClick={() => setSubView("controls")}
@@ -239,22 +242,31 @@ export function PlayerControlDock({
 
         {/* 子视图 1：主控制区（三联大圆角按钮 + 音量调节滑条） */}
         {subView === "controls" && (
-          <div className="dock-content dock-controls flex flex-col gap-2.5">
-            <PracticeControls player={player} lines={lines} onStep={onStep} canStart={!currentTrack && !!playlist.length} />
-            {/* 三联大圆角功能方块：播放模式 / 喜爱 / 下载 */}
-            <div className="dock-actions grid grid-cols-3 gap-2.5">
+          <div className="dock-content dock-controls flex flex-col gap-2">
+            <div className="hidden items-center justify-center gap-6 md:flex">
+              <button type="button" aria-label="上一曲" className="p-3" onClick={() => onStep(-1)}><SkipBack size={20} fill="currentColor" /></button>
+              <button type="button" disabled={!ready && !canStart} aria-label={isPlaying ? "暂停" : "播放"}
+                onClick={() => canStart ? onStep(0) : togglePlayPause()}
+                className="grid h-12 w-12 place-items-center rounded-full bg-white text-slate-950 hover:scale-105 disabled:opacity-50">
+                <span className="dock-icon" key={String(isPlaying)}>
+                  {isPlaying ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
+                </span>
+              </button>
+              <button type="button" aria-label="下一曲" className="p-3" onClick={() => onStep(1)}><SkipForward size={20} fill="currentColor" /></button>
+            </div>
+            <div className="dock-actions mb-1.5 grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={onCyclePlayMode}
                 aria-label={modeNames[playMode]}
                 title={modeNames[playMode]}
-                className={`flex h-12 items-center justify-center rounded-2xl transition active:scale-95 ${
+                className={`flex h-11 items-center justify-center rounded-[14px] transition active:scale-95 ${
                   playMode === "list"
                     ? "bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white"
                     : "bg-white/[0.18] text-white"
                 }`}
               >
-                <span className="dock-icon" key={playMode}><ModeIcon size={20} strokeWidth={1.9} /></span>
+                <span className="dock-icon" key={playMode}><ModeIcon size={18} strokeWidth={1.9} /></span>
               </button>
 
               <button
@@ -263,13 +275,13 @@ export function PlayerControlDock({
                 onClick={() => currentTrack && onToggleFavorite(currentTrack)}
                 aria-label={isCurrentFavorite ? "取消喜爱" : "喜爱"}
                 title={isCurrentFavorite ? "已喜爱" : "喜爱"}
-                className={`flex h-12 items-center justify-center rounded-2xl transition active:scale-95 disabled:opacity-40 ${
+                className={`flex h-11 items-center justify-center rounded-[14px] transition active:scale-95 disabled:opacity-40 ${
                   isCurrentFavorite
                     ? "bg-rose-500/30 text-rose-400 hover:bg-rose-500/40"
                     : "bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white"
                 }`}
               >
-                <Heart className={`h-5 w-5 ${isCurrentFavorite ? "fill-current" : ""}`} strokeWidth={1.9} />
+                <Heart className={`size-[18px] ${isCurrentFavorite ? "fill-current" : ""}`} strokeWidth={1.9} />
               </button>
 
               {currentTrack && !audioUnavailable && /^\d+$/.test(currentTrack.id) ? (
@@ -281,16 +293,16 @@ export function PlayerControlDock({
                   rel="noreferrer"
                   aria-label="下载音频"
                   title="下载音频"
-                  className="flex h-12 items-center justify-center rounded-2xl bg-white/[0.08] text-white/80 transition hover:bg-white/[0.14] hover:text-white active:scale-95"
+                  className="flex h-11 items-center justify-center rounded-[14px] bg-white/[0.08] text-white/80 transition hover:bg-white/[0.14] hover:text-white active:scale-95"
                 >
-                  <Download className="h-5 w-5" strokeWidth={1.9} />
+                  <Download size={18} strokeWidth={1.9} />
                 </a>
               ) : (
                 <div
                   aria-label="暂无可下载音源"
-                  className="flex h-12 items-center justify-center rounded-2xl bg-white/[0.04] text-white/25"
+                  className="flex h-11 items-center justify-center rounded-[14px] bg-white/[0.04] text-white/25"
                 >
-                  <Download className="h-5 w-5" strokeWidth={1.9} />
+                  <Download size={18} strokeWidth={1.9} />
                 </div>
               )}
             </div>
@@ -299,6 +311,7 @@ export function PlayerControlDock({
             <DockSlider label="音量调节" value={volume} onChange={onVolumeChange}
               action={volume === 0 ? "取消静音" : "静音"} onAction={handleToggleMute}
               icon={<span key={VolumeIcon.displayName} className="dock-icon"><VolumeIcon size={18} /></span>} />
+            <PracticeControls player={player} lines={lines} />
           </div>
         )}
 
