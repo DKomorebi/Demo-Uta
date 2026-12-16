@@ -260,17 +260,20 @@ nextjs-portal,
   transform: translateY(0) scale(1);
   transition: opacity 220ms ease, transform 320ms var(--ease-cinema);
 }
+/* 封面占用剩余高度，控制行保持固定尺寸。 */
 .dock-cover {
-  width: clamp(132px, calc(100dvh - 584px), 100%);
+  display: flex;
+  justify-content: center;
+  width: 100%;
   aspect-ratio: 1;
-  align-self: center;
-  overflow: hidden;
-  border-radius: 18px;
+  min-height: 76px;
+}
+.dock-cover img {
+  min-width: 0;
   background: rgba(255,255,255,.06);
   box-shadow: 0 14px 32px rgba(0,0,0,.4);
-  transition: width 300ms var(--ease-cinema);
+  animation: dock-art 360ms var(--ease-cinema);
 }
-.dock-cover img { animation: dock-art 360ms var(--ease-cinema); }
 .dock-content { animation: dock-in 260ms var(--ease-cinema); }
 .dock-icon { display: grid; animation: dock-icon 230ms var(--ease-cinema); }
 .player-dock :is(button, a, select) {
@@ -347,9 +350,9 @@ nextjs-portal,
 }
 
 @media (max-height: 660px) {
-  .player-dock { padding: 12px; gap: 8px; }
+  .player-dock { padding: 12px; gap: 6px; }
   .dock-controls { gap: 6px; }
-  .dock-actions > * { height: 40px; }
+  .dock-actions { margin-bottom: 4px; }
 }
 
 /* 固定触控区域，只让内部轨道形变，拖动时不会改变音量的坐标映射。 */
@@ -357,8 +360,8 @@ nextjs-portal,
   display: flex;
   align-items: center;
   column-gap: 10px;
-  padding: 4px 12px 4px 4px;
-  border-radius: 16px;
+  padding: 0 12px 0 4px;
+  border-radius: 14px;
   background: rgba(255,255,255,.05);
   color: rgba(255,255,255,.78);
   transition: background-color 240ms ease, color 180ms ease;
@@ -432,10 +435,6 @@ nextjs-portal,
   transition: transform 320ms cubic-bezier(.22,1.6,.4,1);
 }
 .dock-volume:has(input[data-dragging]) .volume-value { transform: scale(1.08); }
-@media (max-height: 660px) {
-  .dock-volume { padding-block: 0; }
-  .dock-cover { width: clamp(120px, calc(100dvh - 584px), 100%); }
-}
 @media (prefers-reduced-motion: reduce) {
   .dock-volume *, .dock-volume { transition: none !important; }
   .volume-range input[data-dragging] + .volume-track,
@@ -520,9 +519,9 @@ nextjs-portal,
   }
   .player-dock[aria-hidden="true"] { transform: translateY(100%); }
   .dock-cover { display: none; }
-  .dock-tabs button, .dock-controls button:not(.dock-volume button) { min-height: 44px; min-width: 44px; }
+  .dock-controls button:not(.dock-volume button) { min-height: 44px; min-width: 44px; }
   .player-dock > .subtle-scroll { max-height: 52dvh; }
-  .player-dock .dock-controls { gap: 12px; }
+  .player-dock .dock-controls { gap: 8px; }
 }
 @media (max-width: 767px) and (max-height: 560px) {
   [aria-label="选歌首页"] { padding-top: 12px; gap: 8px; padding-bottom: 80px; }
