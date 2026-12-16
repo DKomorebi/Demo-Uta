@@ -8,6 +8,8 @@ export function useLyricTimeline(
   reduceMotionRef: RefObject<boolean>, setProgressVisual: (sec: number) => void,
 ) {
   const { getCurrentSec, durationRef, isPlaying, isDraggingRef, audioUnavailableMsg: audioUnavailable } = player;
+  const { latencyRef } = player.pitch;
+  const { audioRef } = player;
   const lyricsViewportRef = useRef<HTMLElement | null>(null);
   const lyricsReelRef = useRef<HTMLDivElement | null>(null);
   const reelLineRefs = useRef<Array<HTMLElement | null>>([]);
@@ -197,6 +199,11 @@ export function useLyricTimeline(
       setProgressVisual(curSec);
       const lines = lyricsRef.current;
       if (!visible || !lines.length) return;
+      // Only compensate the audible lyrics. Seeking, progress and loops use media time.
+      const audio = audioRef.current;
+      if (audio && !audio.paused && !forceJump && !isDraggingRef.current) {
+        curSec = Math.max(0, curSec - latencyRef.current * audio.playbackRate);
+      }
       const nextIdx = lineIndexAt(lines, curSec);
 
       if (nextIdx !== activeLyricIdxRef.current || forceJump) {
@@ -209,7 +216,7 @@ export function useLyricTimeline(
         resetLineSweep(nextIdx, "0%");
       }
     },
-    [visible, resetLineSweep, scrollReelTo, setProgressVisual, updateKtvSweep]
+    [visible, audioRef, latencyRef, isDraggingRef, resetLineSweep, scrollReelTo, setProgressVisual, updateKtvSweep]
   );
   useEffect(() => {
     if (!visible || !preparedLyrics.length) return;

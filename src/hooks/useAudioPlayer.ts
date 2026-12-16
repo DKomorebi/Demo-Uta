@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LyricLine, SongMeta, TrackPayload } from "@/types/music";
+import { usePitchShift } from "./usePitchShift";
 import { practicePoint, type PracticeLoop } from "@/lib/lyric-timeline";
 
 export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (playing: boolean) => void, bindingKey: string) {
@@ -32,12 +33,14 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const freqDataRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
-  const audioConnectedRef = useRef(false);
+  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const pitch = usePitchShift(sourceRef, analyserRef);
+  const { resetPitch } = pitch;
   // ==================== Web Audio API 实时频谱 ====================
   const ensureAudioAnalyser = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (audioConnectedRef.current) {
+    if (sourceRef.current) {
       if (audioCtxRef.current?.state === "suspended") audioCtxRef.current.resume().catch(() => {});
       return;
     }
@@ -54,7 +57,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       audioCtxRef.current = ctx;
       analyserRef.current = analyser;
       freqDataRef.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-      audioConnectedRef.current = true;
+      sourceRef.current = src;
     } catch {
       // 降级包络
     }
@@ -151,6 +154,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     loadRef.current = controller;
     retrySource.current = null;
     audio.pause();
+    resetPitch();
     audio.removeAttribute("src");
     audio.load();
     pendingHistory.current = null;
@@ -220,7 +224,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     } catch {
       if (!controller.signal.aborted) setError("音频加载失败，请重试");
     }
-  }, [bindingKey, ensureAudioAnalyser, setLoop, startPlayback]);
+  }, [bindingKey, ensureAudioAnalyser, resetPitch, setLoop, startPlayback]);
 
   // 新绑定生效时后台重查试听中的曲目，失败或仍为试听时不打断原播放。
   useEffect(() => {
@@ -333,7 +337,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     audioRef, audioEvents, currentTrack, lyricsId, isPlaying, ready, statusHint: statusHint || sourceHint, audioUnavailableMsg,
     durationRef, isDraggingRef, dragPreviewSecRef, bassRef, highRef, rate, setRate, volume, setVolume,
     getCurrentSec, seek, togglePlayPause, startPlayback, loadTrackAndPlay, repeatOnEnd,
-    loop, setLoop, pointA, markAB,
+    loop, setLoop, pointA, markAB, pitch,
   };
 }
 
