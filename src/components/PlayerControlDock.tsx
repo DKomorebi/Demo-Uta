@@ -16,11 +16,11 @@ import {
   Repeat1,
   Shuffle,
   SlidersHorizontal,
+  SlidersVertical,
   CircleStop,
   Volume1,
   Volume2,
   VolumeX,
-  X,
 } from "lucide-react";
 import type { AlbumPalette } from "@/lib/client-utils";
 import type { PlayMode, PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
@@ -139,14 +139,14 @@ export function PlayerControlDock({
   const tab = subView === "controls" ? 0 : subView === "queue" ? 1 : 2;
 
   return (
-    <div ref={rootRef} data-stop-stage-click className="dock-root pointer-events-none fixed bottom-[78px] right-5 z-[45] cursor-default md:bottom-[86px] md:right-10">
+    <div ref={rootRef} data-stop-stage-click className="dock-root pointer-events-none fixed z-[45] ml-auto shrink-0 cursor-default text-base text-white md:relative">
       {open && <button aria-label="关闭面板" onClick={onClose} className="pointer-events-auto fixed inset-0 bg-black/45 md:hidden" tabIndex={-1} />}
       <div
         id="player-dock"
         role="region"
         aria-label="播放控制面板"
         style={{ background: panelBg }}
-        className="player-dock pointer-events-none mb-3.5 subtle-scroll flex max-h-[calc(100dvh-168px)] w-[min(324px,calc(100vw-40px))] flex-col gap-2 overflow-hidden [&>:not(.dock-body)]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
+        className="player-dock pointer-events-none mb-2 subtle-scroll flex md:absolute md:bottom-full md:right-0 max-h-[calc(100dvh-118px)] w-[min(324px,calc(100vw-40px))] flex-col gap-2 overflow-hidden [&>:not(.dock-body)]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
         aria-hidden={!open}
         inert={!open}
       >
@@ -389,7 +389,6 @@ export function PlayerControlDock({
         </div>
       </div>
 
-      {/* 右下角圆形触发按钮（打开时变为白色圆底 X，与参考图一致） */}
       <nav aria-label="移动播放控制" className="phone-controls pointer-events-auto relative flex items-center justify-between md:hidden">
         <button aria-label="播放设置" aria-pressed={open && subView === "controls"} onClick={() => toggleSheet("controls")}><SlidersHorizontal size={21}/></button>
         <button aria-label="上一曲" onClick={() => onStep(-1)}><SkipBack size={22} fill="currentColor"/></button>
@@ -408,14 +407,10 @@ export function PlayerControlDock({
           aria-controls="player-dock"
           aria-label={open ? "收起控制面板" : "打开播放控制面板"}
           title={open ? "收起控制面板" : "播放控制与列表"}
-          className={`pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full transition duration-200 hover:scale-105 active:scale-95 ${
-            open
-              ? "bg-white text-[#11151e] shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
-              : "bg-white/[0.10] text-white/75 backdrop-blur-xl hover:bg-white/[0.18] hover:text-white"
-          }`}
+          className="dock-toggle group pointer-events-auto ml-1 grid size-10 place-items-center rounded-full text-white/60 transition-colors duration-150 hover:text-white focus-visible:ring-2 focus-visible:ring-white/75 aria-expanded:text-[var(--accent-lit)]"
         >
-          <span className="dock-icon" key={String(open)}>
-            {open ? <X size={20} /> : <SlidersHorizontal size={18} />}
+          <span className="grid size-8 place-items-center rounded-full transition-colors duration-150 group-hover:bg-white/10 group-aria-expanded:bg-white/10">
+            <SlidersVertical size={18} strokeWidth={1.8} aria-hidden="true" />
           </span>
         </button>
       </div>
