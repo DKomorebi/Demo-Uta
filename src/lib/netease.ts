@@ -380,6 +380,7 @@ export async function fetchDirectPlayUrl(
       ids: `[${Number(songId)}]`,
       level,
       encodeType: "mp3",
+      csrf_token: csrfMatch?.[1] || "",
     });
     const headers: Record<string, string> = {
       ...NETEASE_HEADERS,
@@ -566,33 +567,42 @@ export async function checkNeteaseQrStatus(
   return {
     code: Number(json.code ?? 800),
     message: String(json.message || ""),
-    cookie: cookies,
+    cookie: nextSession,
     sessionCookie: nextSession,
   };
 }
 
 /** 校验用户提供的网易云 Cookie，获取账号昵称与 UID */
-export async function verifyNeteaseCookie(
-  cookie: string
-): Promise<{ uid: string; nickname: string } | null> {
+export async function checkNeteaseSession(cookie: string, signal = AbortSignal.timeout(3500)) {
+  if (!/(?:^|;\s*)MUSIC_U=[^;\s]+/.test(cookie)) return "expired" as const;
   try {
     const resp = await fetch("https://music.163.com/api/nuser/account/get", {
       headers: { ...NETEASE_HEADERS, Cookie: cookie },
-      cache: "no-store",
+      cache: "no-store", signal, redirect: "error",
     });
+    if (!resp.ok) return "unknown" as const;
     const data = (await resp.json()) as {
+      code?: number;
       profile?: { userId?: number; nickname?: string };
       account?: { id?: number };
     };
     const uid = data.profile?.userId || data.account?.id;
-    if (!uid) return null;
+    if (!uid) {
+      if (data.code === 301 || (data.code === 200 && data.account === null && !data.profile)) return "expired" as const;
+      return "unknown" as const;
+    }
     return {
       uid: String(uid),
       nickname: data.profile?.nickname || `网易云用户_${uid}`,
     };
   } catch {
-    return null;
+    return "unknown" as const;
   }
+}
+
+export async function verifyNeteaseCookie(cookie: string) {
+  const session = await checkNeteaseSession(cookie);
+  return typeof session === "object" ? session : null;
 }
 
 /** 拉取网易云用户歌单及其曲目，用于一键同步到本地 Prisma */

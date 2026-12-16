@@ -171,3 +171,26 @@ test("QQ 绑定账号查找同录音，忽略现场版，保留平台标识", as
   assert.equal(item?.song.id,"qq:orig");
   assert.equal(item?.audio.playable,true);
 });
+
+test("网易云扫码跨轮询保留完整会话，最终响应只有补充字段也能验证", async t => {
+  const {checkNeteaseQrStatus,checkNeteaseSession} = await import("../src/lib/netease.ts");
+  t.mock.method(global,"fetch",async (url,options) => {
+    if (url.includes("qrcode")) return Response.json({code:803},{headers:{"Set-Cookie":"__csrf=next; Path=/"}});
+    assert.match(options.headers.Cookie,/MUSIC_U=bound/);
+    assert.match(options.headers.Cookie,/__csrf=next/);
+    return Response.json({code:200,account:{id:123}});
+  });
+  const login = await checkNeteaseQrStatus("key","MUSIC_U=bound; __csrf=old");
+  assert.equal((await checkNeteaseSession(login.cookie)).uid,"123");
+});
+
+test("网易云校验区分缺失、过期和上游暂时失败", async t => {
+  const {checkNeteaseSession,verifyNeteaseCookie} = await import("../src/lib/netease.ts");
+  const fetchMock = t.mock.method(global,"fetch", async () => Response.json({code:200,account:null,profile:null}));
+  assert.equal(await checkNeteaseSession("os=pc"),"expired");
+  assert.equal(fetchMock.mock.callCount(),0);
+  assert.equal(await checkNeteaseSession("MUSIC_U=old"),"expired");
+  fetchMock.mock.mockImplementation(async () => Response.json({code:-460}));
+  assert.equal(await checkNeteaseSession("MUSIC_U=bound"),"unknown");
+  assert.equal(await verifyNeteaseCookie("MUSIC_U=bound"),null);
+});

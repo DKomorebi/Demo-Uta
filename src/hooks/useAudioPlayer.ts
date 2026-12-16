@@ -4,13 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { LyricLine, SongMeta, TrackPayload } from "@/types/music";
 import { practicePoint, type PracticeLoop } from "@/lib/lyric-timeline";
 
-export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (playing: boolean) => void) {
+export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (playing: boolean) => void, bindingKey: string) {
+  const feedbackRef = useRef(feedback);
+  useEffect(() => { feedbackRef.current = feedback; }, [feedback]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [currentTrack, setCurrentTrack] = useState<SongMeta | null>(null);
   const [lyricsId, setLyricsId] = useState("");
   const [isPlaying, setIsPlaying] = useState(false);
   const [ready, setReady] = useState(false);
   const [audioUnavailableMsg, setError] = useState("");
+  const [previewBinding, setPreviewBinding] = useState<string | null>(null);
   const [sourceHint, setSourceHint] = useState("");
   const [statusHint, setStatusHint] = useState("");
   const [rate, setRate] = useState(1);
@@ -83,7 +86,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       await audio.play();
       if (load === loadRef.current) {
         setStatusHint("");
-        if (showFeedback) feedback(true);
+        if (showFeedback) feedbackRef.current(true);
       }
     } catch (err) {
       if (load !== loadRef.current || (err instanceof DOMException && err.name === "AbortError")) return;
@@ -91,7 +94,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
         setStatusHint("无法自动播放，请点击播放");
       }
     }
-  }, [ensureAudioAnalyser, feedback]);
+  }, [ensureAudioAnalyser]);
 
   const togglePlayPause = useCallback(() => {
     const audio = audioRef.current;
@@ -156,6 +159,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     setIsPlaying(false);
     setError("");
     setReady(false);
+    setPreviewBinding(null);
     setSourceHint("");
     setStatusHint("");
     setCurrentTrack(song);
@@ -188,6 +192,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
         ? (a.previewSeconds > 0 ? "仅试听 " + a.previewSeconds + " 秒" : "仅试听") + " · " + (a.message || "请检查平台绑定和播放权限")
         : a.isFallback ? a.message : "";
       setSourceHint(describe(data.audio));
+      if (data.audio.previewSeconds) setPreviewBinding(bindingKey);
       durationRef.current = resolved.duration / 1000;
       pendingHistory.current = resolved;
       // 仅在首播失败时使用当前音源提供的备用线路或标准音质。
@@ -201,7 +206,10 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
           });
           if (!response.ok) return "";
           const result: TrackPayload = await response.json();
-          if (!controller.signal.aborted && result.audio.previewSeconds) setSourceHint(describe(result.audio));
+          if (!controller.signal.aborted && result.audio.previewSeconds) {
+            setSourceHint(describe(result.audio));
+            setPreviewBinding(bindingKey);
+          }
           return result.audio.playable ? result.audio.audioUrl : "";
         };
       }
@@ -212,7 +220,44 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     } catch {
       if (!controller.signal.aborted) setError("音频加载失败，请重试");
     }
-  }, [ensureAudioAnalyser, setLoop, startPlayback]);
+  }, [bindingKey, ensureAudioAnalyser, setLoop, startPlayback]);
+
+  // 新绑定生效时后台重查试听中的曲目，失败或仍为试听时不打断原播放。
+  useEffect(() => {
+    const audio = audioRef.current;
+    const load = loadRef.current;
+    if (!bindingKey || previewBinding === null || previewBinding === bindingKey ||
+        !audio || !load || !currentTrack || !ready) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      name: currentTrack.name, artists: currentTrack.artists, album: currentTrack.album,
+      duration: String(currentTrack.duration), cover: currentTrack.cover,
+    });
+    fetch("/api/track/" + encodeURIComponent(currentTrack.id) + "?" + params, {
+      cache: "no-store",
+      signal: AbortSignal.any([load.signal, controller.signal, AbortSignal.timeout(25000)]),
+    }).then(async res => {
+      if (!res.ok) return;
+      const data: TrackPayload = await res.json();
+      if (controller.signal.aborted || load.signal.aborted || !data.audio.playable || !data.audio.audioUrl) return;
+      setPreviewBinding(data.audio.previewSeconds ? bindingKey : null);
+      if (data.audio.previewSeconds) {
+        setSourceHint("仅试听" + (data.audio.previewSeconds > 0 ? " " + data.audio.previewSeconds + " 秒" : "") + " · " + data.audio.message);
+        return;
+      }
+      const resume = !audio.paused;
+      const position = audio.currentTime;
+      const backup = data.audio.backupAudioUrl;
+      retrySource.current = backup ? async () => backup : null;
+      setLyricsId(data.lyricsId);
+      setSourceHint(data.audio.message);
+      audio.src = data.audio.audioUrl;
+      audio.playbackRate = audio.defaultPlaybackRate;
+      audio.currentTime = position;
+      if (resume) void startPlayback(false);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [bindingKey, previewBinding, currentTrack, ready, startPlayback]);
 
   useEffect(() => {
     if (!isPlaying) return;

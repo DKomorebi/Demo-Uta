@@ -6,6 +6,7 @@ import { checkNeteaseQrStatus, createNeteaseQrKey, verifyNeteaseCookie } from "@
 import { prisma } from "@/lib/prisma";
 
 interface NeteaseQrSession {
+  userId: number;
   cookie: string;
   createdAt: number;
 }
@@ -23,13 +24,16 @@ export async function GET(request: NextRequest) {
 
   try {
     if (!key) {
+      for (const [id, value] of qrSessionStore) {
+        if (Date.now() - value.createdAt > 300000) qrSessionStore.delete(id);
+      }
       console.log("[Netease:QrLogin] 请求生成登录二维码", { userId: user.id });
       const created = await createNeteaseQrKey();
       if (!created) {
         console.warn("[Netease:QrLogin] 生成二维码 key 失败");
         return NextResponse.json({ message: "无法生成网易云登录二维码" }, { status: 502 });
       }
-      qrSessionStore.set(created.unikey, { cookie: created.sessionCookie, createdAt: Date.now() });
+      qrSessionStore.set(created.unikey, { userId: user.id, cookie: created.sessionCookie, createdAt: Date.now() });
       const qrUrl = `https://music.163.com/login?codekey=${encodeURIComponent(created.unikey)}`;
       const qrImage = await QRCode.toDataURL(qrUrl, {
         width: 220,
@@ -41,8 +45,11 @@ export async function GET(request: NextRequest) {
     }
 
     const entry = qrSessionStore.get(key);
-    const status = await checkNeteaseQrStatus(key, entry?.cookie || "");
-    if (entry) entry.cookie = status.sessionCookie;
+    if (!entry || entry.userId !== user.id || Date.now() - entry.createdAt > 300000) {
+      return NextResponse.json({ code: 800, message: "二维码已失效，请刷新" });
+    }
+    const status = await checkNeteaseQrStatus(key, entry.cookie);
+    entry.cookie = status.sessionCookie;
 
     console.log("[Netease:QrLogin] 轮询扫码状态", {
       keyPrefix: key.slice(0, 8),
@@ -53,22 +60,23 @@ export async function GET(request: NextRequest) {
     if (status.code === 800) {
       qrSessionStore.delete(key);
     }
-    if (status.code === 803 && status.cookie) {
+    if (status.code === 803) {
       qrSessionStore.delete(key);
       const verified = await verifyNeteaseCookie(status.cookie);
+      if (!verified) return NextResponse.json({ code: 502, message: "网易云登录未通过验证，请刷新二维码重试" }, { status: 502 });
       const saved = await prisma.platformAccount.upsert({
         where: { userId_platform: { userId: user.id, platform: "netease" } },
         update: {
           cookie: status.cookie,
-          externalUid: verified?.uid || "",
-          nickname: verified?.nickname || "网易云用户",
+          externalUid: verified.uid,
+          nickname: verified.nickname,
         },
         create: {
           userId: user.id,
           platform: "netease",
           cookie: status.cookie,
-          externalUid: verified?.uid || "",
-          nickname: verified?.nickname || "网易云用户",
+          externalUid: verified.uid,
+          nickname: verified.nickname,
         },
         select: { platform: true, nickname: true, externalUid: true, updatedAt: true },
       });

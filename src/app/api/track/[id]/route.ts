@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { findNeteaseEdition, getSongDetail } from "@/lib/netease";
+import { checkNeteaseSession, findNeteaseEdition, getSongDetail } from "@/lib/netease";
 import { findQqEdition } from "@/lib/qqmusic";
 import { providers, parseTrackId } from "@/lib/providers";
 
@@ -18,13 +18,19 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   try {
     const user = await getCurrentUser();
     const accounts = user ? await prisma.platformAccount.findMany({
-      where: { userId: user.id }, select: { platform: true, cookie: true },
+      where: { userId: user.id }, select: { platform: true, cookie: true, externalUid: true },
     }) : [];
     const cookie = (platform: string) => accounts.find(a => a.platform === platform)?.cookie;
-    function previewHint() {
+    async function previewHint() {
       if (!user) return "请登录并绑定音乐平台";
-      if (!cookie("netease")) return "请绑定网易云账号";
-      return "网易云仅提供试听，请检查绑定和曲目权限";
+      const account = accounts.find(a => a.platform === "netease");
+      if (!account?.cookie) return "请绑定网易云账号";
+      const session = await checkNeteaseSession(account.cookie,
+        AbortSignal.any([request.signal, AbortSignal.timeout(2000)]));
+      if (session === "expired") return "网易云登录失效，请重新扫码绑定";
+      if (session === "unknown") return "暂时无法验证网易云登录，请稍后重试";
+      if (account.externalUid && account.externalUid !== session.uid) return "网易云账号不匹配，请重新绑定";
+      return "网易云登录有效，当前曲目仅返回试听";
     }
     const standard = key.platform === "netease" && params.get("quality") === "standard";
     const [audio, detail] = await Promise.all([
@@ -54,11 +60,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         const platform = alt.song.source === "qq" ? "QQ 音乐" : "网易云";
         return Response.json({
           track: detail || { ...alt.song, id }, lyricsId: alt.song.id,
-          audio: { ...alt.audio, isFallback: true, message: alt.audio.previewSeconds ? previewHint() : "播放" + platform + "版本 · " + (alt.song.album || alt.song.name) },
+          audio: { ...alt.audio, isFallback: true, message: alt.audio.previewSeconds ? await previewHint() : "播放" + platform + "版本 · " + (alt.song.album || alt.song.name) },
         });
       }
     }
-    if (audio.previewSeconds) audio.message = previewHint();
+    if (audio.previewSeconds) audio.message = await previewHint();
     return Response.json({ track, audio, lyricsId: id });
   } catch {
     return Response.json({ message: "曲目解析失败" }, { status: 502 });

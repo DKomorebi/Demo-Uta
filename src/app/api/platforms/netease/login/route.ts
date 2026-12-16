@@ -31,19 +31,20 @@ export async function POST(request: NextRequest) {
     }
 
     const verified = await verifyNeteaseCookie(res.cookie);
+    if (!verified) return NextResponse.json({ message: "网易云账号校验失败，请重试或扫码登录" }, { status: 502 });
     const saved = await prisma.platformAccount.upsert({
       where: { userId_platform: { userId: user.id, platform: "netease" } },
       update: {
         cookie: res.cookie,
-        externalUid: verified?.uid || "",
-        nickname: verified?.nickname || `网易云_${phone.slice(-4)}`,
+        externalUid: verified.uid,
+        nickname: verified.nickname,
       },
       create: {
         userId: user.id,
         platform: "netease",
         cookie: res.cookie,
-        externalUid: verified?.uid || "",
-        nickname: verified?.nickname || `网易云_${phone.slice(-4)}`,
+        externalUid: verified.uid,
+        nickname: verified.nickname,
       },
       select: { platform: true, nickname: true, externalUid: true, updatedAt: true },
     });

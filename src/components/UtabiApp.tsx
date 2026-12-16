@@ -235,7 +235,10 @@ export function UtabiApp() {
     if (drawerOpen && user) void refreshUserLibrary();
     if (!user) { setDrawerOpen(false); setSyncModalOpen(false); }
   }, [drawerOpen, user?.id, refreshUserLibrary]);
-  const player = useAudioPlayer(library.recordPlayback, flashPlaybackToast);
+  const bindingKey = user && platformAccounts.length
+    ? JSON.stringify([user.id, ...platformAccounts.map(a => a.platform + a.updatedAt).sort()])
+    : "";
+  const player = useAudioPlayer(library.recordPlayback, flashPlaybackToast, bindingKey);
   const { audioRef, isPlaying, audioUnavailableMsg, statusHint, getCurrentSec, startPlayback,
     togglePlayPause, loadTrackAndPlay, currentTrack, durationRef, isDraggingRef, dragPreviewSecRef,
     volume, setVolume, bassRef, highRef } = player;
@@ -973,7 +976,7 @@ export function UtabiApp() {
             disabled={view !== "hero" || !currentTrack}
             onClick={() => currentTrack && showPlayer(currentTrack)}>
             {view === "hero" && currentTrack && <CoverImage cover={currentTrack.cover} name={currentTrack.name} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />}
-            <span className="truncate">{view === "hero" && currentTrack ? currentTrack.name + " · " + currentTrack.artists : statusHint}</span>
+            <span className="line-clamp-2 text-left">{view === "hero" && currentTrack ? currentTrack.name + " · " + currentTrack.artists : statusHint}</span>
           </button>
           <span ref={clockRef} className="shrink-0 tracking-[0.04em]">
             0:00 / 0:00

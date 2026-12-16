@@ -155,7 +155,11 @@ export function PlatformSyncModal({
         const data = await resp.json();
         if (!active) return;
         console.log("[Client][Netease:QrLogin] 轮询结果", { code: data.code, message: data.message });
-        if (data.code === 803) {
+        if (data.code === 502) {
+          window.clearInterval(timer);
+          setQrKey("");
+          setQrStatusText(data.message);
+        } else if (resp.ok && data.code === 803 && data.item) {
           window.clearInterval(timer);
           setQrKey("");
           setQrStatusText("已登录并保存 Cookie");
