@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { DockSlider } from "./DockSlider";
-import { Repeat2, ArrowLeftRight, X, Timer } from "lucide-react";
+import { Repeat2, ArrowLeftRight, X, Timer, Minus, Plus } from "lucide-react";
 import { lineIndexAt, lineLoop } from "@/lib/lyric-timeline";
 import { formatTime } from "@/lib/client-utils";
 import type { AudioPlayer } from "@/hooks/useAudioPlayer";
@@ -10,8 +10,6 @@ export interface PracticeProps {
   player: AudioPlayer;
   lines: LyricLine[];
 }
-
-const action = "flex items-center justify-center gap-1 h-11 rounded-[14px] bg-white/[0.08] px-2 text-xs text-white/85 hover:bg-white/15 disabled:opacity-40 aria-pressed:bg-white/90 aria-pressed:text-slate-950";
 
 function PitchStep({ pitch, direction, ready }: {
   pitch: AudioPlayer["pitch"];
@@ -42,7 +40,7 @@ function PitchStep({ pitch, direction, ready }: {
   }
 
   return (
-    <button type="button" className={action + " touch-manipulation text-xl"}
+    <button type="button" className="dock-action touch-manipulation"
       aria-label={direction < 0 ? "降低一个半音" : "升高一个半音"}
       disabled={disabled}
       onPointerDown={event => {
@@ -59,12 +57,12 @@ function PitchStep({ pitch, direction, ready }: {
         if (!repeated.current || event.detail === 0) step();
       }}
     >
-      {direction < 0 ? "♭" : "♯"}
+      {direction < 0 ? <Minus size={18} /> : <Plus size={18} />}
     </button>
   );
 }
 
-export function PracticeControls({ player, lines }: PracticeProps) {
+export function PracticeControls({ player, lines, children }: PracticeProps & { children: ReactNode }) {
   const { ready, rate, setRate, loop, setLoop, pointA, markAB } = player;
   const { semitones, resetPitch, loading, error } = player.pitch;
   const ab = loop?.kind === "ab";
@@ -76,22 +74,25 @@ export function PracticeControls({ player, lines }: PracticeProps) {
   }
 
   return <>
-    <DockSlider label="播放倍速" value={rate} min={0.5} onChange={setRate}
-      icon={<Timer size={18} />} action="恢复原速" onAction={() => setRate(1)} />
-    <div role="group" aria-label="调性" className="grid grid-cols-3 gap-2 text-white/85">
-      <PitchStep pitch={player.pitch} direction={-1} ready={ready} />
-      <button type="button" className="h-11 rounded-[14px] text-sm tabular-nums hover:bg-white/10"
-        aria-label="恢复原调" title="恢复原调" disabled={!semitones} onClick={resetPitch}>
-        <span aria-live="polite">{semitones === 0 ? "原调" : `${semitones > 0 ? "+" : ""}${semitones} 半音`}</span>
-      </button>
-      <PitchStep pitch={player.pitch} direction={1} ready={ready} />
+    <div className="dock-adjustments rounded-[14px] bg-white/[0.05] p-1">
+      {children}
+      <DockSlider label="播放倍速" value={rate} min={0.5} onChange={setRate}
+        icon={<Timer size={18} />} action="恢复原速" onAction={() => setRate(1)} />
+      <div role="group" aria-label="调性" className="grid grid-cols-3 gap-2 text-white/85">
+        <PitchStep pitch={player.pitch} direction={-1} ready={ready} />
+        <button type="button" className="dock-action text-sm tabular-nums" data-active={semitones !== 0}
+          aria-label="恢复原调" title="恢复原调" disabled={!semitones} onClick={resetPitch}>
+          <span aria-live="polite">{semitones === 0 ? "原调" : `${semitones > 0 ? "+" : ""}${semitones} 半音`}</span>
+        </button>
+        <PitchStep pitch={player.pitch} direction={1} ready={ready} />
+      </div>
     </div>
     {(loading || error) && <p role="status" className="text-center text-xs text-white/75">
       {error || "正在加载变调组件…"}
     </p>}
     <div className="grid grid-cols-2 gap-2">
-      <button className={action} type="button" disabled={!ready || !lines.length} aria-pressed={single} onClick={toggleLine} title="单句循环" aria-label="单句循环"><Repeat2 size={18} /></button>
-      <button className={action} type="button" disabled={!ready} aria-pressed={ab} title={lines.length ? "A 取当前句开头，B 取当前句结尾" : "按当前播放时间设置"} onClick={() => markAB(lines)}
+      <button className="dock-action text-xs" type="button" disabled={!ready || !lines.length} aria-pressed={single} onClick={toggleLine} title="单句循环" aria-label="单句循环"><Repeat2 size={18} /></button>
+      <button className="dock-action text-xs" type="button" disabled={!ready} aria-pressed={ab} title={lines.length ? "A 取当前句开头，B 取当前句结尾" : "按当前播放时间设置"} onClick={() => markAB(lines)}
         aria-label={ab ? "取消 AB 循环" : pointA === null ? "设置 A 点" : "设置 B 点"}>
         <span className={pointA !== null ? "opacity-50" : ""}>A</span>
         <ArrowLeftRight size={15} />

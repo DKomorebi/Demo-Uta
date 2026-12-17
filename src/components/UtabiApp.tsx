@@ -247,6 +247,7 @@ export function UtabiApp() {
   const { preparedLyrics } = lyrics;
   const isCurrentFavorite = currentTrack ? favoriteIds.has(currentTrack.id) : false;
   const hasActivePlayback = Boolean(currentTrack && !audioUnavailable);
+  const showProgress = view === "player" || hasActivePlayback;
 
   useEffect(() => {
     if (currentTrack?.cover) return applyCoverPalette(currentTrack.cover);
@@ -917,55 +918,16 @@ export function UtabiApp() {
         />
       </main>
 
-      <PlayerControlDock
-        onExpand={() => {
-          if (currentTrack) showPlayer(currentTrack);
-          else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
-        }}
-        player={player}
-        lines={preparedLyrics}
-        onStep={delta => {
-          if (currentTrack) stepPlaylist(delta);
-          else if (dockQueue.length) {
-            const index = (delta + dockQueue.length) % dockQueue.length;
-            selectDockTrack(dockQueue[index], index);
-          }
-        }}
-        open={dockOpen}
-        onToggleOpen={() => setDockOpen((v) => !v)}
-        onClose={closeDock}
-        currentTrack={currentTrack}
-        albumPalette={albumPalette}
-        audioUnavailable={audioUnavailable}
-        playMode={playMode}
-        onCyclePlayMode={cyclePlayMode}
-        isCurrentFavorite={isCurrentFavorite}
-        onToggleFavorite={handleToggleFavorite}
-        volume={volume}
-        onVolumeChange={setVolume}
-        playlist={dockQueue}
-        onSelectQueueTrack={selectDockTrack}
-        user={user}
-        playlists={playlists}
-        onAddTrackToPlaylist={handleAddTrackToPlaylist}
-        onQuickCreateAndAdd={handleQuickCreateAndAdd}
-        onOpenLibraryOrAuth={() => setAuthModalOpen(true)}
-      />
-
-      {/* 全局底部极简可拖动进度条：在播放页常驻，返回首页后只要有歌曲播放依然保持显示 */}
+      {/* 未选歌时保留控制入口，隐藏空时间和进度条。 */}
       <footer
         data-stop-stage-click
-        className={`progress-footer fixed bottom-0 left-0 right-0 z-[35] flex w-full flex-col gap-2 px-6 pb-6 pt-2 cursor-default transition-opacity duration-300 md:px-16 md:pb-8 ${
-          view === "player" || hasActivePlayback
-            ? "opacity-100 pointer-events-auto"
-            : "opacity-0 pointer-events-none"
-        }`}
+        className="progress-footer pointer-events-none fixed inset-x-0 bottom-0 z-[35] flex flex-col gap-3 px-6 pb-6 pt-2 md:px-16 md:pb-8"
       >
-        <div className="flex min-w-0 items-center justify-between gap-4 text-sm text-white/45 pointer-events-none">
-          <span className="min-w-0 truncate tracking-[0.04em] max-md:hidden">
+        <div className="flex min-w-0 items-center gap-1 text-sm text-white/45">
+          <span hidden={!showProgress} className="min-w-0 flex-1 truncate tracking-[0.04em] max-md:hidden">
             {view === "hero" && currentTrack ? `${currentTrack.name} · ${currentTrack.artists}` : statusHint}
           </span>
-          <button className="pointer-events-auto flex min-w-0 flex-1 touch-none items-center gap-2 py-1 text-left text-xs text-white/85 md:hidden"
+          <button hidden={!showProgress} className="pointer-events-auto flex min-w-0 flex-1 touch-none items-center gap-2 py-1 text-left text-xs text-white/85 md:hidden"
             onPointerDown={e => {
               miniPlayerStart.current = e.clientY;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -978,12 +940,47 @@ export function UtabiApp() {
             {view === "hero" && currentTrack && <CoverImage cover={currentTrack.cover} name={currentTrack.name} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />}
             <span className="line-clamp-2 text-left">{view === "hero" && currentTrack ? currentTrack.name + " · " + currentTrack.artists : statusHint}</span>
           </button>
-          <span ref={clockRef} className="shrink-0 tracking-[0.04em]">
+          <span hidden={!showProgress} ref={clockRef} className="shrink-0 tracking-[0.04em] tabular-nums">
             0:00 / 0:00
           </span>
+          <PlayerControlDock
+            onExpand={() => {
+              if (currentTrack) showPlayer(currentTrack);
+              else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
+            }}
+            player={player}
+            lines={preparedLyrics}
+            onStep={delta => {
+              if (currentTrack) stepPlaylist(delta);
+              else if (dockQueue.length) {
+                const index = (delta + dockQueue.length) % dockQueue.length;
+                selectDockTrack(dockQueue[index], index);
+              }
+            }}
+            open={dockOpen}
+            onToggleOpen={() => setDockOpen((v) => !v)}
+            onClose={closeDock}
+            currentTrack={currentTrack}
+            albumPalette={albumPalette}
+            audioUnavailable={audioUnavailable}
+            playMode={playMode}
+            onCyclePlayMode={cyclePlayMode}
+            isCurrentFavorite={isCurrentFavorite}
+            onToggleFavorite={handleToggleFavorite}
+            volume={volume}
+            onVolumeChange={setVolume}
+            playlist={dockQueue}
+            onSelectQueueTrack={selectDockTrack}
+            user={user}
+            playlists={playlists}
+            onAddTrackToPlaylist={handleAddTrackToPlaylist}
+            onQuickCreateAndAdd={handleQuickCreateAndAdd}
+            onOpenLibraryOrAuth={() => setAuthModalOpen(true)}
+          />
         </div>
 
         <div
+          inert={!showProgress}
           ref={progressHitRef}
           role="slider"
           tabIndex={0}
@@ -1021,7 +1018,7 @@ export function UtabiApp() {
             progressHitRef.current?.classList.remove("is-dragging");
             seekToSec(sec);
           }}
-          className="group relative -my-2.5 flex h-[26px] touch-none items-center cursor-pointer"
+          className={`group relative -my-2.5 flex h-[26px] touch-none items-center cursor-pointer transition-opacity ${showProgress ? "pointer-events-auto opacity-100" : "opacity-0"}`}
         >
           <div
             ref={progressTipRef}
@@ -1029,7 +1026,7 @@ export function UtabiApp() {
           >
             0:00
           </div>
-          <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/18 transition-[height] duration-150 group-hover:h-[6px] group-[.is-dragging]:h-[6px]">
+          <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/[0.18] transition-[height] duration-150 group-hover:h-[6px] group-[.is-dragging]:h-[6px]">
             <div
               ref={progressFillRef}
               className="h-full w-full origin-left scale-x-0 will-change-transform"

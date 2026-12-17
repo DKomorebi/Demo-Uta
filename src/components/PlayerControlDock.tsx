@@ -2,7 +2,7 @@
 
 import { DockSlider } from "./DockSlider";
 import { CoverImage } from "./CoverImage";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PracticeControls, type PracticeProps } from "./PracticeControls";
 import {
   SkipBack, SkipForward, Play, Pause,
@@ -16,14 +16,13 @@ import {
   Repeat1,
   Shuffle,
   SlidersHorizontal,
+  SlidersVertical,
   CircleStop,
   Volume1,
   Volume2,
   VolumeX,
-  X,
 } from "lucide-react";
 import type { AlbumPalette } from "@/lib/client-utils";
-import { getProxiedCoverUrl, makeFallbackCover } from "@/lib/client-utils";
 import type { PlayMode, PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
 
 const modeNames: Record<PlayMode, string> = { list: "列表循环", single: "单曲循环", shuffle: "列表随机", once: "只播放当前曲" };
@@ -79,40 +78,17 @@ export function PlayerControlDock({
   const canStart = !currentTrack && playlist.length > 0;
   const { isPlaying, ready, togglePlayPause } = player;
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const panelRef = useRef<HTMLDivElement | null>(null);
+  const controlsRef = useRef<HTMLDivElement | null>(null);
   const lastNonZeroVolRef = useRef(1);
 
-  const [subView, setView] = useState<DockSubView>("controls");
-  const previousHeight = useRef(0);
-  function setSubView(next: DockSubView) {
-    if (next === subView) return;
-    previousHeight.current = open ? panelRef.current?.offsetHeight ?? 0 : 0;
-    setView(next);
-  }
-
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    if (!panel || !previousHeight.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    panel.style.overflowY = "hidden";
-    const animation = panel.animate(
-      [{ height: previousHeight.current + "px" }, { height: panel.offsetHeight + "px" }],
-      { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" }
-    );
-    const restore = () => { panel.style.removeProperty("overflow-y"); };
-    animation.onfinish = restore;
-    return () => {
-      animation.onfinish = null;
-      animation.cancel();
-      restore();
-    };
-  }, [subView]);
+  const [subView, setSubView] = useState<DockSubView>("controls");
   const ModeIcon = { list: Repeat, single: Repeat1, shuffle: Shuffle, once: CircleStop }[playMode];
   const [newPlName, setNewPlName] = useState("");
   const [addedPlId, setAddedPlId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    if (panelRef.current) panelRef.current.scrollTop = 0;
+    if (controlsRef.current) controlsRef.current.scrollTop = 0;
     const dismiss = (event: MouseEvent) => {
       if (rootRef.current && !event.composedPath().includes(rootRef.current)) onClose();
     };
@@ -160,19 +136,17 @@ export function PlayerControlDock({
     if (!open) onToggleOpen();
   }
   const coverTrack = currentTrack ?? playlist[0];
-  const coverSrc = getProxiedCoverUrl(coverTrack?.cover) || makeFallbackCover(coverTrack?.name);
   const tab = subView === "controls" ? 0 : subView === "queue" ? 1 : 2;
 
   return (
-    <div ref={rootRef} data-stop-stage-click className="dock-root pointer-events-none fixed bottom-[78px] right-5 z-[45] cursor-default md:bottom-[86px] md:right-10">
+    <div ref={rootRef} data-stop-stage-click className="dock-root pointer-events-none fixed z-[45] ml-auto shrink-0 cursor-default text-base text-white md:relative">
       {open && <button aria-label="关闭面板" onClick={onClose} className="pointer-events-auto fixed inset-0 bg-black/45 md:hidden" tabIndex={-1} />}
       <div
-        ref={panelRef}
         id="player-dock"
         role="region"
         aria-label="播放控制面板"
         style={{ background: panelBg }}
-        className="player-dock pointer-events-none mb-3.5 subtle-scroll flex max-h-[calc(100dvh-168px)] w-[min(324px,calc(100vw-40px))] flex-col gap-2 overflow-y-auto overscroll-contain [&>*:not(.dock-cover)]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
+        className="player-dock pointer-events-none mb-2 subtle-scroll flex md:absolute md:bottom-full md:right-0 max-h-[calc(100dvh-118px)] w-[min(324px,calc(100vw-40px))] flex-col gap-2 overflow-hidden [&>:not(.dock-body)]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
         aria-hidden={!open}
         inert={!open}
       >
@@ -184,14 +158,22 @@ export function PlayerControlDock({
           <span className="h-1 w-10 rounded-full bg-white/35" />
         </button>
         {coverTrack && (
-          <div className="dock-cover">
-            <img key={coverTrack.id} src={coverSrc} alt={coverTrack.name}
-              title={[coverTrack.name, coverTrack.artists].filter(Boolean).join(" · ")}
-              onError={event => {
-                const img = event.currentTarget;
-                if (!img.src.startsWith("data:")) img.src = makeFallbackCover(coverTrack.name);
-              }}
-              className="block h-full w-auto aspect-square rounded-[18px] object-cover" />
+          <div className="dock-track flex min-w-0 items-center gap-3 pb-1">
+            <CoverImage key={coverTrack.id} cover={coverTrack.cover} name={coverTrack.name} alt=""
+              className="size-[68px] shrink-0 rounded-xl bg-white/5 object-cover" />
+            <div className="min-w-0 flex-1">
+              <div title={coverTrack.name} className="truncate text-base font-semibold leading-6 text-white">
+                {coverTrack.name}
+              </div>
+              {coverTrack.album && (
+                <div title={coverTrack.album} className="truncate text-xs leading-5 text-white/55">
+                  {coverTrack.album}
+                </div>
+              )}
+              <div title={coverTrack.artists} className="truncate text-[13px] leading-5 text-white/80">
+                {coverTrack.artists}
+              </div>
+            </div>
           </div>
         )}
 
@@ -241,8 +223,10 @@ export function PlayerControlDock({
         </div>
 
         {/* 子视图 1：主控制区（三联大圆角按钮 + 音量调节滑条） */}
-        {subView === "controls" && (
-          <div className="dock-content dock-controls flex flex-col gap-2">
+        <div className="dock-body relative min-h-0">
+          {/* 保留控制页的自然高度，队列和歌单在同一区域内独立滚动。 */}
+          <div ref={controlsRef} inert={subView !== "controls"} aria-hidden={subView !== "controls"}
+            className="dock-controls subtle-scroll flex max-h-full flex-col gap-2 overflow-y-auto overscroll-contain aria-hidden:invisible [&>*]:shrink-0">
             <div className="hidden items-center justify-center gap-6 md:flex">
               <button type="button" aria-label="上一曲" className="p-3" onClick={() => onStep(-1)}><SkipBack size={20} fill="currentColor" /></button>
               <button type="button" disabled={!ready && !canStart} aria-label={isPlaying ? "暂停" : "播放"}
@@ -260,11 +244,8 @@ export function PlayerControlDock({
                 onClick={onCyclePlayMode}
                 aria-label={modeNames[playMode]}
                 title={modeNames[playMode]}
-                className={`flex h-11 items-center justify-center rounded-[14px] transition active:scale-95 ${
-                  playMode === "list"
-                    ? "bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white"
-                    : "bg-white/[0.18] text-white"
-                }`}
+                className="dock-action"
+                data-active={playMode !== "list"}
               >
                 <span className="dock-icon" key={playMode}><ModeIcon size={18} strokeWidth={1.9} /></span>
               </button>
@@ -275,11 +256,8 @@ export function PlayerControlDock({
                 onClick={() => currentTrack && onToggleFavorite(currentTrack)}
                 aria-label={isCurrentFavorite ? "取消喜爱" : "喜爱"}
                 title={isCurrentFavorite ? "已喜爱" : "喜爱"}
-                className={`flex h-11 items-center justify-center rounded-[14px] transition active:scale-95 disabled:opacity-40 ${
-                  isCurrentFavorite
-                    ? "bg-rose-500/30 text-rose-400 hover:bg-rose-500/40"
-                    : "bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white"
-                }`}
+                className="dock-action"
+                aria-pressed={isCurrentFavorite}
               >
                 <Heart className={`size-[18px] ${isCurrentFavorite ? "fill-current" : ""}`} strokeWidth={1.9} />
               </button>
@@ -293,125 +271,124 @@ export function PlayerControlDock({
                   rel="noreferrer"
                   aria-label="下载音频"
                   title="下载音频"
-                  className="flex h-11 items-center justify-center rounded-[14px] bg-white/[0.08] text-white/80 transition hover:bg-white/[0.14] hover:text-white active:scale-95"
+                  className="dock-action"
                 >
                   <Download size={18} strokeWidth={1.9} />
                 </a>
               ) : (
                 <div
-                  aria-label="暂无可下载音源"
-                  className="flex h-11 items-center justify-center rounded-[14px] bg-white/[0.04] text-white/25"
+                  aria-label="暂无可下载音源" aria-disabled="true"
+                  className="dock-action"
                 >
                   <Download size={18} strokeWidth={1.9} />
                 </div>
               )}
             </div>
 
-            {/* 音量控制条 */}
-            <DockSlider label="音量调节" value={volume} onChange={onVolumeChange}
-              action={volume === 0 ? "取消静音" : "静音"} onAction={handleToggleMute}
-              icon={<span key={VolumeIcon.displayName} className="dock-icon"><VolumeIcon size={18} /></span>} />
-            <PracticeControls player={player} lines={lines} />
+            <PracticeControls player={player} lines={lines}>
+              <DockSlider label="音量调节" value={volume} onChange={onVolumeChange}
+                action={volume === 0 ? "取消静音" : "静音"} onAction={handleToggleMute}
+                icon={<span key={VolumeIcon.displayName} className="dock-icon"><VolumeIcon size={18} /></span>} />
+            </PracticeControls>
           </div>
-        )}
 
-        {/* 子视图 2：内嵌当前播放列表 */}
-        {subView === "queue" && (
-          <div className="dock-content subtle-scroll flex max-h-[210px] flex-col gap-1 overflow-y-auto pr-0.5">
-            {playlist.length === 0 ? (
-              <p className="py-8 text-center text-xs text-white/40">播放列表为空</p>
-            ) : (
-              playlist.map((song, idx) => {
-                const isCur = currentTrack?.id === song.id;
-                return (
-                  <button
-                    key={`${song.id}-${idx}`}
-                    type="button"
-                    onClick={() => {
-                      onSelectQueueTrack(song, idx);
-                      if (window.matchMedia("(max-width: 767px)").matches) onClose();
-                    }}
-                    className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-left transition ${
-                      isCur ? "bg-white/[0.15]" : "hover:bg-white/[0.08]"
-                    }`}
-                  >
-                    <CoverImage
-                      cover={song.cover} name={song.name}
-                      alt=""
-                      className="h-9 w-9 shrink-0 rounded-lg bg-white/10 object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className="truncate text-xs font-semibold"
-                        style={{ color: isCur ? "var(--accent-lit)" : "#ffffff" }}
-                      >
-                        {song.name}
-                      </div>
-                      <div className="truncate text-[11px] text-white/50">{song.artists}</div>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        )}
-
-        {/* 子视图 3：内嵌添加至歌单 */}
-        {subView === "playlist" && currentTrack && (
-          <div className="dock-content flex flex-col gap-2">
-            <form onSubmit={handleCreateSubmit} className="flex gap-1.5">
-              <input
-                type="text"
-                value={newPlName}
-                onChange={(e) => setNewPlName(e.target.value)}
-                placeholder="新建歌单并加入..."
-                className="min-w-0 flex-1 rounded-xl bg-white/[0.07] px-3 py-2 text-xs text-white placeholder:text-white/38 outline-none focus:bg-white/[0.12]"
-              />
-              <button
-                type="submit"
-                aria-label="新建并加入"
-                className="rounded-xl bg-white/90 px-2.5 text-[#0c101a] transition hover:bg-white"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </form>
-
-            <div className="subtle-scroll flex max-h-[168px] flex-col gap-1 overflow-y-auto pr-0.5">
-              {playlists.length === 0 ? (
-                <p className="py-5 text-center text-xs text-white/40">暂无歌单，可在上方新建</p>
+          {/* 子视图 2：内嵌当前播放列表 */}
+          {subView === "queue" && (
+            <div className="dock-content subtle-scroll absolute inset-0 flex overscroll-contain flex-col gap-1 overflow-y-auto pr-0.5">
+              {playlist.length === 0 ? (
+                <p className="py-8 text-center text-xs text-white/40">播放列表为空</p>
               ) : (
-                playlists.map((pl) => {
-                  const exists = pl.songs.some((s) => s.songId === currentTrack.id);
-                  const justAdded = addedPlId === pl.id;
+                playlist.map((song, idx) => {
+                  const isCur = currentTrack?.id === song.id;
                   return (
                     <button
-                      key={pl.id}
+                      key={`${song.id}-${idx}`}
                       type="button"
-                      onClick={async () => {
-                        if (!await onAddTrackToPlaylist(pl.id, currentTrack)) return;
-                        setAddedPlId(pl.id);
-                        setTimeout(() => setAddedPlId(null), 1600);
+                      onClick={() => {
+                        onSelectQueueTrack(song, idx);
+                        if (window.matchMedia("(max-width: 767px)").matches) onClose();
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs text-white/85 transition hover:bg-white/[0.10] hover:text-white"
+                      className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-left transition ${
+                        isCur ? "bg-white/[0.15]" : "hover:bg-white/[0.08]"
+                      }`}
                     >
-                      <span className="truncate font-medium">{pl.name}</span>
-                      <span className="shrink-0 text-[11px] text-white/45">
-                        {justAdded || exists ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-300" />
-                        ) : (
-                          `${pl.songs.length} 首`
-                        )}
-                      </span>
+                      <CoverImage
+                        cover={song.cover} name={song.name}
+                        alt=""
+                        className="h-9 w-9 shrink-0 rounded-lg bg-white/10 object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className="truncate text-xs font-semibold"
+                          style={{ color: isCur ? "var(--accent-lit)" : "#ffffff" }}
+                        >
+                          {song.name}
+                        </div>
+                        <div className="truncate text-[11px] text-white/50">{song.artists}</div>
+                      </div>
                     </button>
                   );
                 })
               )}
             </div>
-          </div>
-        )}
+          )}
+
+          {/* 子视图 3：内嵌添加至歌单 */}
+          {subView === "playlist" && currentTrack && (
+            <div className="dock-content absolute inset-0 flex flex-col gap-2">
+              <form onSubmit={handleCreateSubmit} className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={newPlName}
+                  onChange={(e) => setNewPlName(e.target.value)}
+                  placeholder="新建歌单并加入..."
+                  className="min-w-0 flex-1 rounded-xl bg-white/[0.07] px-3 py-2 text-xs text-white placeholder:text-white/38 outline-none focus:bg-white/[0.12]"
+                />
+                <button
+                  type="submit"
+                  aria-label="新建并加入"
+                  className="rounded-xl bg-white/90 px-2.5 text-[#0c101a] transition hover:bg-white"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </form>
+
+              <div className="subtle-scroll flex min-h-0 flex-1 overscroll-contain flex-col gap-1 overflow-y-auto pr-0.5">
+                {playlists.length === 0 ? (
+                  <p className="py-5 text-center text-xs text-white/40">暂无歌单，可在上方新建</p>
+                ) : (
+                  playlists.map((pl) => {
+                    const exists = pl.songs.some((s) => s.songId === currentTrack.id);
+                    const justAdded = addedPlId === pl.id;
+                    return (
+                      <button
+                        key={pl.id}
+                        type="button"
+                        onClick={async () => {
+                          if (!await onAddTrackToPlaylist(pl.id, currentTrack)) return;
+                          setAddedPlId(pl.id);
+                          setTimeout(() => setAddedPlId(null), 1600);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs text-white/85 transition hover:bg-white/[0.10] hover:text-white"
+                      >
+                        <span className="truncate font-medium">{pl.name}</span>
+                        <span className="shrink-0 text-[11px] text-white/45">
+                          {justAdded || exists ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-300" />
+                          ) : (
+                            `${pl.songs.length} 首`
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* 右下角圆形触发按钮（打开时变为白色圆底 X，与参考图一致） */}
       <nav aria-label="移动播放控制" className="phone-controls pointer-events-auto relative flex items-center justify-between md:hidden">
         <button aria-label="播放设置" aria-pressed={open && subView === "controls"} onClick={() => toggleSheet("controls")}><SlidersHorizontal size={21}/></button>
         <button aria-label="上一曲" onClick={() => onStep(-1)}><SkipBack size={22} fill="currentColor"/></button>
@@ -430,14 +407,10 @@ export function PlayerControlDock({
           aria-controls="player-dock"
           aria-label={open ? "收起控制面板" : "打开播放控制面板"}
           title={open ? "收起控制面板" : "播放控制与列表"}
-          className={`pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full transition duration-200 hover:scale-105 active:scale-95 ${
-            open
-              ? "bg-white text-[#11151e] shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
-              : "bg-white/[0.10] text-white/75 backdrop-blur-xl hover:bg-white/[0.18] hover:text-white"
-          }`}
+          className="dock-toggle group pointer-events-auto ml-1 grid size-10 place-items-center rounded-full text-white/60 transition-colors duration-150 hover:text-white focus-visible:ring-2 focus-visible:ring-white/75 aria-expanded:text-[var(--accent-lit)]"
         >
-          <span className="dock-icon" key={String(open)}>
-            {open ? <X size={20} /> : <SlidersHorizontal size={18} />}
+          <span className="grid size-8 place-items-center rounded-full transition-colors duration-150 group-hover:bg-white/10 group-aria-expanded:bg-white/10">
+            <SlidersVertical size={18} strokeWidth={1.8} aria-hidden="true" />
           </span>
         </button>
       </div>
