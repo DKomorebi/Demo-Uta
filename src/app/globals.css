@@ -454,18 +454,34 @@ nextjs-portal,
   .dock-volume:has(input[data-dragging]) .volume-value { transform: none; }
 }
 
-.track-navigation .account-action button {
-  opacity: 0;
-  transform: translateY(-6px);
+.player-top-ui {
   transition: opacity 340ms ease, transform 300ms var(--ease-cinema);
 }
-.track-navigation[data-visible="true"] .account-action button,
-.track-navigation .account-action button:focus-visible {
-  opacity: 1;
-  transform: none;
+.player-top-ui.is-ui-hidden {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
 }
-@media (hover: hover) {
-  .track-navigation .account-action:hover button { opacity: 1; transform: none; }
+.player-top-toggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.player-top-toggle:focus-visible {
+  outline: 2px solid rgba(255,255,255,.6);
+  outline-offset: 2px;
+  border-radius: 16px;
+}
+.player-top-bar .account-action {
+  position: static;
+}
+@keyframes volume-hold-fill {
+  from { stroke-dashoffset: var(--ring-circumference, 194.779); color: #ff5a5f; }
+  to { stroke-dashoffset: 0; color: #4ade80; }
+}
+.volume-hold-progress {
+  animation: volume-hold-fill var(--volume-hold-duration, 1000ms) linear forwards;
 }
 .slider-mark {
   position: absolute;
@@ -476,7 +492,7 @@ nextjs-portal,
 }
 .search-command-shell input::-webkit-search-cancel-button { appearance: none; }
 @media (prefers-reduced-motion: reduce) {
-  .track-navigation .account-action button { transition: none; }
+  .player-top-ui { transition: none; }
 }
 
 /* 手机单手操作：底栏常驻，播放设置与队列共用底部抽屉。 */
@@ -509,7 +525,7 @@ nextjs-portal,
   [aria-label="沉浸播放舞台"] {
     padding: calc(18px + env(safe-area-inset-top)) 14px calc(var(--phone-bottom) + 48px);
   }
-  [aria-label="沉浸播放舞台"] header { max-width: calc(100vw - 148px); }
+  [aria-label="沉浸播放舞台"] header { max-width: 100%; }
   .track-edge { display: none; }
   .lyrics-reel-mask { padding: 0; }
   .reel-line > div:first-child { font-size: clamp(23px, 6.6vw, 32px); overflow-wrap: anywhere; }

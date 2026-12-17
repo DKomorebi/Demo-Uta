@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
-  ChevronLeft,
   Pause,
   Play,
 } from "lucide-react";
@@ -15,6 +14,8 @@ import { FluidBackground } from "./FluidBackground";
 import { LibraryDrawer, type LibraryTab } from "./LibraryDrawer";
 import { PlatformSyncModal } from "./PlatformSyncModal";
 import { TrackNavigation } from "./TrackNavigation";
+import { PlayerTopBar } from "./PlayerTopBar";
+import { VolumeHoldRing, type VolumeRingPhase } from "./VolumeHoldRing";
 import { PlayerControlDock } from "./PlayerControlDock";
 import {
   extractAlbumPalette,
@@ -37,6 +38,18 @@ import { useLyrics } from "@/hooks/useLyrics";
 import { useLyricTimeline } from "@/hooks/useLyricTimeline";
 
 import { lineLoop } from "@/lib/lyric-timeline";
+import {
+  HOLD_RING_DELAY_MS,
+  isDownSwipe,
+  isHorizontalSwipe,
+  lockAxis,
+  LONG_PRESS_MS,
+  playerZoneAt,
+  volumeDragSpan,
+  volumeFromDrag,
+  type PlayerGestureZone,
+  type PlayerRect,
+} from "@/lib/player-gestures";
 gsap.registerPlugin(useGSAP);
 
 const DEFAULT_PALETTE: AlbumPalette = {
@@ -74,6 +87,19 @@ export function UtabiApp() {
   const miniPlayerStart = useRef(0);
   const lyricTouch = useRef<number | null>(null);
   const swipe = useRef({ id: -1, x: 0, y: 0, axis: "", dragged: false });
+  const playerSwipe = useRef({
+    id: -1, x: 0, y: 0, axis: "" as "" | "x" | "y", dragged: false,
+    zone: "none" as PlayerGestureZone, startVolume: 1, lastVolume: 1, armed: false,
+  });
+  const longPressTimer = useRef<number | null>(null);
+  const holdDelayTimer = useRef<number | null>(null);
+  const longPressTarget = useRef<HTMLElement | null>(null);
+  const topSwipe = useRef({ id: -1, x: 0, y: 0, axis: "" as "" | "x" | "y", dragged: false });
+  const [uiVisible, setUiVisible] = useState(true);
+  const [uiRevealKey, setUiRevealKey] = useState(0);
+  const [volumeRing, setVolumeRing] = useState<{ phase: VolumeRingPhase; volume: number; key: number }>({
+    phase: "idle", volume: 1, key: 0,
+  });
 
   // 精选曲单与多维搜索状态
   const [featuredSongs, setFeaturedSongs] = useState<SongMeta[]>([]);
@@ -242,6 +268,8 @@ export function UtabiApp() {
   const { audioRef, isPlaying, audioUnavailableMsg, statusHint, getCurrentSec, startPlayback,
     togglePlayPause, loadTrackAndPlay, currentTrack, durationRef, isDraggingRef, dragPreviewSecRef,
     volume, setVolume, bassRef, highRef } = player;
+  const volumeRef = useRef(volume);
+  useEffect(() => { volumeRef.current = volume; }, [volume]);
   const audioUnavailable = Boolean(audioUnavailableMsg);
   const lyrics = useLyrics(player.lyricsId);
   const { preparedLyrics } = lyrics;
@@ -510,23 +538,21 @@ export function UtabiApp() {
     });
   }, []);
 
-  const account = <HomeActions user={user} onAccount={() => {
+  const handleAccount = useCallback(() => {
     setDockOpen(false);
     if (!user) setAuthModalOpen(true);
     else { setDrawerTab("favorites"); setDrawerOpen(true); }
-  }} />;
+  }, [user]);
+  const account = <HomeActions user={user} onAccount={handleAccount} />;
 
-  // 锁定方向后再跟随手指，防止切歌时触发歌词跳转、暂停或下拉返回。
+  // 锁定方向后再跟随手指，防止切歌时触发歌词跳转、暂停或下拉返回（仅选歌首页）。
   const stageGestures = {
     onPointerDown(e: React.PointerEvent<HTMLElement>) {
       if (!e.isPrimary || e.button !== 0) return;
       swipe.current = { id: -1, x: e.clientX, y: e.clientY, axis: "", dragged: false };
       if (transitioningRef.current || dockOpen || drawerOpen || authModalOpen || syncModalOpen || catalogTarget ||
-        (view === "hero" && heroResultsOpen) ||
+        heroResultsOpen ||
         (e.target as Element).closest("[data-stop-stage-click],input,textarea")) return;
-      lyricTouch.current = view === "player" && e.pointerType === "touch" &&
-        window.matchMedia("(max-width: 767px)").matches &&
-        (e.target as Element).closest(".lyrics-reel-mask") && preparedLyrics.length ? e.clientY : null;
       swipe.current.id = e.pointerId;
     },
     onPointerMove(e: React.PointerEvent<HTMLElement>) {
@@ -540,17 +566,6 @@ export function UtabiApp() {
         state.dragged = true;
         e.currentTarget.setPointerCapture(e.pointerId);
       }
-      if (state.axis === "y" && lyricTouch.current !== null) {
-        timeline.browseBy(lyricTouch.current - e.clientY);
-        lyricTouch.current = e.clientY;
-        return;
-      }
-      if (view !== "player" || state.axis !== "y" || reduceMotionRef.current) return;
-      const pull = Math.max(0, Math.min(280, dy));
-      gsap.set(playerStageRef.current, {
-        y: pull * .48, scale: 1 - Math.min(.07, pull / 2400), opacity: 1 - Math.min(.45, pull / 420),
-      });
-      gsap.set(heroBgRef.current, { autoAlpha: Math.min(.68, pull / 240) });
     },
     onPointerUp(e: React.PointerEvent<HTMLElement>) {
       const state = swipe.current;
@@ -559,26 +574,16 @@ export function UtabiApp() {
       const dx = e.clientX - state.x;
       const dy = e.clientY - state.y;
       const vertical = Math.abs(dy) > Math.abs(dx) * 1.25;
-      if (view === "hero") {
-        if (vertical && dy <= -72 && state.axis !== "x") {
-          state.dragged = true;
-          if (currentTrack && !audioUnavailable) showPlayer(currentTrack);
-          else if (currentTrack) transitionToPlayer(currentTrack, dockQueue, currentIndexRef.current);
-          else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
-        }
-      } else if (state.axis === "y") {
-        if (lyricTouch.current !== null) return;
-        if (vertical && dy >= 105) transitionBackToHero();
-        else resetPull();
-      } else if (Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      if (vertical && dy <= -72 && state.axis !== "x") {
         state.dragged = true;
-        stepPlaylist(dx < 0 ? 1 : -1);
+        if (currentTrack && !audioUnavailable) showPlayer(currentTrack);
+        else if (currentTrack) transitionToPlayer(currentTrack, dockQueue, currentIndexRef.current);
+        else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
       }
     },
     onPointerCancel(e: React.PointerEvent<HTMLElement>) {
       if (e.pointerId !== swipe.current.id) return;
       swipe.current.id = -1;
-      if (view === "player" && swipe.current.axis === "y") resetPull();
     },
     onClickCapture(e: React.MouseEvent<HTMLElement>) {
       if (swipe.current.dragged && e.detail > 0) {
@@ -588,11 +593,247 @@ export function UtabiApp() {
       }
     },
   };
+
+  const handleHeroClick = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("button,a,input,textarea,select,form,[role='slider'],[data-stop-stage-click]")) return;
+    if (transitioningRef.current || drawerOpen || authModalOpen || syncModalOpen || catalogTarget || heroResultsOpen) return;
+    if (dockOpen) {
+      setDockOpen(false);
+      return;
+    }
+    if (!hasActivePlayback) return;
+    togglePlayPause();
+  };
+
+  function applyPull(dy: number) {
+    if (reduceMotionRef.current) return;
+    const pull = Math.max(0, Math.min(280, dy));
+    gsap.set(playerStageRef.current, {
+      y: pull * .48, scale: 1 - Math.min(.07, pull / 2400), opacity: 1 - Math.min(.45, pull / 420),
+    });
+    gsap.set(heroBgRef.current, { autoAlpha: Math.min(.68, pull / 240) });
+  }
   function resetPull() {
     if (reduceMotionRef.current) return;
     gsap.to(playerStageRef.current, { y: 0, scale: 1, opacity: 1, duration: .42, ease: "power3.out" });
     gsap.to(heroBgRef.current, { autoAlpha: 0, duration: .34, ease: "power2.out" });
   }
+
+  const getLyricTextRects = () => {
+    const root = playerStageRef.current;
+    if (!root) return [] as PlayerRect[];
+    const rects: PlayerRect[] = [];
+    root.querySelectorAll<HTMLElement>(".reel-line").forEach((line) => {
+      const candidates = [line.firstElementChild as HTMLElement | null, line.querySelector<HTMLElement>(".reel-trans")];
+      for (const el of candidates) {
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) rects.push(rect);
+      }
+    });
+    return rects;
+  };
+
+  const bumpUiTimer = useCallback(() => setUiRevealKey(k => k + 1), []);
+  const toggleUi = useCallback(() => {
+    if (uiVisible) setUiVisible(false);
+    else { setUiVisible(true); setUiRevealKey(k => k + 1); }
+  }, [uiVisible]);
+
+  useEffect(() => {
+    if (view !== "player" || !isPlaying || dockOpen || drawerOpen || authModalOpen || syncModalOpen || catalogTarget) {
+      setUiVisible(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setUiVisible(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [view, isPlaying, dockOpen, drawerOpen, authModalOpen, syncModalOpen, catalogTarget, uiRevealKey]);
+
+  const playerGestureBlocked = () => transitioningRef.current || dockOpen || drawerOpen ||
+    authModalOpen || syncModalOpen || Boolean(catalogTarget);
+
+  const clearLongPress = useCallback(() => {
+    if (holdDelayTimer.current !== null) {
+      window.clearTimeout(holdDelayTimer.current);
+      holdDelayTimer.current = null;
+    }
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    longPressTarget.current = null;
+  }, []);
+
+  useEffect(() => clearLongPress, [clearLongPress]);
+
+  const hideVolumeRing = useCallback(() => {
+    setVolumeRing(r => r.phase === "idle" ? r : { ...r, phase: "idle" });
+  }, []);
+
+  // 播放页手势：整行横滑切歌；歌词文字只负责点击跳转；歌词空白竖直浏览、点击暂停、长按 2 秒后竖直调音量。
+  const playerGestures = {
+    onPointerDown(e: React.PointerEvent<HTMLElement>) {
+      if (!e.isPrimary || e.button !== 0) return;
+      clearLongPress();
+      const state = playerSwipe.current;
+      state.id = -1;
+      state.x = e.clientX;
+      state.y = e.clientY;
+      state.axis = "";
+      state.dragged = false;
+      state.zone = "none";
+      state.armed = false;
+      state.startVolume = volumeRef.current;
+      state.lastVolume = volumeRef.current;
+      lyricTouch.current = null;
+      hideVolumeRing();
+      if (playerGestureBlocked() || (e.target as Element).closest("[data-stop-stage-click],input,textarea")) return;
+      const zone = playerZoneAt(e.clientX, e.clientY, getLyricTextRects());
+      state.id = e.pointerId;
+      state.zone = zone;
+      if (zone === "control") {
+        lyricTouch.current = preparedLyrics.length ? e.clientY : null;
+        const pointerId = e.pointerId;
+        longPressTarget.current = e.currentTarget;
+        // 先等待短暂延迟，避免轻点和暂停反馈重叠。
+        holdDelayTimer.current = window.setTimeout(() => {
+          holdDelayTimer.current = null;
+          if (playerSwipe.current.id !== pointerId || playerSwipe.current.axis || playerSwipe.current.armed) return;
+          setVolumeRing({ phase: "holding", volume: volumeRef.current, key: Date.now() });
+          longPressTimer.current = window.setTimeout(() => {
+            longPressTimer.current = null;
+            if (playerSwipe.current.id !== pointerId || playerSwipe.current.axis || playerSwipe.current.armed) return;
+            playerSwipe.current.armed = true;
+            playerSwipe.current.dragged = true;
+            lyricTouch.current = null;
+            setVolumeRing(r => r.phase === "holding" ? { ...r, phase: "armed" } : r);
+            try {
+              longPressTarget.current?.setPointerCapture(pointerId);
+            } catch {}
+          }, LONG_PRESS_MS);
+        }, HOLD_RING_DELAY_MS);
+      }
+      bumpUiTimer();
+    },
+    onPointerMove(e: React.PointerEvent<HTMLElement>) {
+      const state = playerSwipe.current;
+      if (e.pointerId !== state.id) return;
+      const dx = e.clientX - state.x;
+      const dy = e.clientY - state.y;
+      if (!state.axis) {
+        const axis = lockAxis(dx, dy, 12);
+        if (!axis) return;
+        clearLongPress();
+        if (!state.armed) hideVolumeRing();
+        state.axis = axis;
+        state.dragged = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      if (state.axis !== "y") return;
+      if (state.zone === "control" && state.armed) {
+        const next = volumeFromDrag(state.startVolume, dy, volumeDragSpan(window.innerHeight));
+        if (Math.abs(next - state.lastVolume) < 0.002) return;
+        state.lastVolume = next;
+        setVolume(next);
+        setVolumeRing(r => r.phase === "armed" || r.phase === "volume" ? { ...r, phase: "volume", volume: next } : r);
+        return;
+      }
+      if (state.zone === "control" && lyricTouch.current !== null) {
+        timeline.browseBy(lyricTouch.current - e.clientY);
+        lyricTouch.current = e.clientY;
+      }
+    },
+    onPointerUp(e: React.PointerEvent<HTMLElement>) {
+      const state = playerSwipe.current;
+      if (e.pointerId !== state.id) return;
+      clearLongPress();
+      hideVolumeRing();
+      state.id = -1;
+      lyricTouch.current = null;
+      const dx = e.clientX - state.x;
+      const dy = e.clientY - state.y;
+      if (state.axis === "x" && isHorizontalSwipe(dx, dy)) {
+        state.dragged = true;
+        stepPlaylist(dx < 0 ? 1 : -1);
+      }
+    },
+    onPointerCancel(e: React.PointerEvent<HTMLElement>) {
+      if (e.pointerId !== playerSwipe.current.id) return;
+      clearLongPress();
+      hideVolumeRing();
+      playerSwipe.current.id = -1;
+      playerSwipe.current.dragged = false;
+      lyricTouch.current = null;
+    },
+    onClickCapture(e: React.MouseEvent<HTMLElement>) {
+      if (playerSwipe.current.dragged && e.detail > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        playerSwipe.current.dragged = false;
+        return;
+      }
+      if (viewRef.current !== "player" || e.detail === 0 || playerGestureBlocked()) return;
+      const target = e.target as HTMLElement;
+      if (target.closest("[data-stop-stage-click],input,textarea")) return;
+      // 只有命中的歌词文字才走歌词跳转；命中歌词行空白处或其他空白时改为暂停/播放。
+      if (playerZoneAt(e.clientX, e.clientY, getLyricTextRects()) === "control") {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePlayPause();
+      }
+    },
+  };
+
+  const handlePlayerClick = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-stop-stage-click]")) return;
+    if (dockOpen) setDockOpen(false);
+  };
+
+  const handleTopCenterClick = () => {
+    if (playerGestureBlocked() || topSwipe.current.dragged) return;
+    toggleUi();
+  };
+
+  // 上方中间：点击显隐 UI，下划返回首页。
+  const topCenterHandlers = {
+    onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+      if (!e.isPrimary || e.button !== 0) return;
+      topSwipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: "", dragged: false };
+    },
+    onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+      const state = topSwipe.current;
+      if (e.pointerId !== state.id || playerGestureBlocked()) return;
+      const dx = e.clientX - state.x;
+      const dy = e.clientY - state.y;
+      if (!state.axis) {
+        const axis = lockAxis(dx, dy, 12);
+        if (!axis) return;
+        state.axis = axis;
+        state.dragged = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      if (state.axis === "y" && dy > 0) applyPull(dy);
+    },
+    onPointerUp(e: React.PointerEvent<HTMLButtonElement>) {
+      const state = topSwipe.current;
+      if (e.pointerId !== state.id) return;
+      state.id = -1;
+      const dx = e.clientX - state.x;
+      const dy = e.clientY - state.y;
+      if (state.axis === "y") {
+        if (isDownSwipe(dy, dx)) transitionBackToHero();
+        else resetPull();
+      }
+    },
+    onPointerCancel(e: React.PointerEvent<HTMLButtonElement>) {
+      if (e.pointerId !== topSwipe.current.id) return;
+      topSwipe.current.id = -1;
+      resetPull();
+    },
+    onClick: handleTopCenterClick,
+  };
 
   useEffect(() => {
     const onPointer = (e: PointerEvent) => {
@@ -752,6 +993,7 @@ export function UtabiApp() {
         ref={heroStageRef}
         data-search-open={heroResultsOpen}
         {...stageGestures}
+        onClick={handleHeroClick}
         style={{ touchAction: heroResultsOpen ? "auto" : "pan-x pinch-zoom" }}
         className="fixed inset-0 z-10 flex flex-col items-center justify-between px-5 pb-[14vh] pt-[24vh] md:px-14"
         aria-label="选歌首页"
@@ -843,67 +1085,32 @@ export function UtabiApp() {
       {/* ==================== 第二幕：极致纯净电影级居中播放舞台（支持按住下拉返回首页） ==================== */}
       <main
         ref={playerStageRef}
-        {...stageGestures}
+        {...playerGestures}
         style={{ touchAction: "pinch-zoom" }}
-        onClick={(e) => {
-          const target = e.target as HTMLElement;
-          if (
-            target.closest("[data-stop-stage-click]") ||
-            target.closest(".reel-line")
-          ) {
-            return;
-          }
-          if (dockOpen) {
-            setDockOpen(false);
-            return;
-          }
-          togglePlayPause();
-        }}
+        onClick={handlePlayerClick}
         className="fixed inset-0 z-12 flex flex-col justify-between px-6 py-7 opacity-0 invisible pointer-events-none cursor-pointer md:px-16 md:py-10"
         aria-label="沉浸播放舞台"
         aria-hidden={view !== "player"}
       >
-        {/* 顶部栏：左上角 [返回图标纵向居中对齐] + 三行纵向歌曲信息（歌名/歌手/专辑）；右上角纯图标按钮组 */}
-        <div className="relative z-20 flex items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3.5 md:gap-4">
-            <button
-              type="button"
-              data-stop-stage-click
-              onClick={() => transitionBackToHero()}
-              aria-label="返回首页"
-              title="返回首页（也可按住页面下拉）"
-              className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/60 transition duration-200 hover:-translate-x-0.5 hover:scale-110 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
-            >
-              <ChevronLeft className="h-6 w-6" strokeWidth={1.85} />
-            </button>
-
-            <header data-stop-stage-click ref={metaGroupRef} className="flex min-w-0 max-w-[min(560px,calc(100vw-164px))] flex-col gap-1 pointer-events-auto">
-              <h2 className="truncate text-[clamp(1.45rem,2.2vw,2.05rem)] font-extrabold leading-tight tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
-                {currentTrack?.name || ""}
-              </h2>
-              <p className="no-scrollbar overflow-x-auto whitespace-nowrap text-base font-medium text-white/75">
-                {currentTrack?.artistLinks?.length ? currentTrack.artistLinks.map(({ id, name }, i) => (
-                  <span key={id + i}>
-                    {i > 0 && " / "}
-                    {id ? <button type="button" className="hover:text-white transition hover:brightness-125 hover:drop-shadow-[0_0_8px_currentColor] focus-visible:text-white"
-                      onClick={() => setCatalogTarget({ type: "artist", id, name })}>{name}</button> : name}
-                  </span>
-                )) : currentTrack?.artists}
-              </p>
-              <p className="truncate text-sm font-semibold tracking-[0.02em]" style={{ color: "var(--accent-lit)" }}>
-                {currentTrack?.albumId ? (
-                  <button type="button" className="block max-w-full truncate transition hover:brightness-125 hover:drop-shadow-[0_0_8px_currentColor] focus-visible:text-white"
-                    onClick={() => setCatalogTarget({ type: "album", id: currentTrack.albumId!, name: currentTrack.album })}>
-                    {currentTrack.album}
-                  </button>
-                ) : currentTrack?.album}
-              </p>
-            </header>
-          </div>
-        </div>
+        <PlayerTopBar
+          track={currentTrack}
+          visible={uiVisible}
+          metaGroupRef={metaGroupRef}
+          onBack={() => transitionBackToHero()}
+          onArtist={(id, name) => setCatalogTarget({ type: "artist", id, name })}
+          onAlbum={(id, name) => setCatalogTarget({ type: "album", id, name })}
+          user={user}
+          onAccount={handleAccount}
+          centerHandlers={topCenterHandlers}
+        />
 
         {view === "player" && (
-          <TrackNavigation account={account} dockOpen={dockOpen} key={currentTrack?.id} playing={isPlaying} onStep={stepPlaylist} />
+          <TrackNavigation
+            dockOpen={dockOpen}
+            key={currentTrack?.id}
+            visible={uiVisible}
+            onStep={(delta) => { bumpUiTimer(); stepPlaylist(delta); }}
+          />
         )}
 
         <LyricsView onRetry={() => { if (currentTrack) void loadTrackAndPlay(currentTrack); }}
@@ -917,6 +1124,10 @@ export function UtabiApp() {
           }}
         />
       </main>
+
+      {view === "player" && (
+        <VolumeHoldRing phase={volumeRing.phase} volume={volumeRing.phase === "volume" ? volumeRing.volume : volume} holdKey={volumeRing.key} />
+      )}
 
       {/* 未选歌时保留控制入口，隐藏空时间和进度条。 */}
       <footer

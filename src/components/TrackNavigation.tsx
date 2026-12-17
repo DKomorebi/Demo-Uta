@@ -1,29 +1,14 @@
-import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface Props {
-  account: React.ReactNode;
   dockOpen: boolean;
-  playing: boolean;
+  visible: boolean;
   onStep: (delta: number) => void;
 }
 
-export function TrackNavigation({ playing, onStep, account, dockOpen }: Props) {
-  const [shown, setShown] = useState(true);
-  const [reveal, setReveal] = useState(0);
-  useEffect(() => {
-    setShown(true);
-    if (!playing) return;
-    const timer = window.setTimeout(() => setShown(false), 3000);
-    return () => window.clearTimeout(timer);
-  }, [playing, reveal]);
-
+export function TrackNavigation({ visible, onStep, dockOpen }: Props) {
   return (
-    <div className="track-navigation contents" data-visible={shown || !playing || dockOpen}
-      onPointerDown={event => {
-        if (event.pointerType === "touch") setReveal(n => n + 1);
-      }}>
-      {account}
+    <div className="track-navigation contents" data-visible={visible && !dockOpen}>
       {!dockOpen && <nav data-stop-stage-click aria-label="切换歌曲">
         {([-1, 1] as const).map(delta => {
           const Icon = delta === -1 ? ChevronLeft : ChevronRight;

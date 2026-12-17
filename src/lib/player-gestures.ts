@@ -1,0 +1,42 @@
+export type PlayerGestureZone = "lyrics" | "control" | "none";
+
+export const LONG_PRESS_MS = 700;
+export const HOLD_RING_DELAY_MS = 300;
+
+export interface PlayerRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export function pointInRect(x: number, y: number, rect: PlayerRect, padding = 0) {
+  return x >= rect.left - padding && x <= rect.right + padding &&
+    y >= rect.top - padding && y <= rect.bottom + padding;
+}
+
+export function playerZoneAt(x: number, y: number, lyricRects: PlayerRect[], padding = 6): PlayerGestureZone {
+  return lyricRects.some(rect => pointInRect(x, y, rect, padding)) ? "lyrics" : "control";
+}
+
+export function lockAxis(dx: number, dy: number, threshold = 12): "x" | "y" | null {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return null;
+  return Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+}
+
+export function volumeFromDrag(startVolume: number, dy: number, span: number) {
+  if (span <= 0) return startVolume;
+  return Math.min(1, Math.max(0, startVolume - dy / span));
+}
+
+export function volumeDragSpan(height: number) {
+  return Math.max(180, height * 0.55);
+}
+
+export function isHorizontalSwipe(dx: number, dy: number) {
+  return Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.35;
+}
+
+export function isDownSwipe(dy: number, dx: number, threshold = 56) {
+  return dy >= threshold && dy > Math.abs(dx) * 1.25;
+}
