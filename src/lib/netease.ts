@@ -1,4 +1,5 @@
 import type { RemotePlaylist } from "./import-playlist";
+import { detectNeteaseRestriction } from "./playback-restriction.ts";
 import { findEdition } from "./recording.ts";
 import crypto from "crypto";
 import type {
@@ -365,7 +366,13 @@ export async function fetchDirectPlayUrl(
   quality: "auto" | "standard" = "auto",
   signal?: AbortSignal,
   durationMs = 0
-): Promise<{ url: string | null; fee: number; previewSeconds?: number }> {
+): Promise<{
+  url: string | null;
+  fee: number;
+  code?: number;
+  cannotListenReason?: number | null;
+  previewSeconds?: number;
+}> {
   const cookie = (userCookie || process.env.NETEASE_COOKIE || "").trim();
   const mergedCookie = cookie ? mergeCookieStrings(NETEASE_CLIENT_COOKIE, cookie) : NETEASE_CLIENT_COOKIE;
   let endpoint = PLAY_URL;
@@ -374,7 +381,9 @@ export async function fetchDirectPlayUrl(
     endpoint = `${PLAY_URL}?csrf_token=${encodeURIComponent(csrfMatch[1])}`;
   }
 
-  let preview: { url: string; fee: number; previewSeconds: number } | undefined;
+  let preview:
+    | { url: string; fee: number; code?: number; cannotListenReason?: number | null; previewSeconds: number }
+    | undefined;
   for (const level of quality === "standard" ? ["standard"] : ["exhigh", "standard"]) {
     const body = buildWeapiPayload({
       ids: `[${Number(songId)}]`,
@@ -391,23 +400,32 @@ export async function fetchDirectPlayUrl(
     try {
       const resp = await fetch(endpoint, { method: "POST", headers, body, cache: "no-store", signal });
       const data = await resp.json() as { data?: Array<{
-        url?: string; fee?: number; time?: number; level?: string;
+        url?: string; fee?: number; code?: number; time?: number; level?: string;
         freeTrialInfo?: { start: number; end: number } | null;
+        freeTrialPrivilege?: { cannotListenReason?: number | null } | null;
       }> };
       const first = data.data?.[0];
       const fee = Number(first?.fee ?? -1);
+      const code = typeof first?.code === "number" ? first.code : undefined;
+      const cannotListenReason = first?.freeTrialPrivilege?.cannotListenReason ?? null;
       if (first?.url) {
         const trial = first.freeTrialInfo;
         // 部分返回只带实际媒体时长。必须结合曲目时长，避免把短曲误判为试听。
         const mediaMs = Number(first.time);
         const clipped = mediaMs > 0 && mediaMs <= 61000 && durationMs > mediaMs + 15000;
-        if (!trial && !clipped) return { url: first.url, fee };
+        if (!trial && !clipped) return { url: first.url, fee, code, cannotListenReason };
         const seconds = (trial && trial.end - trial.start) || Math.round(mediaMs / 1000);
-        preview ??= { url: first.url, fee, previewSeconds: seconds > 0 ? seconds : -1 };
+        preview ??= {
+          url: first.url,
+          fee,
+          code,
+          cannotListenReason,
+          previewSeconds: seconds > 0 ? seconds : -1,
+        };
         // 登录后再显式请求一次标准音质，避免自动降级时遗漏账号可用的音源。
         if (first.level === "standard" && !cookie) return preview;
       }
-      if (level === "standard") return preview ?? { url: null, fee };
+      if (level === "standard") return preview ?? { url: null, fee, code, cannotListenReason };
     } catch (error) {
       if (signal?.aborted && preview) return preview;
       if (signal?.aborted || (level === "standard" && !preview)) throw error;
@@ -426,25 +444,51 @@ export async function resolveAudioUrl(
   durationMs = 0
 ): Promise<AudioResolution> {
   const direct = await fetchDirectPlayUrl(songId, userCookie, quality, signal, durationMs);
+  const hasAccount = Boolean((userCookie || process.env.NETEASE_COOKIE || "").trim());
   if (direct.url) {
+    if (direct.previewSeconds) {
+      const diagnosed = detectNeteaseRestriction({
+        fee: direct.fee,
+        code: direct.code,
+        cannotListenReason: direct.cannotListenReason,
+        status: "preview",
+        hasAccount,
+      });
+      return {
+        playable: true,
+        audioUrl: `/api/audio-proxy?url=${encodeURIComponent(direct.url)}`,
+        previewSeconds: direct.previewSeconds,
+        rawCdnUrl: direct.url,
+        isFallback: false,
+        restriction: diagnosed.restriction,
+        message: diagnosed.message,
+      };
+    }
     return {
       playable: true,
       audioUrl: `/api/audio-proxy?url=${encodeURIComponent(direct.url)}`,
-      previewSeconds: direct.previewSeconds,
-      standardTrackId: quality === "auto" && !direct.previewSeconds ? songId : undefined,
+      standardTrackId: quality === "auto" ? songId : undefined,
       rawCdnUrl: direct.url,
       isFallback: false,
       message: "",
     };
   }
 
-  // 不再强行回退播放其他版本或其他歌曲，直接明确提示找不到对应音源
+  // 不再强行回退播放其他版本或其他歌曲，直接明确提示受限原因或找不到对应音源
+  const diagnosed = detectNeteaseRestriction({
+    fee: direct.fee,
+    code: direct.code,
+    cannotListenReason: direct.cannotListenReason,
+    status: "unavailable",
+    hasAccount,
+  });
   return {
     playable: false,
     audioUrl: "",
     rawCdnUrl: "",
     isFallback: false,
-    message: "找不到对应音源",
+    restriction: diagnosed.restriction,
+    message: diagnosed.message,
   };
 }
 
@@ -583,8 +627,8 @@ export async function checkNeteaseSession(cookie: string, signal = AbortSignal.t
     if (!resp.ok) return "unknown" as const;
     const data = (await resp.json()) as {
       code?: number;
-      profile?: { userId?: number; nickname?: string };
-      account?: { id?: number };
+      profile?: { userId?: number; nickname?: string; vipType?: number };
+      account?: { id?: number; vipType?: number };
     };
     const uid = data.profile?.userId || data.account?.id;
     if (!uid) {
@@ -594,6 +638,7 @@ export async function checkNeteaseSession(cookie: string, signal = AbortSignal.t
     return {
       uid: String(uid),
       nickname: data.profile?.nickname || `网易云用户_${uid}`,
+      vipType: Number(data.profile?.vipType ?? data.account?.vipType ?? 0),
     };
   } catch {
     return "unknown" as const;

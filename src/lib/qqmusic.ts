@@ -1,5 +1,6 @@
 import { findEdition } from "./recording.ts";
 import { isQqAudioHost, mediaUrl } from "./media-proxy.ts";
+import { detectQqRestriction } from "./playback-restriction.ts";
 import type { RemotePlaylist } from "./import-playlist";
 import type {
   AlbumDetailPayload,
@@ -511,13 +512,24 @@ export function findQqEdition(track: Pick<SongMeta, "id" | "name" | "artists" | 
     signal);
 }
 
+type QqTrackDetailInfo = {
+  mid?: string;
+  songmid?: string;
+  file?: { media_mid?: string };
+  strMediaMid?: string;
+  media_mid?: string;
+  pay?: { pay_play?: number; pay_month?: number; pay_album?: number };
+  action?: { switch?: number };
+};
+
 export async function resolveQqAudioUrl(songMid: string, userCookie?: string, signal?: AbortSignal): Promise<AudioResolution> {
   let catalog: AudioResolution["catalog"];
+  let track: QqTrackDetailInfo | undefined;
   try {
-    const detail = await musicRpc<{track_info?: { mid?:string; songmid?:string; file?:{media_mid?:string}; strMediaMid?:string; media_mid?:string }}>(
+    const detail = await musicRpc<{ track_info?: QqTrackDetailInfo }>(
       "music.pf_song_detail_svr", "get_song_detail_yqq", { song_type:0, song_mid:songMid, song_id:"0" }, userCookie, 3000, signal
     ).catch(() => null);
-    const track = detail?.track_info;
+    track = detail?.track_info;
     const meta = track && (track.mid || track.songmid) === songMid ? parseQqSong(track) : null;
     if (meta) catalog = { artistLinks: meta.artistLinks, albumId: meta.albumId };
     const media = (track?.mid || track?.songmid) === songMid
@@ -562,13 +574,20 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string, si
   } catch {
     // 忽略异常走兜底提示
   }
+  const diagnosed = detectQqRestriction({
+    pay: track?.pay,
+    action: track?.action,
+    hasSession: Boolean(musicSession(userCookie)),
+    status: "unavailable",
+  });
   return {
     playable: false,
     catalog,
     audioUrl: "",
     rawCdnUrl: "",
     isFallback: false,
-    message: musicSession(userCookie) ? "QQ 音乐未提供可用音源，请检查授权和播放权限" : "QQ 音乐未提供可用音源，请重新扫码绑定音乐账号",
+    restriction: diagnosed.restriction,
+    message: diagnosed.message,
   };
 }
 

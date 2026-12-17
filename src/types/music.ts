@@ -78,6 +78,23 @@ export interface LyricLine {
   trans: string;
 }
 
+export type PlaybackRestrictionReason =
+  | "vip_required"
+  | "paid_album"
+  | "no_copyright"
+  | "auth_required"
+  | "session_expired"
+  | "unknown";
+
+export interface PlaybackRestriction {
+  reason: PlaybackRestrictionReason;
+  isVipRestricted: boolean;
+  platform: "netease" | "qq";
+  status: "preview" | "unavailable";
+  fee?: number;
+  accountVip?: boolean | null;
+}
+
 export interface AudioResolution {
   catalog?: Pick<SongMeta, "artistLinks" | "albumId">;
   playable: boolean;
@@ -89,6 +106,7 @@ export interface AudioResolution {
   isFallback: boolean;
   fallbackId?: string;
   fallbackTitle?: string;
+  restriction?: PlaybackRestriction;
   message: string;
 }
 

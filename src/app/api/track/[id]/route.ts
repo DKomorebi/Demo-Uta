@@ -2,8 +2,10 @@ import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkNeteaseSession, findNeteaseEdition, getSongDetail } from "@/lib/netease";
+import { detectNeteaseRestriction, refineQqRestrictionForUser } from "@/lib/playback-restriction";
 import { findQqEdition } from "@/lib/qqmusic";
 import { providers, parseTrackId } from "@/lib/providers";
+import type { AudioResolution } from "@/types/music";
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -21,16 +23,37 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       where: { userId: user.id }, select: { platform: true, cookie: true, externalUid: true },
     }) : [];
     const cookie = (platform: string) => accounts.find(a => a.platform === platform)?.cookie;
-    async function previewHint() {
-      if (!user) return "请登录并绑定音乐平台";
-      const account = accounts.find(a => a.platform === "netease");
-      if (!account?.cookie) return "请绑定网易云账号";
-      const session = await checkNeteaseSession(account.cookie,
-        AbortSignal.any([request.signal, AbortSignal.timeout(2000)]));
-      if (session === "expired") return "网易云登录失效，请重新扫码绑定";
-      if (session === "unknown") return "暂时无法验证网易云登录，请稍后重试";
-      if (account.externalUid && account.externalUid !== session.uid) return "网易云账号不匹配，请重新绑定";
-      return "网易云登录有效，当前曲目仅返回试听";
+    async function applyRestriction(
+      target: AudioResolution,
+      platform: "netease" | "qq",
+      detailFee?: number
+    ): Promise<AudioResolution> {
+      if (target.playable && !target.previewSeconds) return target;
+      if (platform === "netease") {
+        const account = accounts.find(a => a.platform === "netease");
+        const session = account?.cookie
+          ? await checkNeteaseSession(account.cookie, AbortSignal.any([request.signal, AbortSignal.timeout(2000)]))
+          : null;
+        const diagnosed = detectNeteaseRestriction({
+          fee: target.restriction?.fee,
+          detailFee,
+          status: target.previewSeconds ? "preview" : "unavailable",
+          loggedIn: Boolean(user),
+          hasAccount: Boolean(account?.cookie),
+          session,
+          expectedUid: account?.externalUid,
+          hintVipRestricted: target.restriction?.isVipRestricted,
+        });
+        return { ...target, restriction: diagnosed.restriction, message: diagnosed.message };
+      }
+      const qqAccount = accounts.find(a => a.platform === "qq");
+      const diagnosed = refineQqRestrictionForUser(
+        target.restriction,
+        target.message,
+        Boolean(user),
+        Boolean(qqAccount?.cookie)
+      );
+      return { ...target, restriction: diagnosed.restriction, message: diagnosed.message };
     }
     const standard = key.platform === "netease" && params.get("quality") === "standard";
     const [audio, detail] = await Promise.all([
@@ -57,15 +80,21 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       stop.abort();
       const alt = complete ?? (!audio.playable ? await netease : null);
       if (alt) {
-        const platform = alt.song.source === "qq" ? "QQ 音乐" : "网易云";
+        const altPlatform = alt.song.source === "qq" ? "qq" : "netease";
+        const platformLabel = altPlatform === "qq" ? "QQ 音乐" : "网易云";
+        const resolvedAlt = alt.audio.previewSeconds || !alt.audio.playable
+          ? await applyRestriction(alt.audio, altPlatform, alt.song.fee)
+          : { ...alt.audio, message: "播放" + platformLabel + "版本 · " + (alt.song.album || alt.song.name) };
         return Response.json({
           track: detail || { ...alt.song, id }, lyricsId: alt.song.id,
-          audio: { ...alt.audio, isFallback: true, message: alt.audio.previewSeconds ? await previewHint() : "播放" + platform + "版本 · " + (alt.song.album || alt.song.name) },
+          audio: { ...resolvedAlt, isFallback: true },
         });
       }
     }
-    if (audio.previewSeconds) audio.message = await previewHint();
-    return Response.json({ track, audio, lyricsId: id });
+    const finalAudio = !audio.playable || audio.previewSeconds
+      ? await applyRestriction(audio, key.platform, detail?.fee)
+      : audio;
+    return Response.json({ track, audio: finalAudio, lyricsId: id });
   } catch {
     return Response.json({ message: "曲目解析失败" }, { status: 502 });
   }
