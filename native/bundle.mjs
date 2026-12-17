@@ -6,7 +6,7 @@ const stage = "build/app";
 const hosted = process.argv.includes("--web");
 const out = hosted ? "build/web" : "build/runtime";
 const tools = "build/tooling";
-const node = (script, ...args) => execFileSync(process.execPath, [script, ...args], { encoding: "utf8", env: { ...process.env, PRISMA_HIDE_UPDATE_MESSAGE:"1" } });
+const node = (script, ...args) => execFileSync(process.execPath, [script, ...args], { encoding: "utf8", env: { DATABASE_URL: "file:./dev.db", ...process.env, PRISMA_HIDE_UPDATE_MESSAGE:"1" } });
 // UTA_ESBUILD 允许在 Linux CI 等环境指定 esbuild 可执行文件，缺省沿用 prepare.ps1 下载的 Windows 版本
 const esbuild = (...args) => execFileSync(process.env.UTA_ESBUILD || tools + "/esbuild/package/esbuild.exe", args, { stdio: "inherit" });
 for (const folder of [stage, out]) fs.mkdirSync(folder, { recursive: true });

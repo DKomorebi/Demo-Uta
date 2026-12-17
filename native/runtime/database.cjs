@@ -2,12 +2,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { PrismaClient } = require("../../build/app/orm/index.js");
-const initSql = require("../../build/tooling/sqljs/package/dist/sql-wasm.js");
 
 const info = { provider: "sqlite", adapterName: "demo-uta-sqlite" };
 
 async function connect() {
-  const SQL = UTA_HOSTED ? null : await initSql({ wasmBinary: fs.readFileSync("sql-wasm.wasm") });
+  const SQL = UTA_HOSTED ? null : await require("../../build/tooling/sqljs/package/dist/sql-wasm.js")({ wasmBinary: fs.readFileSync("sql-wasm.wasm") });
   const file = path.join(process.env.UTA_HOME, "library.sqlite");
   const fresh = !fs.existsSync(file);
   const db = UTA_HOSTED ? new (require("node:sqlite").DatabaseSync)(file) :
