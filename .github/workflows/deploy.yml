@@ -1,0 +1,84 @@
+# 推送到 main 后：测试 → 打包网页版 → 冒烟测试 → 上传到服务器并原子切换（失败自动回滚）
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一时间只跑一个部署，新的推送会排队，不会中途打断正在进行的部署
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  ESBUILD_VERSION: 0.25.9
+  ESBUILD_SHA256: 988d31a2b4030c42ee5f4a59db6fe1783ecf54e1f55e86fd178eb793cf0bba07
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 下载并校验 esbuild（Linux）
+        run: |
+          mkdir -p build/tooling
+          curl -fsSL --retry 2 -o build/tooling/esbuild-linux.tgz \
+            "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-${ESBUILD_VERSION}.tgz"
+          echo "${ESBUILD_SHA256}  build/tooling/esbuild-linux.tgz" | sha256sum -c -
+          mkdir -p build/tooling/esbuild-linux
+          tar -xzf build/tooling/esbuild-linux.tgz -C build/tooling/esbuild-linux
+          echo "UTA_ESBUILD=$PWD/build/tooling/esbuild-linux/package/bin/esbuild" >> "$GITHUB_ENV"
+
+      - name: 打包网页版
+        run: node native/bundle.mjs --web
+
+      - name: 冒烟测试
+        run: node native/smoke-web.mjs
+
+      - name: 生成部署包
+        run: tar -czf "demo-uta-web-${GITHUB_SHA}.tgz" -C build/web .
+
+      - name: 配置 SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: 上传并部署
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          PORT="${PORT:-22}"
+          PKG="demo-uta-web-${GITHUB_SHA}.tgz"
+          SSH_OPTS=(-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes)
+          scp "${SSH_OPTS[@]}" -P "$PORT" "$PKG" "$USER@$HOST:/tmp/$PKG"
+          ssh "${SSH_OPTS[@]}" -p "$PORT" "$USER@$HOST" "sudo -n /usr/local/bin/demo-uta-deploy /tmp/$PKG"
+
+      - name: 清理密钥
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -1,0 +1,3 @@
+# 安装到 /etc/sudoers.d/demo-uta-deploy（权限 0440），并用 visudo -cf 校验
+# 仅允许部署用户 deploy 以 root 执行部署脚本，不授予其他 sudo 权限
+deploy ALL=(root) NOPASSWD: /usr/local/bin/demo-uta-deploy /tmp/demo-uta-web-*.tgz

@@ -7,7 +7,8 @@ const hosted = process.argv.includes("--web");
 const out = hosted ? "build/web" : "build/runtime";
 const tools = "build/tooling";
 const node = (script, ...args) => execFileSync(process.execPath, [script, ...args], { encoding: "utf8", env: { ...process.env, PRISMA_HIDE_UPDATE_MESSAGE:"1" } });
-const esbuild = (...args) => execFileSync(tools + "/esbuild/package/esbuild.exe", args, { stdio: "inherit" });
+// UTA_ESBUILD 允许在 Linux CI 等环境指定 esbuild 可执行文件，缺省沿用 prepare.ps1 下载的 Windows 版本
+const esbuild = (...args) => execFileSync(process.env.UTA_ESBUILD || tools + "/esbuild/package/esbuild.exe", args, { stdio: "inherit" });
 for (const folder of [stage, out]) fs.mkdirSync(folder, { recursive: true });
 const schema = fs.readFileSync("prisma/schema.prisma", "utf8").replace('provider = "prisma-client-js"', 'provider = "prisma-client-js"\n  output = "./orm"\n  engineType = "client"');
 fs.writeFileSync(stage + "/schema.prisma", schema);

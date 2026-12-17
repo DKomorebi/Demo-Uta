@@ -7,6 +7,11 @@ prisma/*.db-journal
 *.pem
 *.key
 
+# 部署包与部署密钥
+demo-uta-web-*.tgz
+demo-uta-deploy
+demo-uta-deploy.pub
+
 # Next.js 与依赖产物
 node_modules/
 .next/
