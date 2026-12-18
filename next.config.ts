@@ -2,7 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  outputFileTracingIncludes: { "/api/lyrics/*": ["./node_modules/kuromoji/dict/**/*"] },
+  outputFileTracingIncludes: {
+    "/api/lyrics/*": ["./node_modules/kuromoji/dict/**/*"],
+    "/api/pitch-worklet": ["./node_modules/signalsmith-stretch/SignalsmithStretch.mjs"],
+  },
   serverExternalPackages: ["kuromoji", "bcryptjs", "@prisma/client"],
   images: {
     unoptimized: true,

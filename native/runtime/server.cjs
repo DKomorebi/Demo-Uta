@@ -29,7 +29,7 @@ const server = http.createServer(async (req, res) => {
     if (url.origin !== origin) return fail(403);
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
     if (!hosted && !opened && url.pathname === "/open/" + ticket) {
       opened = true;
       res.writeHead(302, { Location: "/", "Set-Cookie": "uta_boot=" + ticket + "; Path=/; HttpOnly; SameSite=Strict" });
