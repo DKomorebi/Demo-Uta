@@ -32,29 +32,42 @@ nextjs-portal,
 
 /* 极简无边框轻透毛玻璃搜索指令舱（无拟态内高光与边框） */
 .search-command-shell {
-  background: rgba(255, 255, 255, 0.085);
+  --search-shell-fill: rgba(255, 255, 255, 0.085);
+  position: relative;
+  z-index: 0;
   border: none;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+}
+
+.search-command-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: var(--search-shell-fill);
   backdrop-filter: blur(36px) saturate(165%);
   -webkit-backdrop-filter: blur(36px) saturate(165%);
+  transition: background-color 420ms ease;
+  pointer-events: none;
 }
 
 .search-command-shell:hover,
 .search-command-shell.is-expanded {
-  background: rgba(255, 255, 255, 0.125);
+  --search-shell-fill: rgba(255, 255, 255, 0.125);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.3);
   opacity: 1;
 }
 
 /* 有歌曲播放时：首页搜索栏去阴影并淡化 */
 .search-command-shell.is-dimmed {
-  background: rgba(255, 255, 255, 0.055);
+  --search-shell-fill: rgba(255, 255, 255, 0.055);
   box-shadow: none;
   opacity: 0.44;
 }
 
 .search-command-shell.is-dimmed:hover {
-  background: rgba(255, 255, 255, 0.125);
+  --search-shell-fill: rgba(255, 255, 255, 0.125);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
   opacity: 1;
 }

@@ -295,7 +295,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
         }}
         style={{
           transition:
-            "width 780ms cubic-bezier(0.22, 1, 0.36, 1), padding 680ms cubic-bezier(0.22, 1, 0.36, 1), background-color 420ms ease, box-shadow 500ms ease",
+            "width 780ms cubic-bezier(0.22, 1, 0.36, 1), padding 680ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 500ms ease",
         }}
         className={`search-command-shell flex h-[56px] items-center overflow-hidden rounded-full cursor-text ${
           searchExpanded
