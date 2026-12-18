@@ -17,6 +17,9 @@ importers:
       '@types/qrcode':
         specifier: ^1.5.6
         version: 1.5.6
+      '@winkfold/avatars':
+        specifier: 2.3.0
+        version: 2.3.0(react@19.3.1)
       bcryptjs:
         specifier: ^2.4.3
         version: 2.4.3
@@ -388,6 +391,15 @@ packages:
 
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==, tarball: https://registry.npmmirror.com/@types/react/-/react-19.3.3.tgz}
+
+  '@winkfold/avatars@2.3.0':
+    resolution: {integrity: sha512-s90aKYizfqqP3G+8Kz9nSVYIwv8AqAQUzFINDlfVVmCv9ZnMbo55I71qAni+wS0qz9QQXOaSCjfSqZUfFi7wYw==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      react: '>=18.0.0'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   ansi-regex@5.0.1:
     resolution: {integrity: sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==, tarball: https://registry.npmmirror.com/ansi-regex/-/ansi-regex-5.0.1.tgz}
@@ -1258,6 +1270,10 @@ snapshots:
   '@types/react@19.3.3':
     dependencies:
       csstype: 3.2.4
+
+  '@winkfold/avatars@2.3.0(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
 
   ansi-regex@5.0.1: {}
 

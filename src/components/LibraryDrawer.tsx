@@ -1,9 +1,9 @@
 "use client";
 
-import { LibrarySync } from "./LibrarySync";
+import { LibrarySync, LibrarySyncStatus } from "./LibrarySync";
 import type { useLibrary } from "@/hooks/useLibrary";
 import { CoverImage } from "./CoverImage";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
@@ -143,6 +143,23 @@ export function LibraryDrawer({
   });
 
   const hasConnectedPlatform = platformAccounts.length > 0;
+  const userId = user?.id;
+  const [avatar, setAvatar] = useState<{ userId: number; url: string }>();
+  useEffect(() => {
+    if (!open || userId === undefined || avatar?.userId === userId) return;
+    let active = true;
+    import("@winkfold/avatars/doodles").then(({ renderDoodlesDataUri }) => {
+      if (!active) return;
+      setAvatar({ userId, url: renderDoodlesDataUri({
+        name: `demo-uta:${userId}`,
+        size: 40,
+        shape: "circle",
+        motion: "off",
+        colors: ["#c9aa7c", "#bd9294", "#d4af98", "#bda496"],
+      }) });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [avatar?.userId, open, userId]);
 
   return (
     <div ref={rootRef} className="fixed inset-0 z-[80] pointer-events-none" inert={!open} style={{pointerEvents:open ? "auto" : "none"}} aria-hidden={!open}>
@@ -460,23 +477,30 @@ export function LibraryDrawer({
 
             {open && <LibrarySync key={user.id} email={user.email} sync={sync} />}
             {/* 最下方整合栏：左侧用户信息，右侧连接平台 */}
-            <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] px-7 py-5">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/[0.10] text-sm font-bold text-white">
-                  {user.username.slice(0, 1).toUpperCase()}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-sm font-semibold text-white">{user.username}</span>
-                    <button
-                      type="button"
-                      onClick={onLogout}
-                      title="退出登录"
-                      aria-label="退出登录"
-                      className="rounded-full p-1 text-white/35 transition hover:bg-white/[0.08] hover:text-white"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                    </button>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-4 sm:gap-3 sm:px-7">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+                {avatar?.userId === user.id ? (
+                  <img src={avatar.url} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full bg-white/10" />
+                ) : (
+                  <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-bold text-white">
+                    {user.username.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 max-[359px]:grid max-[359px]:grid-cols-[minmax(0,1fr)_auto] min-[380px]:flex-nowrap">
+                    <span className="min-w-0 max-w-full truncate text-sm font-semibold text-white" title={user.username}>{user.username}</span>
+                    <div className="flex min-w-0 max-w-full items-center gap-1 max-[359px]:contents min-[380px]:shrink-0">
+                      <LibrarySyncStatus sync={sync} />
+                      <button
+                        type="button"
+                        onClick={onLogout}
+                        title="退出登录"
+                        aria-label="退出登录"
+                        className="shrink-0 rounded-full p-1 text-white/35 transition hover:bg-white/[0.08] hover:text-white"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <p className="truncate text-[11px] text-white/40">{user.email}</p>
                 </div>
@@ -485,7 +509,7 @@ export function LibraryDrawer({
               <button
                 type="button"
                 onClick={onOpenSyncModal}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs transition ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-2 py-2 text-xs transition sm:px-3.5 ${
                   hasConnectedPlatform
                     ? "text-white/45 hover:bg-white/[0.06] hover:text-white/85"
                     : "bg-white/[0.08] text-white/80 hover:bg-white/[0.14]"
