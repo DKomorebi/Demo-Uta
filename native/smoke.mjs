@@ -1,3 +1,4 @@
+import { testMailbox } from "./test-mailbox.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -30,8 +31,8 @@ function site() {
     req.end(data?JSON.stringify(data):undefined);
   });
 }
-function launch(exe,args) {
-  const child=spawn(exe,args,{stdio:["pipe","pipe","inherit"]});
+function launch(exe,args,env = process.env) {
+  const child=spawn(exe,args,{env,stdio:["pipe","pipe","inherit"]});
   processes.push(child);
   return child;
 }
@@ -57,8 +58,15 @@ async function device(exe,dir,stored="") {
   };
   return {call, stop:()=>proc.stdin.end(), session:()=>cookie};
 }
+const mailbox = await testMailbox(home());
+async function register(client, username, address) {
+  await client("auth/code",{email:address,purpose:"register"});
+  const code = mailbox.next();
+  assert.ok(code);
+  await client("auth/register",{username,email:address,password,confirmPassword:password,code});
+}
 try {
-  const web=launch(process.execPath,["build/web/server.cjs",home()]);
+  const web=launch(process.execPath,["build/web/server.cjs",home()],{...process.env,...mailbox.env});
   await new Promise(r=>setTimeout(r,700));
   assert.equal(web.exitCode,null);
   const desktopHome=home();
@@ -69,7 +77,8 @@ try {
   db.close();
   const browser=site(), desktop=await device(process.execPath,desktopHome);
   const mobile=await device(process.argv[2]||process.execPath,home());
-  await browser("auth/register",{username:"cloud",email,password});
+  await assert.rejects(browser("auth/register",{username:"cloud",email,password,confirmPassword:password}), /验证码/);
+  await register(browser,"cloud",email);
   assert.equal((await desktop.call("library")).user,null);
   await desktop.call("auth/login",{account:email,password});
   await mobile.call("auth/login",{account:"cloud",password});
@@ -106,11 +115,25 @@ try {
   await restart.call("auth/logout",{});
   assert.equal((await restart.call("library")).user,null);
   const second=site();
-  await second("auth/register",{username:"other",email:"other@example.org",password});
+  await register(second,"other","other@example.org");
   assert.equal((await second("library")).favorites.length,0);
   await mobile.call("favorites",play,"POST",401,"2");
   assert.equal((await browser("library")).favorites.length,1);
+  await second("auth/code",{email,purpose:"reset"});
+  const code = mailbox.next();
+  assert.ok(code);
+  const reset = {email,code,password:"changed-password",confirmPassword:"changed-password"};
+  await assert.rejects(second("auth/reset",{...reset,confirmPassword:"wrong"}), /不一致/);
+  await second("auth/reset",reset);
+  await assert.rejects(second("auth/reset",reset), /验证码/);
+  assert.equal((await browser("library")).user,null);
+  assert.equal((await mobile.call("library")).user,null);
+  await assert.rejects(browser("auth/login",{account:email,password}), /账号或密码/);
+  await browser("auth/login",{account:email,password:reset.password});
+  assert.equal((await browser("library")).favorites.length,1);
+  console.log("PASS verified registration, password reset, session revocation");
   console.log("PASS cloud login, change notifications, edits, deletion, migration, account isolation, restart & logout");
 } finally {
+  mailbox.close();
   for (const p of processes) if(p.exitCode===null) p.kill();
 }

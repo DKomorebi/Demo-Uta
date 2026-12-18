@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { X, Disc3 } from "lucide-react";
+import { X } from "lucide-react";
 import type { UserProfile } from "@/types/music";
 
 gsap.registerPlugin(useGSAP);
@@ -18,14 +18,6 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
-
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [account, setAccount] = useState("");
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [authError, setAuthError] = useState("");
-  const [authBusy, setAuthBusy] = useState(false);
 
   useGSAP(
     () => {
@@ -51,45 +43,92 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
     { dependencies: [open], scope: rootRef }
   );
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError("");
-    setAuthBusy(true);
-    console.log(`[Client][Auth:${authMode}] 发起请求`, {
-      account: authMode === "login" ? account.trim() : username.trim(),
-    });
+  const [mode, setMode] = useState<"login" | "register" | "reset">("login");
+  const [email, setEmail] = useState("");
+  const [account, setAccount] = useState("");
+  const [busy, setBusy] = useState<"send" | "submit" | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [deadlines, setDeadlines] = useState<Record<string, number>>({});
+  const [now, setNow] = useState(Date.now);
+  const cooldownKey = mode + ":" + email.trim().toLowerCase();
+  const seconds = Math.max(0, Math.ceil(((deadlines[cooldownKey] ?? 0) - now) / 1000));
+  const counting = open && seconds > 0;
+  const emailRef = useRef<HTMLInputElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  const login = mode === "login";
+  const reset = mode === "reset";
+  const title = login ? "登录" : reset ? "重置密码" : "注册";
+  const input = "min-w-0 w-full rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-base placeholder:text-white/45 outline-none transition focus:border-white/40 focus:bg-white/10 sm:text-sm";
+
+  useEffect(() => {
+    if (!counting) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [counting]);
+
+  useEffect(() => {
+    if (open) return;
+    pending.current?.abort();
+    setBusy(null);
+    setMode("login");
+    setEmail("");
+    setAccount("");
+    setError("");
+    setNotice("");
+  }, [open]);
+
+  function switchMode(next: typeof mode) {
+    if (busy) return;
+    if (next === "reset" && account.includes("@")) setEmail(account);
+    setMode(next);
+    setError("");
+    setNotice("");
+  }
+
+  async function submit(event?: React.FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (busy) return;
+    const sending = !event;
+    if (sending && !emailRef.current?.reportValidity()) return;
+    const body: Record<string, FormDataEntryValue> = event ? Object.fromEntries(new FormData(event.currentTarget)) : { email, purpose: mode };
+    setNotice("");
+    setError("");
+    if (!sending && !login && body.password !== body.confirmPassword) {
+      setError("两次输入的密码不一致");
+      return;
+    }
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(sending ? "send" : "submit");
     try {
-      const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const payload =
-        authMode === "login"
-          ? { account: account.trim(), password }
-          : { username: username.trim(), email: email.trim(), password };
-      const resp = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+      const response = await fetch("/api/auth/" + (sending ? "code" : mode), {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: controller.signal,
       });
-      const data = await resp.json();
-      console.log(`[Client][Auth:${authMode}] 响应结果`, {
-        status: resp.status,
-        ok: resp.ok,
-        username: data.user?.username,
-        message: data.message,
-      });
-      if (!resp.ok) {
-        setAuthError(data.message || "操作失败，请检查输入");
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok) setError(data.message || "请稍后重试");
+      else if (sending) {
+        const time = Date.now();
+        setNow(time);
+        setDeadlines(prev => ({ ...prev, [cooldownKey]: time + 60000 }));
+        setNotice(data.message);
+      } else if (reset) {
+        setAccount(email);
+        setMode("login");
+        setNotice("密码已重置，请重新登录");
       } else if (data.user) {
-        setPassword("");
         onAuthSuccess(data.user);
         onClose();
       }
-    } catch (err) {
-      console.error(`[Client][Auth:${authMode}] 请求异常`, err);
-      setAuthError("网络异常，请稍后重试");
+    } catch {
+      if (!controller.signal.aborted) setError("网络异常，请重试");
     } finally {
-      setAuthBusy(false);
+      if (!controller.signal.aborted) setBusy(null);
     }
-  };
+  }
 
   return (
     <div
@@ -103,110 +142,49 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
         className="absolute inset-0 bg-black/55 opacity-0 backdrop-blur-[8px]"
       />
       <div
-        ref={cardRef}
+        ref={cardRef} role="dialog" aria-modal="true" aria-labelledby="auth-title"
         className="thin-glass relative z-10 flex max-h-[calc(100dvh-32px)] overflow-y-auto w-full max-w-[400px] flex-col gap-5 rounded-[28px] p-7 opacity-0"
       >
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.08] text-white">
-              <Disc3 className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold tracking-tight text-white">Demo-Uta</h2>
-              <p className="text-xs text-white/50">收藏、歌单和历史随账号同步</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭登录弹窗"
-            className="rounded-full p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <div className="flex items-center justify-between">
+          <h2 id="auth-title" className="text-xl font-bold">{title}</h2>
+          <button aria-label="关闭登录弹窗" className="rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white" onClick={onClose}><X size={18}/></button>
         </div>
-
-        <div className="grid grid-cols-2 rounded-full bg-white/[0.06] p-1 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMode("login");
-              setAuthError("");
-            }}
-            className={`rounded-full py-2 transition ${
-              authMode === "login" ? "bg-white text-[#0c101a] shadow" : "text-white/60 hover:text-white"
-            }`}
-          >
-            登录
+        {open && <form key={mode} onSubmit={submit} className="flex flex-col gap-3">
+          {login ? (
+            <input className={input} required name="account" aria-label="用户名或邮箱" placeholder="用户名或邮箱"
+              autoComplete="username" value={account} onChange={e => setAccount(e.target.value)} />
+          ) : <>
+            {!reset && <input className={input} required minLength={2} maxLength={24} name="username"
+              aria-label="用户名" placeholder="用户名" autoComplete="username" />}
+            <input ref={emailRef} className={input} type="email" required name="email" autoComplete="email"
+              aria-label="邮箱" placeholder="邮箱" value={email} readOnly={!!busy}
+              onChange={e => { setEmail(e.target.value); setNotice(""); }} />
+            <div className="flex gap-2">
+              <input key={email} className={input} required name="code" aria-label="邮箱验证码" placeholder="6 位验证码"
+                autoComplete="one-time-code" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" />
+              <button type="button" disabled={!!busy || !!seconds} onClick={() => void submit()}
+                className="min-w-24 shrink-0 rounded-2xl bg-white/10 px-3 text-sm hover:bg-white/20 disabled:opacity-50">
+                {busy === "send" ? "发送中…" : seconds ? seconds + " 秒" : "获取验证码"}
+              </button>
+            </div>
+          </>}
+          <input className={input} type="password" required minLength={6} name="password"
+            aria-label={reset ? "新密码" : "密码"} placeholder={login ? "密码" : (reset ? "新密码" : "密码") + "（至少 6 位）"}
+            autoComplete={login ? "current-password" : "new-password"} />
+          {!login && <input className={input} type="password" name="confirmPassword" required minLength={6}
+            autoComplete="new-password" aria-label="确认密码" placeholder="确认密码" />}
+          {error && <p role="alert" className="px-1 text-sm text-rose-300">{error}</p>}
+          {notice && <p role="status" className="px-1 text-sm text-white/75">{notice}</p>}
+          <button type="submit" disabled={!!busy} className="mt-1 rounded-full bg-white py-3 text-sm font-bold text-slate-950 transition active:scale-[.98] disabled:opacity-60">
+            {busy === "submit" ? "处理中…" : title}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMode("register");
-              setAuthError("");
-            }}
-            className={`rounded-full py-2 transition ${
-              authMode === "register" ? "bg-white text-[#0c101a] shadow" : "text-white/60 hover:text-white"
-            }`}
-          >
-            注册
-          </button>
+        </form>}
+        <div className="flex justify-between text-sm text-white/70">
+          {login ? <>
+            <button disabled={!!busy} className="hover:text-white" onClick={() => switchMode("reset")}>忘记密码？</button>
+            <button disabled={!!busy} className="hover:text-white" onClick={() => switchMode("register")}>注册账号</button>
+          </> : <button disabled={!!busy} className="mx-auto hover:text-white" onClick={() => switchMode("login")}>返回登录</button>}
         </div>
-
-        <p className="text-xs leading-5 text-white/60">使用 uta.anistart.cn 账号。仅在旧版应用注册过？请用原邮箱注册云端账号，再到音乐库合并旧数据。</p>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          {authMode === "login" ? (
-            <input
-              type="text"
-              required
-              value={account}
-              onChange={(e) => setAccount(e.target.value)}
-              placeholder="用户名或邮箱"
-              className="w-full rounded-2xl border border-white/12 bg-white/[0.06] px-4 py-3 text-sm text-white placeholder:text-white/38 outline-none transition focus:border-white/40 focus:bg-white/[0.09]"
-            />
-          ) : (
-            <>
-              <input
-                type="text"
-                required
-                minLength={2}
-                maxLength={24}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="用户名（2~24 位）"
-                className="w-full rounded-2xl border border-white/12 bg-white/[0.06] px-4 py-3 text-sm text-white placeholder:text-white/38 outline-none transition focus:border-white/40 focus:bg-white/[0.09]"
-              />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="邮箱地址"
-                className="w-full rounded-2xl border border-white/12 bg-white/[0.06] px-4 py-3 text-sm text-white placeholder:text-white/38 outline-none transition focus:border-white/40 focus:bg-white/[0.09]"
-              />
-            </>
-          )}
-
-          <input
-            type="password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="密码（至少 6 位）"
-            className="w-full rounded-2xl border border-white/12 bg-white/[0.06] px-4 py-3 text-sm text-white placeholder:text-white/38 outline-none transition focus:border-white/40 focus:bg-white/[0.09]"
-          />
-
-          {authError && <p className="px-1 text-xs text-rose-300">{authError}</p>}
-
-          <button
-            type="submit"
-            disabled={authBusy}
-            className="mt-1 w-full rounded-full bg-white py-3 text-sm font-bold text-[#0c101a] transition hover:scale-[1.01] disabled:opacity-60"
-          >
-            {authBusy ? "处理中..." : authMode === "login" ? "立即登录" : "创建账号并登录"}
-          </button>
-        </form>
       </div>
     </div>
   );

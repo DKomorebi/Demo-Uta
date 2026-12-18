@@ -1,10 +1,11 @@
 import {spawn} from "node:child_process";
-import {once} from "node:events";
+import {testMailbox} from "./test-mailbox.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import assert from "node:assert/strict";
 const dir=fs.mkdtempSync("build/web-test-");
-const app=spawn(process.execPath,["build/web/server.cjs",fs.realpathSync(dir)],{stdio:"inherit"});
+const mailbox=await testMailbox(fs.realpathSync(dir));
+const app=spawn(process.execPath,["build/web/server.cjs",fs.realpathSync(dir)],{stdio:"inherit",env:{...process.env,...mailbox.env}});
 let cookie;
 function request(path,body){
   return new Promise((resolve,reject)=>{
@@ -28,10 +29,13 @@ function request(path,body){
 try{
   await new Promise(r=>setTimeout(r,700));
   assert.equal(app.exitCode,null);
-  await request("auth/register",{username:"tester",email:"tester@example.org",password:"testwebpass"});
+  const email="tester@example.org", password="testwebpass";
+  await request("auth/code",{email,purpose:"register"});
+  const code=mailbox.next();
+  await request("auth/register",{username:"tester",email,password,confirmPassword:password,code});
   assert.equal((await request("auth/me")).user.username,"tester");
   const {item}=await request("playlists",{name:"测试"});
   await request("playlists/"+item.id+"/songs",{songId:"123",name:"Test"});
   assert.equal((await request("playlists")).items[0].songs.length,1);
   console.log("Web OK");
-}finally{app.kill();}
+}finally{app.kill();mailbox.close();}

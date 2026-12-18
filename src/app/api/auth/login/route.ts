@@ -5,15 +5,13 @@ import { prisma } from "@/lib/prisma";
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as { account?: string; password?: string };
-    const account = (body.account || "").trim();
-    const password = body.password || "";
+    const account = typeof body?.account === "string" ? body.account.trim() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
 
     if (!account || !password) {
-      console.warn("[Auth:Login] 缺少账号或密码");
       return NextResponse.json({ message: "请输入账号与密码" }, { status: 400 });
     }
 
-    console.log("[Auth:Login] 发起本系统登录", { account });
     const user = await prisma.user.findFirst({
       where: {
         OR: [{ username: account }, { email: account.toLowerCase() }],
@@ -21,13 +19,11 @@ export async function POST(request: NextRequest) {
     });
 
     if (!user || !(await verifyPassword(password, user.passwordHash))) {
-      console.warn("[Auth:Login] 登录失败：账号或密码错误", { account });
       return NextResponse.json({ message: "账号或密码不正确" }, { status: 401 });
     }
 
-    const token = await signSessionToken({ userId: user.id, username: user.username });
+    const token = await signSessionToken({ userId: user.id, username: user.username, passwordHash: user.passwordHash });
     await setSessionCookie(token);
-    console.log("[Auth:Login] 登录成功", { userId: user.id, username: user.username });
 
     return NextResponse.json({
       user: {

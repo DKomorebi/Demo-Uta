@@ -10,6 +10,7 @@ const node = (script, ...args) => execFileSync(process.execPath, [script, ...arg
 // UTA_ESBUILD 允许在 Linux CI 等环境指定 esbuild 可执行文件，缺省沿用 prepare.ps1 下载的 Windows 版本
 const esbuild = (...args) => execFileSync(process.env.UTA_ESBUILD || tools + "/esbuild/package/esbuild.exe", args, { stdio: "inherit" });
 for (const folder of [stage, out]) fs.mkdirSync(folder, { recursive: true });
+fs.cpSync("assets/mail-vinyl.gif", out + "/assets/mail-vinyl.gif");
 const schema = fs.readFileSync("prisma/schema.prisma", "utf8").replace('provider = "prisma-client-js"', 'provider = "prisma-client-js"\n  output = "./orm"\n  engineType = "client"');
 fs.writeFileSync(stage + "/schema.prisma", schema);
 const prisma = (...args) => node("node_modules/prisma/build/index.js", ...args);
@@ -45,7 +46,7 @@ const notices = ["noto-sans", "noto-sans-jp", "noto-sans-sc", "noto-sans-kr"]
   .map(font => `node_modules/@fontsource-variable/${font}/LICENSE`);
 if (!hosted) {
   notices.push(tools + "/sqljs/package/LICENSE", "node_modules/kuromoji/NOTICE.md", "node_modules/@winkfold/avatars/NOTICE");
-  for (const pkg of ["kuromoji","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","qrcode","jose","tailwindcss","@winkfold/avatars"]) {
+  for (const pkg of ["kuromoji","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","nodemailer","qrcode","jose","tailwindcss","@winkfold/avatars"]) {
     const dir = "node_modules/" + pkg;
     const license = fs.readdirSync(dir).find(f => /^license(\.|-|$)/i.test(f));
     if (license) notices.push(dir + "/" + license);

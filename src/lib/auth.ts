@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies, headers } from "next/headers";
@@ -19,8 +20,12 @@ export async function verifyPassword(plain: string, hashed: string): Promise<boo
   return bcrypt.compare(plain, hashed);
 }
 
-export async function signSessionToken(payload: { userId: number; username: string }): Promise<string> {
-  return new SignJWT({ sub: String(payload.userId), username: payload.username })
+function sessionVersion(hash: string) {
+  return createHmac("sha256", getSecretKey()).update("session:" + hash).digest("base64url");
+}
+
+export async function signSessionToken(payload: { userId: number; username: string; passwordHash: string }): Promise<string> {
+  return new SignJWT({ sub: String(payload.userId), username: payload.username, version: sessionVersion(payload.passwordHash) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("14d")
@@ -62,9 +67,10 @@ export async function getCurrentUser() {
     if (expected && expected !== String(userId)) return null;
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, username: true, email: true, createdAt: true },
+      select: { id: true, username: true, email: true, createdAt: true, passwordHash: true },
     });
-    return user;
+    if (!user || payload.version !== sessionVersion(user.passwordHash)) return null;
+    return { id: user.id, username: user.username, email: user.email, createdAt: user.createdAt };
   } catch {
     return null;
   }
