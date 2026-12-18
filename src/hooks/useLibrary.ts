@@ -11,6 +11,8 @@ type Library = {
   canImport: boolean;
 };
 const empty: Library = { user:null, favorites:[], playlists:[], history:[], platforms:[], version:"", canImport:false };
+export type LibraryActionResult = { ok: true } | { ok: false; message: string };
+type WriteResult = (LibraryActionResult & { ok: true; item?: { id: number }; message?: string }) | Extract<LibraryActionResult, { ok: false }>;
 function fields(song: SongMeta) {
   const {id:songId, name, artists, album, cover, duration} = song;
   return {songId, name, artists, album, cover, duration};
@@ -25,6 +27,8 @@ export function useLibrary() {
   const pending = useRef<AbortController | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const epoch = useRef(0);
+  const activeActions = useRef(new Map<string, symbol>());
+  const [pendingActions, setPendingActions] = useState<ReadonlySet<string>>(new Set());
   const favoriteIds = useMemo(() => new Set(library.favorites.map(f => f.songId)), [library.favorites]);
 
   const stop = useCallback(() => {
@@ -35,6 +39,8 @@ export function useLibrary() {
   const replace = useCallback((next:Library) => {
     if (current.current.user?.id !== next.user?.id) {
       epoch.current++;
+      activeActions.current.clear();
+      setPendingActions(new Set());
       setWarning("");
     }
     current.current = next;
@@ -96,10 +102,18 @@ export function useLibrary() {
     void refreshUserLibrary();
   }
 
-  async function save(path:string, data?:object) {
+  async function write(path: string, data?: object, action?: string): Promise<WriteResult> {
     const owner = library.user?.id;
-    if (!owner || owner !== current.current.user?.id) return;
+    if (!owner || owner !== current.current.user?.id) {
+      return { ok: false, message: "登录状态已变更，请重新打开曲库" };
+    }
     const generation = epoch.current;
+    const token = Symbol();
+    if (action) {
+      if (activeActions.current.has(action)) return { ok: false, message: "该操作正在处理" };
+      activeActions.current.set(action, token);
+      setPendingActions(new Set(activeActions.current.keys()));
+    }
     try {
       const res = await fetch("/api/"+path, {
         method:data ? "POST":"DELETE",
@@ -107,20 +121,38 @@ export function useLibrary() {
         body:data && JSON.stringify(data),
         signal:AbortSignal.timeout(45000),
       });
-      const result = await res.json();
-      if (epoch.current !== generation) return;
+      const result = await res.json().catch(() => null);
+      if (epoch.current !== generation) return { ok: false, message: "登录状态已变更，请重新打开曲库" };
       if (!res.ok) {
-        if (res.status===401) void refreshUserLibrary();
-        setWarning(result.message || "未能保存，请重试");
-        return;
+        if (res.status === 401 || res.status === 404 || res.status === 409) void refreshUserLibrary();
+        const message = result?.message || "未能保存，请重试";
+        setWarning(message);
+        return { ok: false, message };
       }
+      if (!result) throw new Error("Missing library response");
       setWarning("");
-      // The outstanding read wakes on writes. Recover immediately after reconnecting.
-      if (!online) void refreshUserLibrary();
-      return result as {item?:{id:number};message?:string};
+      if (action) await refreshUserLibrary();
+      else if (!online) void refreshUserLibrary();
+      if (epoch.current !== generation) return { ok: false, message: "登录状态已变更，请重新打开曲库" };
+      return { ok: true, item: result.item, message: result.message };
     } catch {
-      if (epoch.current === generation) setWarning("保存结果未确认，请联网后刷新曲库");
+      const message = "操作结果未确认，请联网后刷新曲库再试";
+      if (epoch.current === generation) {
+        setWarning(message);
+        void refreshUserLibrary();
+      }
+      return { ok: false, message };
+    } finally {
+      if (action && activeActions.current.get(action) === token) {
+        activeActions.current.delete(action);
+        setPendingActions(new Set(activeActions.current.keys()));
+      }
     }
+  }
+
+  async function save(path: string, data?: object) {
+    const result = await write(path, data);
+    return result.ok ? result : undefined;
   }
   async function logout() {
     stop();
@@ -138,20 +170,27 @@ export function useLibrary() {
     }
   }
   return {
-    ...library, platformAccounts:library.platforms, favoriteIds, online, warning, signedIn,
+    ...library, platformAccounts:library.platforms, favoriteIds, online, warning, signedIn, pendingActions,
     refreshUserLibrary, logout,
     async recordPlayback(song:SongMeta) { await save("history",fields(song)); },
     async toggleFavorite(song:SongMeta) {
-      if (favoriteIds.has(song.id)) await save("favorites?songId="+encodeURIComponent(song.id));
-      else await save("favorites",fields(song));
+      const action = "favorite:" + song.id;
+      if (current.current.favorites.some(favorite => favorite.songId === song.id)) {
+        return write("favorites?songId=" + encodeURIComponent(song.id), undefined, action);
+      }
+      return write("favorites", fields(song), action);
     },
     async createPlaylist(name:string) { return (await save("playlists",{name}))?.item?.id; },
-    async handleDeletePlaylist(id:number) { await save("playlists/"+id); },
+    async handleDeletePlaylist(id:number) { return write("playlists/" + id, undefined, "playlist:" + id); },
     async handleAddTrackToPlaylist(id:number,song:SongMeta) { return Boolean(await save("playlists/"+id+"/songs",fields(song))); },
     async handleRemoveSongFromPlaylist(id:number,songId:string) {
-      await save("playlists/"+id+"/songs?songId="+encodeURIComponent(songId));
+      return write("playlists/" + id + "/songs?songId=" + encodeURIComponent(songId), undefined, `playlist-song:${id}:${songId}`);
     },
-    async handleClearHistory() { await save("history"); },
+    async handleClearHistory() { return write("history", undefined, "clear-history"); },
+    async unbindPlatform(account: PlatformAccountInfo) {
+      const params = new URLSearchParams({ platform: account.platform, updatedAt: account.updatedAt });
+      return write("platforms?" + params, undefined, "platform:" + account.platform);
+    },
     async mergeLegacy(password:string) { return (await save("library/import",{password}))?.message; },
   };
 }
