@@ -173,7 +173,20 @@ export function useLibrary() {
   return {
     ...library, platformAccounts:library.platforms, favoriteIds, online, warning, signedIn, pendingActions,
     refreshUserLibrary, logout,
-    async recordPlayback(song:SongMeta) { await save("history",fields(song)); },
+    async recordPlayback(song:SongMeta) {
+      if (current.current.user) {
+        const record: HistoryRecord = {
+          id: -Date.now(),
+          ...fields(song),
+          playedAt: new Date().toISOString(),
+        };
+        replace({
+          ...current.current,
+          history: [record, ...current.current.history.filter(item => item.songId !== song.id)].slice(0, 50),
+        });
+      }
+      await save("history",fields(song));
+    },
     async toggleFavorite(song:SongMeta) {
       const action = "favorite:" + song.id;
       if (current.current.favorites.some(favorite => favorite.songId === song.id)) {
