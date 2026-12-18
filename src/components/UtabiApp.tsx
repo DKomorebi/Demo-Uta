@@ -448,6 +448,7 @@ export function UtabiApp() {
 
   const transitionBackToHero = contextSafe(() => {
     if (viewRef.current === "hero" || transitioningRef.current) return;
+    stopPullReset();
     transitioningRef.current = true;
     setDockOpen(false);
     viewRef.current = "hero";
@@ -470,8 +471,8 @@ export function UtabiApp() {
     tl.to(
       playerStageRef.current,
       {
-        y: 68,
-        scale: 0.96,
+        y: "+=68",
+        scale: (_, target) => Math.min(0.96, Number(gsap.getProperty(target, "scaleX"))),
         autoAlpha: 0,
         duration: 0.38,
         ease: "power2.in",
@@ -626,6 +627,11 @@ export function UtabiApp() {
     togglePlayPause();
   };
 
+  function stopPullReset() {
+    if (playerStageRef.current) gsap.killTweensOf(playerStageRef.current, "y,scaleX,scaleY,opacity");
+    if (heroBgRef.current) gsap.killTweensOf(heroBgRef.current, "opacity");
+  }
+
   function applyPull(dy: number) {
     if (reduceMotionRef.current) return;
     const pull = Math.max(0, Math.min(280, dy));
@@ -635,7 +641,7 @@ export function UtabiApp() {
     gsap.set(heroBgRef.current, { autoAlpha: Math.min(.68, pull / 240) });
   }
   function resetPull() {
-    if (reduceMotionRef.current) return;
+    if (reduceMotionRef.current || transitioningRef.current) return;
     gsap.to(playerStageRef.current, { y: 0, scale: 1, opacity: 1, duration: .42, ease: "power3.out" });
     gsap.to(heroBgRef.current, { autoAlpha: 0, duration: .34, ease: "power2.out" });
   }
@@ -832,6 +838,7 @@ export function UtabiApp() {
         if (!axis) return;
         state.axis = axis;
         state.dragged = true;
+        if (axis === "y") stopPullReset();
         e.currentTarget.setPointerCapture(e.pointerId);
       }
       if (state.axis === "y" && dy > 0) applyPull(dy);
