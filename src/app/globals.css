@@ -88,8 +88,8 @@ nextjs-portal,
 
 /* 播放页连续垂直滚动歌词视口上下柔化羽化遮罩 */
 .lyrics-reel-mask {
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
 }
 
 /* KTV 逐字连续扫光高亮 */
@@ -115,6 +115,10 @@ nextjs-portal,
   filter: drop-shadow(0 0 18px var(--accent-glow));
 }
 
+.reel-line.is-neighbor .kara-unit {
+  --lyric-fill: 0%;
+}
+
 .kara-unit ruby {
   ruby-align: center;
   ruby-position: over;
@@ -125,8 +129,8 @@ nextjs-portal,
   background-image: linear-gradient(
     90deg,
     var(--accent-lit) 0%,
-    var(--accent-lit) var(--fill, 0%),
-    rgba(255, 255, 255, 0.94) var(--fill, 0%),
+    var(--accent-lit) var(--lyric-fill, var(--fill, 0%)),
+    rgba(255, 255, 255, 0.94) var(--lyric-fill, var(--fill, 0%)),
     rgba(255, 255, 255, 0.94) 100%
   );
   -webkit-background-clip: text;
@@ -144,8 +148,8 @@ nextjs-portal,
   background-image: linear-gradient(
     90deg,
     var(--accent-lit) 0%,
-    var(--accent-lit) var(--fill, 0%),
-    rgba(255, 255, 255, 0.70) var(--fill, 0%),
+    var(--accent-lit) var(--lyric-fill, var(--fill, 0%)),
+    rgba(255, 255, 255, 0.70) var(--lyric-fill, var(--fill, 0%)),
     rgba(255, 255, 255, 0.70) 100%
   );
   -webkit-background-clip: text;
@@ -168,10 +172,7 @@ nextjs-portal,
   box-shadow: none;
   padding: 0;
   overflow: hidden;
-  transition:
-    opacity 300ms var(--ease-cinema),
-    max-height 300ms var(--ease-cinema),
-    margin-top 300ms var(--ease-cinema);
+  transition: opacity 300ms var(--ease-cinema);
 }
 
 .reel-line:not(.is-active) .reel-trans {
@@ -542,6 +543,8 @@ nextjs-portal,
   .track-edge { display: none; }
   .lyrics-reel-mask { padding: 0; }
   .reel-line > div:first-child { font-size: clamp(23px, 6.6vw, 32px); overflow-wrap: anywhere; }
+  /* 前后句按 72% 缩放，按缩放后的可用宽度换行，减少短屏上的额外换行。 */
+  .reel-line.is-neighbor > .lyric-text:first-child { width: calc(100% / 0.72); }
   .reel-trans { font-size: clamp(16px, 4.5vw, 19px); }
   .progress-footer { bottom: var(--phone-bottom); padding: 0 22px 3px; gap: 3px; font-size: 12px; }
   .dock-root { inset: auto 0 0; }
