@@ -152,6 +152,7 @@ export interface PlaylistRecord {
   cover: string;
   createdAt: string;
   updatedAt: string;
+  origin?: { platform: string } | null;
   songs: PlaylistSongRecord[];
 }
 

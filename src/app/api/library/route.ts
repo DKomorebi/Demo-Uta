@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const [favorites,playlists,history,platforms] = await Promise.all([
     prisma.favorite.findMany({where, orderBy:[{createdAt:"desc"},{id:"desc"}]}),
     prisma.playlist.findMany({where, orderBy:[{updatedAt:"desc"},{id:"desc"}],
-      include:{songs:{orderBy:[{addedAt:"desc"},{id:"desc"}]}}}),
+      include:{songs:{orderBy:[{addedAt:"desc"},{id:"desc"}]}, origin:{select:{platform:true}}}}),
     prisma.playHistory.findMany({where, orderBy:[{playedAt:"desc"},{id:"desc"}],take:50}),
     prisma.platformAccount.findMany({where, select:{platform:true,nickname:true,externalUid:true,updatedAt:true}}),
   ]);

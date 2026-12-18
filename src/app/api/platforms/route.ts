@@ -91,11 +91,21 @@ export async function DELETE(request: NextRequest) {
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
 
   const platform = (request.nextUrl.searchParams.get("platform") || "").trim();
-  if (!platform) return NextResponse.json({ message: "缺少 platform 参数" }, { status: 400 });
+  if (platform !== "netease" && platform !== "qq") {
+    return NextResponse.json({ message: "无效音乐平台" }, { status: 400 });
+  }
+  const version = request.nextUrl.searchParams.get("updatedAt");
+  const updatedAt = version === null ? undefined : new Date(version);
+  if (updatedAt && !Number.isFinite(updatedAt.getTime())) {
+    return NextResponse.json({ message: "无效的平台绑定时间" }, { status: 400 });
+  }
 
-  await prisma.platformAccount.deleteMany({
-    where: { userId: user.id, platform },
+  const deleted = await prisma.platformAccount.deleteMany({
+    where: { userId: user.id, platform, updatedAt },
   });
-  libraryChanged(user.id);
+  if (updatedAt && !deleted.count) {
+    return NextResponse.json({ message: "平台绑定已变更，请关闭确认框并检查最新状态" }, { status: 409 });
+  }
+  if (deleted.count) libraryChanged(user.id);
   return NextResponse.json({ ok: true });
 }
