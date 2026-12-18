@@ -17,6 +17,8 @@ delete process.env.NETEASE_COOKIE;
 const routes = require("../../build/app/routes.cjs");
 const assets = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
+  ["/favicon.ico", ["favicon.ico", "image/x-icon"]],
+  ["/favicon.svg", ["favicon.svg", "image/svg+xml"]],
   ["/app.css", ["app.css", "text/css"]],
   ["/app.js", ["app.js", "application/javascript"]],
   ["/lyric-fonts.css", ["lyric-fonts.css", "text/css"]],
@@ -57,7 +59,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       return res.end(font);
     }
-    if (url.pathname === "/favicon.ico") return fail(204);
+
     for (const [pattern, actions] of routes) {
       const match = pattern.exec(url.pathname);
       if (!match) continue;

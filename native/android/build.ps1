@@ -8,7 +8,8 @@ New-Item -ItemType Directory -Force -Path "$root/res/drawable-nodpi","$root/clas
 node native/icon.mjs
 Confirm-ToolExit 'Icon'
 Copy-Item build/icon.png "$root/res/drawable-nodpi/icon.png" -Force
-Copy-Item native/android/res/xml "$root/res" -Recurse -Force
+Copy-Item build/icon-foreground.png "$root/res/drawable-nodpi/icon_foreground.png" -Force
+Copy-Item native/android/res/* "$root/res" -Recurse -Force
 & "$sdk/aapt2.exe" compile --dir "$root/res" -o "$root/res.zip"
 Confirm-ToolExit 'Resources'
 Copy-Item -LiteralPath build/tooling/libnode-license.txt,build/tooling/libcxx-license.txt -Destination "$root/assets"
