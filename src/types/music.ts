@@ -69,6 +69,8 @@ export interface LyricToken {
   e?: number;
 }
 
+export type LyricLanguage = "ja" | "ko" | "zh" | "und-Latn";
+
 export interface LyricLine {
   time: number;
   duration?: number;
@@ -76,6 +78,8 @@ export interface LyricLine {
   isMeta: boolean;
   tokens: LyricToken[];
   trans: string;
+  language?: LyricLanguage;
+  translationLanguage?: LyricLanguage;
 }
 
 export type PlaybackRestrictionReason =

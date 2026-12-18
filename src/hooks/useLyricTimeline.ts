@@ -228,6 +228,15 @@ export function useLyricTimeline(
     return () => cancelAnimationFrame(raf);
   }, [visible, preparedLyrics, getCurrentSec, syncLyricsFrame]);
   useEffect(() => {
+    if (!visible || !preparedLyrics.length) return;
+    // 字体替换可能改变换行与行高，按新的尺寸重新对齐当前句。
+    const recenter = () => {
+      if (!manualBrowseRef.current.active) scrollReelTo(activeLyricIdxRef.current, false);
+    };
+    document.fonts.addEventListener("loadingdone", recenter);
+    return () => document.fonts.removeEventListener("loadingdone", recenter);
+  }, [visible, preparedLyrics.length, scrollReelTo]);
+  useEffect(() => {
     const browse = manualBrowseRef.current;
     activeLyricIdxRef.current = -1;
     setActiveLyricIdx(-1);

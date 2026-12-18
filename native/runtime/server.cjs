@@ -15,7 +15,14 @@ process.env.JWT_SECRET = fs.readFileSync(key, "utf8").trim();
 process.env.DATABASE_URL = "file:library.sqlite";
 delete process.env.NETEASE_COOKIE;
 const routes = require("../../build/app/routes.cjs");
-const assets = new Map([["/", ["index.html", "text/html; charset=utf-8"]], ["/app.css", ["app.css", "text/css"]], ["/app.js", ["app.js", "application/javascript"]]]);
+const assets = new Map([
+  ["/", ["index.html", "text/html; charset=utf-8"]],
+  ["/app.css", ["app.css", "text/css"]],
+  ["/app.js", ["app.js", "application/javascript"]],
+  ["/lyric-fonts.css", ["lyric-fonts.css", "text/css"]],
+  ["/NOTICES.txt", ["NOTICES.txt", "text/plain; charset=utf-8"]],
+]);
+const lyricFontPath = /^\/lyric-fonts\/noto-sans-[a-z0-9-]+-[A-Z0-9]{8}\.woff2$/;
 const hosted = UTA_HOSTED;
 const ticket = crypto.randomBytes(32).toString("hex");
 let opened = false;
@@ -40,6 +47,15 @@ const server = http.createServer(async (req, res) => {
       const [file, type] = assets.get(url.pathname);
       res.setHeader("Content-Type", type);
       return res.end(fs.readFileSync(file));
+    }
+    if (lyricFontPath.test(url.pathname)) {
+      const font = await fs.promises.readFile(url.pathname.slice(1)).catch(error => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (!font) return fail(404);
+      res.setHeader("Content-Type", "font/woff2");
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      return res.end(font);
     }
     if (url.pathname === "/favicon.ico") return fail(204);
     for (const [pattern, actions] of routes) {

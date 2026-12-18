@@ -30,6 +30,8 @@ esbuild("native/runtime/server.cjs","--bundle","--platform=node","--target=node1
 esbuild("native/client.jsx","--bundle","--jsx=automatic","--target=chrome100","--outfile=" + out + "/app.js",
   "--define:process.env.NODE_ENV=\"production\"","--minify","--legal-comments=eof");
 node("node_modules/tailwindcss/lib/cli.js","-c","tailwind.config.ts","-i","src/app/globals.css","-o",out + "/app.css","--minify");
+esbuild("src/app/lyric-fonts.css", "--bundle", "--outfile=" + out + "/lyric-fonts.css",
+  "--loader:.woff2=file", "--asset-names=lyric-fonts/[name]-[hash]", "--minify", "--log-limit=5");
 for (const file of [stage + "/orm/query_compiler_bg.wasm",stage + "/schema.prisma",...(hosted ? [] : [tools + "/sqljs/package/dist/sql-wasm.wasm"]),"native/index.html"])
   fs.copyFileSync(file, out + "/" + path.basename(file));
 fs.cpSync("node_modules/kuromoji/dict", out + "/node_modules/kuromoji/dict", {recursive:true,dereference:true});
@@ -39,12 +41,14 @@ fs.copyFileSync(pitchWorklet, path.join(out, pitchWorklet));
 console.log("Bundled", files.length, "API endpoints.");
 
 // Preserve redistribution notices for bundled runtime dependencies.
+const notices = ["noto-sans", "noto-sans-jp", "noto-sans-sc", "noto-sans-kr"]
+  .map(font => `node_modules/@fontsource-variable/${font}/LICENSE`);
 if (!hosted) {
-  const notices = [tools + "/sqljs/package/LICENSE","node_modules/kuromoji/NOTICE.md","node_modules/@winkfold/avatars/NOTICE"];
+  notices.push(tools + "/sqljs/package/LICENSE", "node_modules/kuromoji/NOTICE.md", "node_modules/@winkfold/avatars/NOTICE");
   for (const pkg of ["kuromoji","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","qrcode","jose","tailwindcss","@winkfold/avatars"]) {
     const dir = "node_modules/" + pkg;
     const license = fs.readdirSync(dir).find(f => /^license(\.|-|$)/i.test(f));
     if (license) notices.push(dir + "/" + license);
   }
-  fs.writeFileSync(out + "/NOTICES.txt", notices.map(f => f + "\n" + fs.readFileSync(f,"utf8")).join("\n\n"));
 }
+fs.writeFileSync(out + "/NOTICES.txt", notices.map(f => f + "\n" + fs.readFileSync(f,"utf8")).join("\n\n"));

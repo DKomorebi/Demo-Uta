@@ -1,0 +1,21 @@
+@import "@fontsource-variable/noto-sans";
+@import "@fontsource-variable/noto-sans-jp";
+@import "@fontsource-variable/noto-sans-sc";
+@import "@fontsource-variable/noto-sans-kr";
+
+.lyric-text[lang="und-Latn"] {
+  font-family: "Noto Sans Variable", system-ui, sans-serif;
+}
+
+.lyric-text[lang="ja"],
+.lyric-text ruby[lang="ja"] {
+  font-family: "Noto Sans JP Variable", system-ui, sans-serif;
+}
+
+.lyric-text[lang="zh"] {
+  font-family: "Noto Sans SC Variable", system-ui, sans-serif;
+}
+
+.lyric-text[lang="ko"] {
+  font-family: "Noto Sans KR Variable", system-ui, sans-serif;
+}

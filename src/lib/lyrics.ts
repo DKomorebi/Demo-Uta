@@ -1,5 +1,5 @@
 import { annotateLine, getJapaneseTokenizer } from "./furigana.ts";
-import type { LyricLine, LyricToken } from "@/types/music";
+import type { LyricLanguage, LyricLine, LyricToken } from "@/types/music";
 import { INLINE_PAREN_KANA_RE, META_LINE_RE, parseLrc } from "./lyrics-text.ts";
 
 interface YrcWord {
@@ -95,6 +95,9 @@ function timedTokens(words: YrcWord[], annotated: LyricToken[]): LyricToken[] {
 }
 
 const kana = /[ぁ-ゖァ-ヺｦ-ﾝ]/u;
+const han = /\p{Script=Han}/u;
+const hangul = /\p{Script=Hangul}/u;
+const latin = /\p{Script=Latin}/u;
 const chinese = /[这们吗么说爱还让过将给里没听见梦觉时边从为与对样变风开岁声谁话你她妳它們嗎麼還讓裡沒覺邊從給對樣變歲聲]|我的|你的|了吧|的心|不再|一起走|我想|我們|是我|在我/u;
 
 // 只统计原唱正文，日文署名、译文和一行外语客串不应改变中文歌词。
@@ -107,6 +110,13 @@ function japaneseLines(rows: { text: string }[], translated: boolean) {
     vocal.some(row => /[僕桜涙唄恋髪図駅読気届伝歩帰]|今日|明日|昨日/.test(row.text))
   );
   return (text: string) => kana.test(text) || (japanese && !chinese.test(text));
+}
+
+function lyricLanguage(text: string, isJapanese: (text: string) => boolean): LyricLanguage | undefined {
+  if (hangul.test(text)) return "ko";
+  if (kana.test(text)) return "ja";
+  if (han.test(text)) return isJapanese(text) ? "ja" : "zh";
+  if (latin.test(text)) return "und-Latn";
 }
 
 export async function buildLyrics(lrc: string, yrc = "", translation = ""): Promise<LyricLine[]> {
@@ -124,7 +134,8 @@ export async function buildLyrics(lrc: string, yrc = "", translation = ""): Prom
   const translations = parseLrc(translation).filter(([, text]) => text && text !== "//");
   let nearest = 0;
   const shouldAnnotate = japaneseLines(rows, translations.length > 0);
-  const tokenizer = rows.some(row => shouldAnnotate(row.text) && /\p{Script=Han}/u.test(row.text))
+  const isJapaneseTranslation = japaneseLines(translations.map(([, text]) => ({ text })), false);
+  const tokenizer = rows.some(row => shouldAnnotate(row.text) && han.test(row.text))
     ? await getJapaneseTokenizer().catch(() => null)
     : null;
 
@@ -143,6 +154,10 @@ export async function buildLyrics(lrc: string, yrc = "", translation = ""): Prom
     const match = translations[nearest];
     const trans = !isMeta && match && Math.abs(match[0] - time) <= 0.55 && match[1] !== text
       ? match[1] : "";
-    return { time, duration: "duration" in row ? row.duration : undefined, text, tokens, trans, isMeta };
+    return {
+      time, duration: "duration" in row ? row.duration : undefined, text, tokens, trans, isMeta,
+      language: isMeta ? undefined : lyricLanguage(row.text, shouldAnnotate),
+      translationLanguage: lyricLanguage(trans, isJapaneseTranslation),
+    };
   });
 }

@@ -63,6 +63,23 @@ test("混合歌曲逐行注音，日文跨词读音和原文指定读音均保�
   assert.equal(lines[3].tokens[0].r, "ほしくず");
 });
 
+test("混合歌词的原文和译文独立标记语言", async () => {
+  const original = [
+    "[00:01]君（きみ）へ", "[00:02]また会える", "[00:03]夜空",
+    "[00:04]这是我的歌", "[00:05]이 노래를 들어요", "[00:06]Sing with me", "[00:07]♪",
+  ].join("\n");
+  const translation = [
+    "[00:01]送给你", "[00:02]We'll meet again", "[00:03]星空",
+    "[00:04]これは私の歌", "[00:05]Listen to this song", "[00:06]함께 노래해요",
+  ].join("\n");
+  const rows = await buildLyrics(original, "", translation);
+  assert.deepEqual(rows.map(row => [row.language, row.translationLanguage]), [
+    ["ja", "zh"], ["ja", "und-Latn"], ["ja", "zh"], ["zh", "ja"],
+    ["ko", "und-Latn"], ["und-Latn", "ko"], [undefined, undefined],
+  ]);
+  assert.equal(rows[0].tokens[0].r, "きみ");
+});
+
 test("LRC offset 以毫秒校准，正值提前，负值延后", async () => {
   assert.equal((await buildLyrics("[offset:+300]\n[00:01.50]Hello"))[0].time, 1.2);
   assert.equal((await buildLyrics("[offset:-200]\n[00:01.50]Hello"))[0].time, 1.7);

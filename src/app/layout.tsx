@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./lyric-fonts.css";
 
 export const metadata: Metadata = {
   title: "Demo-Uta — でも、歌",

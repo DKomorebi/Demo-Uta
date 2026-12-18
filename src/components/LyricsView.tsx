@@ -86,7 +86,7 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
                       : "pointer-events-auto"
                   }`}
                 >
-                  <div className="text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
+                  <div lang={line.language} className="lyric-text text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
                     {line.units.map((u, uIdx) =>
                       u.type === "space" ? (
                         <span
@@ -122,7 +122,11 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
                       )
                     )}
                   </div>
-                  {line.trans && <div className="reel-trans" aria-hidden={!isActive}>{line.trans}</div>}
+                  {line.trans && (
+                    <div lang={line.translationLanguage} className="lyric-text reel-trans" aria-hidden={!isActive}>
+                      {line.trans}
+                    </div>
+                  )}
                 </button>
               );
             })
