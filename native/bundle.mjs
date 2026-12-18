@@ -37,8 +37,8 @@ console.log("Bundled", files.length, "API endpoints.");
 
 // Preserve redistribution notices for bundled runtime dependencies.
 if (!hosted) {
-  const notices = [tools + "/sqljs/package/LICENSE","node_modules/kuromoji/NOTICE.md"];
-  for (const pkg of ["kuromoji","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","qrcode","jose","tailwindcss"]) {
+  const notices = [tools + "/sqljs/package/LICENSE","node_modules/kuromoji/NOTICE.md","node_modules/@winkfold/avatars/NOTICE"];
+  for (const pkg of ["kuromoji","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","qrcode","jose","tailwindcss","@winkfold/avatars"]) {
     const dir = "node_modules/" + pkg;
     const license = fs.readdirSync(dir).find(f => /^license(\.|-|$)/i.test(f));
     if (license) notices.push(dir + "/" + license);

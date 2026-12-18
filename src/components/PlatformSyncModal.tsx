@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { PlatformQrLogin } from "./PlatformQrLogin";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ChevronDown, KeyRound, QrCode, RefreshCw, Trash2, X } from "lucide-react";
@@ -40,16 +41,6 @@ export function PlatformSyncModal({
   const [neteasePhone, setNeteasePhone] = useState("");
   const [neteasePass, setNeteasePass] = useState("");
   const [neteaseAuthBusy, setNeteaseAuthBusy] = useState(false);
-
-  const [qrKey, setQrKey] = useState("");
-  const [qrImage, setQrImage] = useState("");
-  const [qrStatusText, setQrStatusText] = useState("");
-  const [qrLoading, setQrLoading] = useState(false);
-
-  const [qqSessionId, setQqSessionId] = useState("");
-  const [qqQrImage, setQqQrImage] = useState("");
-  const [qqQrStatusText, setQqQrStatusText] = useState("");
-  const [qqQrLoading, setQqQrLoading] = useState(false);
 
   const [showManualCookie, setShowManualCookie] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<"netease" | "qq">("qq");
@@ -108,139 +99,6 @@ export function PlatformSyncModal({
     },
     { dependencies: [open], scope: rootRef }
   );
-
-  const handleGenerateNeteaseQr = useCallback(async () => {
-    console.log("[Client][Netease:QrLogin] 请求生成二维码");
-    setQrLoading(true);
-    setQrStatusText("生成中...");
-    try {
-      const resp = await fetch("/api/platforms/netease/qr");
-      const data = await resp.json();
-      if (!resp.ok || !data.key) {
-        setQrStatusText(data.message || "生成失败");
-        setQrKey("");
-        setQrImage("");
-      } else {
-        setQrKey(data.key);
-        setQrImage(data.qrImage || "");
-        setQrStatusText("网易云 App 扫码确认");
-      }
-    } catch {
-      setQrStatusText("获取二维码失败");
-    } finally {
-      setQrLoading(false);
-    }
-  }, []);
-
-  const handleGenerateQqQr = useCallback(async () => {
-    console.log("[Client][QQ:QrLogin] 请求生成二维码");
-    setQqQrLoading(true);
-    setQqQrStatusText("生成中...");
-    try {
-      const resp = await fetch("/api/platforms/qq/qr");
-      const data = await resp.json();
-      if (!resp.ok || !data.sessionId) {
-        setQqQrStatusText(data.message || "获取失败");
-        setQqSessionId("");
-        setQqQrImage("");
-      } else {
-        setQqSessionId(data.sessionId);
-        setQqQrImage(data.qrImage || "");
-        setQqQrStatusText("手机 QQ 扫码确认");
-      }
-    } catch {
-      setQqQrStatusText("获取二维码失败");
-    } finally {
-      setQqQrLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    if (activePlatform === "netease" && neteaseLoginTab === "qr" && !qrImage && !qrLoading) {
-      handleGenerateNeteaseQr();
-    } else if (activePlatform === "qq" && !qqQrImage && !qqQrLoading) {
-      handleGenerateQqQr();
-    }
-  }, [
-    open,
-    activePlatform,
-    neteaseLoginTab,
-    qrImage,
-    qrLoading,
-    qqQrImage,
-    qqQrLoading,
-    handleGenerateNeteaseQr,
-    handleGenerateQqQr,
-  ]);
-
-  useEffect(() => {
-    if (!open || activePlatform !== "netease" || neteaseLoginTab !== "qr" || !qrKey) return;
-    let active = true;
-    const timer = window.setInterval(async () => {
-      try {
-        const resp = await fetch(`/api/platforms/netease/qr?key=${encodeURIComponent(qrKey)}`);
-        const data = await resp.json();
-        if (!active) return;
-        console.log("[Client][Netease:QrLogin] 轮询结果", { code: data.code, message: data.message });
-        if (data.code === 502) {
-          window.clearInterval(timer);
-          setQrKey("");
-          setQrStatusText(data.message);
-        } else if (resp.ok && data.code === 803 && data.item) {
-          window.clearInterval(timer);
-          setQrKey("");
-          setQrStatusText("已登录并保存 Cookie");
-          await onRefreshLibrary();
-          showToast("网易云已登录");
-        } else if (data.code === 800) {
-          window.clearInterval(timer);
-          setQrKey("");
-          setQrStatusText("二维码已过期，请刷新");
-        } else if (data.message) {
-          setQrStatusText(data.message);
-        }
-      } catch {
-        // 忽略单次抖动
-      }
-    }, 2500);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [open, activePlatform, neteaseLoginTab, qrKey, onRefreshLibrary, showToast]);
-
-  useEffect(() => {
-    if (!open || activePlatform !== "qq" || !qqSessionId) return;
-    let active = true;
-    const timer = window.setInterval(async () => {
-      try {
-        const resp = await fetch(`/api/platforms/qq/qr?sessionId=${encodeURIComponent(qqSessionId)}`);
-        const data = await resp.json();
-        if (!active) return;
-        console.log("[Client][QQ:QrLogin] 轮询结果", { code: data.code, message: data.message });
-        if (data.code === 803) {
-          window.clearInterval(timer);
-          setQqSessionId("");
-          setQqQrStatusText("已登录并保存 Cookie");
-          await onRefreshLibrary();
-          showToast("QQ 音乐已登录");
-        } else if (data.code === 800 || data.code === 804) {
-          window.clearInterval(timer);
-          setQqSessionId("");
-          setQqQrStatusText(data.message || "二维码已过期，请刷新");
-        } else if (data.message) {
-          setQqQrStatusText(data.message);
-        }
-      } catch {
-        // 忽略单次抖动
-      }
-    }, 2500);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [open, activePlatform, qqSessionId, onRefreshLibrary, showToast]);
 
   const handleNeteaseAccountLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -495,78 +353,38 @@ export function PlatformSyncModal({
             )}
           </div>
 
-          {activePlatform === "netease" ? (
-            neteaseLoginTab === "qr" ? (
-              <div className="flex flex-col items-center gap-2 py-1">
-                {qrImage ? (
-                  <div className="overflow-hidden rounded-2xl bg-white p-2 shadow-lg">
-                    <img src={qrImage} alt="网易云扫码登录二维码" className="h-36 w-36 block" />
-                  </div>
-                ) : (
-                  <div className="flex h-36 w-36 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-xs text-white/45">
-                    {qrLoading ? "生成中..." : "点击刷新"}
-                  </div>
-                )}
-                <p className="text-xs text-white/70">{qrStatusText || "网易云 App 扫码登录"}</p>
-                <button
-                  type="button"
-                  disabled={qrLoading}
-                  onClick={handleGenerateNeteaseQr}
-                  className="flex items-center gap-1 rounded-full bg-white/12 px-3 py-1 text-xs text-white transition hover:bg-white/20 disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3 w-3 ${qrLoading ? "animate-spin" : ""}`} />
-                  <span>刷新</span>
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleNeteaseAccountLogin} className="flex flex-col gap-2.5">
-                <input
-                  type="tel"
-                  required
-                  value={neteasePhone}
-                  onChange={(e) => setNeteasePhone(e.target.value)}
-                  placeholder="手机号"
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/38 outline-none focus:border-white/35"
-                />
-                <input
-                  type="password"
-                  required
-                  value={neteasePass}
-                  onChange={(e) => setNeteasePass(e.target.value)}
-                  placeholder="密码"
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/38 outline-none focus:border-white/35"
-                />
-                <button
-                  type="submit"
-                  disabled={neteaseAuthBusy}
-                  className="w-full rounded-full bg-white/90 py-2 text-xs font-bold text-[#0b101d] transition hover:bg-white disabled:opacity-50"
-                >
-                  {neteaseAuthBusy ? "登录中..." : "登录"}
-                </button>
-              </form>
-            )
-          ) : (
-            <div className="flex flex-col items-center gap-2 py-1">
-              {qqQrImage ? (
-                <div className="overflow-hidden rounded-2xl bg-white p-2 shadow-lg">
-                  <img src={qqQrImage} alt="QQ音乐扫码登录二维码" className="h-36 w-36 block" />
-                </div>
-              ) : (
-                <div className="flex h-36 w-36 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-xs text-white/45">
-                  {qqQrLoading ? "生成中..." : "点击刷新"}
-                </div>
-              )}
-              <p className="text-xs text-white/70">{qqQrStatusText || "手机 QQ 扫码登录"}</p>
+          {activePlatform === "netease" && neteaseLoginTab === "account" ? (
+            <form onSubmit={handleNeteaseAccountLogin} className="flex flex-col gap-2.5">
+              <input
+                type="tel"
+                required
+                value={neteasePhone}
+                onChange={(e) => setNeteasePhone(e.target.value)}
+                placeholder="手机号"
+                className="w-full rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/38 outline-none focus:border-white/35"
+              />
+              <input
+                type="password"
+                required
+                value={neteasePass}
+                onChange={(e) => setNeteasePass(e.target.value)}
+                placeholder="密码"
+                className="w-full rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/38 outline-none focus:border-white/35"
+              />
               <button
-                type="button"
-                disabled={qqQrLoading}
-                onClick={handleGenerateQqQr}
-                className="flex items-center gap-1 rounded-full bg-white/12 px-3 py-1 text-xs text-white transition hover:bg-white/20 disabled:opacity-50"
+                type="submit"
+                disabled={neteaseAuthBusy}
+                className="w-full rounded-full bg-white/90 py-2 text-xs font-bold text-[#0b101d] transition hover:bg-white disabled:opacity-50"
               >
-                <RefreshCw className={`h-3 w-3 ${qqQrLoading ? "animate-spin" : ""}`} />
-                <span>刷新</span>
+                {neteaseAuthBusy ? "登录中..." : "登录"}
               </button>
-            </div>
+            </form>
+          ) : open && (
+            <PlatformQrLogin key={activePlatform} platform={activePlatform}
+              onLinked={() => {
+                showToast(activePlatform === "netease" ? "网易云已登录" : "QQ 音乐已登录");
+                void onRefreshLibrary();
+              }} />
           )}
         </div>
 

@@ -4,22 +4,28 @@ import type { useLibrary } from "@/hooks/useLibrary";
 
 type Sync = Pick<ReturnType<typeof useLibrary>, "online" | "warning" | "canImport" | "refreshUserLibrary" | "mergeLegacy">;
 
+export function LibrarySyncStatus({ sync }: { sync: Pick<Sync, "online" | "refreshUserLibrary"> }) {
+  const Icon = sync.online ? Cloud : CloudOff;
+  return (
+    <button type="button"
+      className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-md text-left text-[11px] leading-tight transition hover:text-white max-[359px]:order-last max-[359px]:col-span-2 ${sync.online ? "text-white/60" : "text-amber-200"}`}
+      title="刷新云端曲库"
+      onClick={() => void sync.refreshUserLibrary()}>
+      <Icon size={13} aria-hidden="true" className={`shrink-0 ${sync.online ? "text-emerald-300/75" : ""}`} />
+      <span aria-live="polite">{sync.online ? "云端同步已开启" : "连接中断，正在重试"}</span>
+    </button>
+  );
+}
+
 export function LibrarySync({ sync, email }: { sync: Sync; email: string }) {
   const [show,setShow] = useState(false);
   const [busy,setBusy] = useState(false);
   const [note,setNote] = useState("");
-  const Icon = sync.online ? Cloud : CloudOff;
+  if (!sync.canImport && !sync.warning && !note) return null;
   return <div className="shrink-0 px-7 pb-3 text-xs text-white/65">
-    <div className="flex items-center justify-between gap-2">
-      <button type="button" className="flex items-center gap-2 py-2 hover:text-white" title="刷新云端曲库"
-        onClick={() => void sync.refreshUserLibrary()}>
-        <Icon size={15} className={sync.online ? "text-emerald-300" : "text-amber-300"}/>
-        {sync.online ? "云端同步已开启" : "连接中断，正在重试"}
-      </button>
-      {sync.canImport && <button type="button" className="py-2 hover:text-white"
-        onClick={() => { setShow(!show); setNote(""); }}>{show ? "取消" : "合并旧版曲库"}</button>}
-    </div>
-    {show && <form className="space-y-2 rounded-xl bg-white/[.06] p-3" onSubmit={async event=>{
+    {sync.canImport && <button type="button" className="py-2 hover:text-white" aria-expanded={show}
+      onClick={() => { setShow(!show); setNote(""); }}>{show ? "取消" : "合并旧版曲库"}</button>}
+    {sync.canImport && show && <form className="space-y-2 rounded-xl bg-white/[.06] p-3" onSubmit={async event=>{
       event.preventDefault();
       const form = event.currentTarget;
       const password = String(new FormData(form).get("password"));
