@@ -332,18 +332,18 @@ nextjs-portal,
 
 /* 封面、工具页和播放状态的过渡相互独立，快速操作时不阻塞点击。 */
 .player-dock {
-  transform-origin: bottom right;
+  --dock-open-duration: 280ms;
   visibility: hidden;
   opacity: 0;
-  transform: translateY(14px) scale(.95);
+  transform: translateY(12px);
   transition: opacity 170ms ease, transform 200ms ease, visibility 0s 200ms;
 }
 .player-dock[aria-hidden="false"] {
   visibility: visible;
   pointer-events: auto;
   opacity: 1;
-  transform: translateY(0) scale(1);
-  transition: opacity 220ms ease, transform 320ms var(--ease-cinema);
+  transform: translateY(0);
+  transition: opacity 220ms ease, transform var(--dock-open-duration) var(--ease-cinema);
 }
 .dock-track img { animation: dock-art 360ms var(--ease-cinema); }
 .dock-body { display: flex; flex-direction: column; }
@@ -629,8 +629,9 @@ nextjs-portal,
   .phone-controls .phone-play { border-radius: 50%; width: 56px; height: 56px; background: white; color: #121528; }
   .phone-play:disabled { opacity: .5; }
   .dock-root .player-dock {
+    --dock-open-duration: 320ms;
     width: 100%; position: relative; max-height: calc(94dvh - var(--phone-bottom));
-    padding: 0 20px 20px; gap: 10px; margin: 0; transform-origin: bottom;
+    padding: 0 20px 20px; gap: 10px; margin: 0;
     border-radius: 26px 26px 0 0; box-shadow: none;
   }
   .player-dock[aria-hidden="true"] { transform: translateY(100%); }
