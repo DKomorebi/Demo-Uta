@@ -33,6 +33,9 @@ node("node_modules/tailwindcss/lib/cli.js","-c","tailwind.config.ts","-i","src/a
 for (const file of [stage + "/orm/query_compiler_bg.wasm",stage + "/schema.prisma",...(hosted ? [] : [tools + "/sqljs/package/dist/sql-wasm.wasm"]),"native/index.html"])
   fs.copyFileSync(file, out + "/" + path.basename(file));
 fs.cpSync("node_modules/kuromoji/dict", out + "/node_modules/kuromoji/dict", {recursive:true,dereference:true});
+const pitchWorklet = "node_modules/signalsmith-stretch/SignalsmithStretch.mjs";
+fs.mkdirSync(path.join(out, path.dirname(pitchWorklet)), { recursive: true });
+fs.copyFileSync(pitchWorklet, path.join(out, pitchWorklet));
 console.log("Bundled", files.length, "API endpoints.");
 
 // Preserve redistribution notices for bundled runtime dependencies.

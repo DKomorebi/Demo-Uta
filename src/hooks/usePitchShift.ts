@@ -68,9 +68,11 @@ export function usePitchShift(
       setError("");
       if (!processor.current) setLoading(true);
       if (!pending.current) {
-        pending.current = import("signalsmith-stretch").then(({ default: createStretch }) =>
-          createStretch(context)
-        );
+        pending.current = import("signalsmith-stretch").then(({ default: createStretch }) => {
+          // Load the processor as a same-origin script under the deployed CSP.
+          createStretch.moduleUrl = "/api/pitch-worklet";
+          return createStretch(context);
+        });
       }
       const node = await pending.current;
       if (cancelled) return;

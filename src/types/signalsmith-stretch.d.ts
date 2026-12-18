@@ -5,5 +5,9 @@ declare module "signalsmith-stretch" {
     stop(): Promise<void>;
   }
 
-  export default function createStretch(context: BaseAudioContext): Promise<StretchNode>;
+  const createStretch: {
+    (context: BaseAudioContext): Promise<StretchNode>;
+    moduleUrl?: string;
+  };
+  export default createStretch;
 }
