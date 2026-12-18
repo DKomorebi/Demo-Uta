@@ -58,13 +58,14 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
           </div>
         </div>
       ) : (
-        <div ref={lyricsReelRef} className="relative flex w-full flex-col items-center gap-7 will-change-transform">
+        <div ref={lyricsReelRef} className="relative flex w-full flex-col items-center gap-3 will-change-transform md:gap-4">
           {preparedLyrics.length === 0 ? (
             <div className="pt-[30vh] text-2xl font-semibold text-white/55">{hint}</div>
           ) : (
             preparedLyrics.map((line, lineIdx) => {
               const isActive = lineIdx === activeLyricIdx;
-              const isNext = lineIdx === activeLyricIdx + 1;
+              const isNeighbor = activeLyricIdx >= 0 && Math.abs(lineIdx - activeLyricIdx) === 1;
+              const canSeek = isActive || isNeighbor || isBrowsingLyrics;
               return (
                 <button type="button"
                   key={`${line.time}-${lineIdx}`}
@@ -76,15 +77,11 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
                     exitManualBrowse(false);
                     onSeek(lineIdx);
                   }}
+                  aria-current={isActive || undefined}
+                  tabIndex={canSeek ? 0 : -1}
                   className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform cursor-pointer transition-opacity ${
-                    isActive
-                      ? "is-active pointer-events-auto"
-                      : isNext
-                      ? "is-next pointer-events-auto"
-                      : isBrowsingLyrics
-                      ? "pointer-events-auto hover:!opacity-95"
-                      : "pointer-events-auto"
-                  }`}
+                    isActive ? "is-active" : isNeighbor && !isBrowsingLyrics ? "is-neighbor" : ""
+                  } ${canSeek ? "pointer-events-auto" : "pointer-events-none"} ${isBrowsingLyrics ? "hover:!opacity-95" : ""}`}
                 >
                   <div lang={line.language} className="lyric-text text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
                     {line.units.map((u, uIdx) =>

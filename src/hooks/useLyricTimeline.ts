@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import gsap from "gsap";
 import { timedFill, lineIndexAt, type PreparedLyricLine } from "@/lib/lyric-timeline";
 import type { AudioPlayer } from "./useAudioPlayer";
+
+const neighborScale = 0.72;
+const lyricAnchor = 0.46;
 
 export function useLyricTimeline(
   preparedLyrics: PreparedLyricLine[], player: AudioPlayer, visible: boolean,
@@ -24,6 +27,8 @@ export function useLyricTimeline(
   const lyricsRef = useRef<PreparedLyricLine[]>([]);
   const activeLyricIdxRef = useRef(-1);
   const [activeLyricIdx, setActiveLyricIdx] = useState(-1);
+  const scrollDurationRef = useRef(0);
+  const previousLineOffsetRef = useRef<{ line: HTMLElement; top: number } | null>(null);
   useEffect(() => {
     lyricsRef.current = preparedLyrics;
     reelLineRefs.current.length = preparedLyrics.length;
@@ -38,6 +43,37 @@ export function useLyricTimeline(
       span.style.setProperty("--fill", fillPct);
       span.classList.remove("is-singing");
     }
+  }, []);
+
+  const positionReel = useCallback((index: number, duration: number) => {
+    const reel = lyricsReelRef.current;
+    const viewport = lyricsViewportRef.current;
+    const active = reelLineRefs.current[index];
+    const browse = manualBrowseRef.current;
+    if (!reel || !viewport || !active || browse.active) return;
+
+    const height = viewport.clientHeight || window.innerHeight * 0.68;
+    const center = active.offsetTop + active.offsetHeight / 2;
+    const prev = reelLineRefs.current[index - 1];
+    const next = reelLineRefs.current[index + 1];
+    const edgeInset = height * 0.06;
+    const top = prev ? prev.offsetTop + prev.offsetHeight * (1 - neighborScale) / 2 : active.offsetTop;
+    const bottom = next
+      ? next.offsetTop + next.offsetHeight * (1 + neighborScale) / 2
+      : active.offsetTop + active.offsetHeight;
+    const minY = edgeInset - top;
+    const maxY = height - edgeInset - bottom;
+    const desiredY = height * lyricAnchor - center;
+    // 三句放得下时避开遮罩边缘，极长歌词则优先让当前句留在视口内。
+    const activeMinY = edgeInset - active.offsetTop;
+    const activeMaxY = height - edgeInset - active.offsetTop - active.offsetHeight;
+    const targetY = minY <= maxY
+      ? Math.min(maxY, Math.max(minY, desiredY))
+      : Math.min(Math.max(activeMinY, activeMaxY), Math.max(activeMinY, (minY + maxY) / 2));
+
+    if (duration && Math.abs(browse.currentY - targetY) < 0.5) return;
+    browse.currentY = targetY;
+    gsap.to(reel, { y: targetY, duration, ease: "power3.out", overwrite: "auto" });
   }, []);
 
   const scrollReelTo = useCallback(
@@ -56,36 +92,51 @@ export function useLyricTimeline(
         else if (i > nextIdx) resetLineSweep(i, "0%");
       });
 
-      const activeEl = lines[nextIdx];
-      if (!activeEl) return;
-      const vpH = viewport.clientHeight || window.innerHeight * 0.68;
-      const targetCenterY = vpH * 0.41;
-      const lineCenterY = activeEl.offsetTop + activeEl.offsetHeight * 0.5;
-      const targetReelY = targetCenterY - lineCenterY;
-
       const dur = animate && !reduceMotionRef.current ? 0.66 : 0;
 
       // 若用户正在用滚轮自由浏览其他歌词，不强行抢回滚动位置
       if (!manualBrowseRef.current.active) {
-        manualBrowseRef.current.currentY = targetReelY;
-        gsap.to(reel, { y: targetReelY, duration: dur, ease: "power3.out", overwrite: "auto" });
+        scrollDurationRef.current = dur;
+        if (prevIdx === nextIdx) {
+          positionReel(nextIdx, dur);
+        } else {
+          const previousLine = lines[prevIdx];
+          previousLineOffsetRef.current = dur && previousLine
+            ? { line: previousLine, top: previousLine.offsetTop }
+            : null;
+        }
 
         lines.forEach((el, i) => {
           if (!el) return;
           if (i === nextIdx) {
             gsap.to(el, { scale: 1, autoAlpha: 1, duration: dur ? 0.6 : 0, ease: "power3.out", overwrite: "auto" });
-          } else if (i === nextIdx + 1) {
-            gsap.to(el, { scale: 0.68, autoAlpha: 0.56, duration: dur ? 0.62 : 0, ease: "power3.out", overwrite: "auto" });
-          } else if (i === prevIdx || i === nextIdx - 1) {
-            gsap.to(el, { scale: 0.84, autoAlpha: 0, duration: dur ? 0.44 : 0, ease: "power2.out", overwrite: "auto" });
+          } else if (Math.abs(i - nextIdx) === 1) {
+            gsap.to(el, { scale: neighborScale, autoAlpha: 0.6, duration: dur ? 0.62 : 0, ease: "power3.out", overwrite: "auto" });
+          } else if (prevIdx >= 0 && Math.abs(i - prevIdx) <= 1) {
+            gsap.to(el, { scale: neighborScale, autoAlpha: 0, duration: dur ? 0.44 : 0, ease: "power2.out", overwrite: "auto" });
           } else {
-            gsap.set(el, { scale: 0.72, autoAlpha: 0 });
+            gsap.set(el, { scale: neighborScale, autoAlpha: 0, overwrite: "auto" });
           }
         });
       }
     },
-    [resetLineSweep]
+    [positionReel, reduceMotionRef, resetLineSweep]
   );
+  useLayoutEffect(() => {
+    const previous = previousLineOffsetRef.current;
+    previousLineOffsetRef.current = null;
+    const reel = lyricsReelRef.current;
+    if (reel && previous?.line.isConnected) {
+      // 前后句重新换行时，从上一句的原位置开始滚动，避免重排先把它推走。
+      const shift = previous.top - previous.line.offsetTop;
+      if (shift) {
+        const y = Number(gsap.getProperty(reel, "y")) + shift;
+        gsap.set(reel, { y, overwrite: "auto" });
+        manualBrowseRef.current.currentY = y;
+      }
+    }
+    positionReel(activeLyricIdx, scrollDurationRef.current);
+  }, [activeLyricIdx, isBrowsingLyrics, positionReel]);
 
   const exitManualBrowse = useCallback(
     (animate = true) => {
@@ -108,12 +159,12 @@ export function useLyricTimeline(
       const reel = lyricsReelRef.current;
       const viewport = lyricsViewportRef.current;
       const lines = reelLineRefs.current;
-      if (!reel || !viewport || !lines.length || audioUnavailable) return;
+      if (!reel || !viewport || lines.length < 2 || audioUnavailable) return;
 
       const vpH = viewport.clientHeight || window.innerHeight * 0.68;
-      const maxScrollY = vpH * 0.42;
+      const maxScrollY = vpH * lyricAnchor;
       const lastEl = lines[lines.length - 1];
-      const minScrollY = lastEl ? vpH * 0.42 - (lastEl.offsetTop + lastEl.offsetHeight * 0.5) : -vpH;
+      const minScrollY = lastEl ? maxScrollY - (lastEl.offsetTop + lastEl.offsetHeight * 0.5) : -vpH;
 
       const wasActive = manualBrowseRef.current.active;
       manualBrowseRef.current.active = true;
@@ -222,20 +273,17 @@ export function useLyricTimeline(
     if (!visible || !preparedLyrics.length) return;
     const raf = requestAnimationFrame(() => {
       const els = reelLineRefs.current.filter(Boolean) as HTMLElement[];
-      if (els.length) gsap.set(els, { scale: 0.72, autoAlpha: 0 });
+      if (els.length) gsap.set(els, { scale: neighborScale, autoAlpha: 0, overwrite: "auto" });
       syncLyricsFrame(getCurrentSec(), true);
     });
     return () => cancelAnimationFrame(raf);
   }, [visible, preparedLyrics, getCurrentSec, syncLyricsFrame]);
   useEffect(() => {
     if (!visible || !preparedLyrics.length) return;
-    // 字体替换可能改变换行与行高，按新的尺寸重新对齐当前句。
-    const recenter = () => {
-      if (!manualBrowseRef.current.active) scrollReelTo(activeLyricIdxRef.current, false);
-    };
+    const recenter = () => positionReel(activeLyricIdxRef.current, 0);
     document.fonts.addEventListener("loadingdone", recenter);
     return () => document.fonts.removeEventListener("loadingdone", recenter);
-  }, [visible, preparedLyrics.length, scrollReelTo]);
+  }, [visible, preparedLyrics.length, positionReel]);
   useEffect(() => {
     const browse = manualBrowseRef.current;
     activeLyricIdxRef.current = -1;
