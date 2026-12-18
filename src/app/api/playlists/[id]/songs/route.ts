@@ -33,6 +33,8 @@ export async function POST(
   const song = await prisma.playlistSong.upsert({
     where: { playlistId_songId: { playlistId, songId } },
     update: {
+      hidden: false,
+      manuallyAdded: true,
       name: body.name,
       artists: body.artists || "",
       album: body.album || "",
@@ -40,6 +42,7 @@ export async function POST(
       duration: Number(body.duration || 0),
     },
     create: {
+      manuallyAdded: true,
       playlistId,
       songId,
       name: body.name,
@@ -66,22 +69,50 @@ export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  return changeSongVisibility(request, context, false);
+}
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  return changeSongVisibility(request, context, true);
+}
+
+async function changeSongVisibility(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+  restore: boolean,
+) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
 
   const { id } = await context.params;
   const playlistId = Number(id);
-  const playlist = await prisma.playlist.findFirst({
-    where: { id: playlistId, userId: user.id },
-  });
-  if (!playlist) return NextResponse.json({ message: "歌单不存在" }, { status: 404 });
-
   const songId = (request.nextUrl.searchParams.get("songId") || "").trim();
-  if (!songId) return NextResponse.json({ message: "缺少 songId" }, { status: 400 });
+  if (!Number.isInteger(playlistId) || !songId) {
+    return NextResponse.json({ message: "无效的歌单或歌曲" }, { status: 400 });
+  }
 
-  await prisma.playlistSong.deleteMany({
-    where: { playlistId, songId },
+  const result = await prisma.$transaction(async tx => {
+    const playlist = await tx.playlist.findFirst({
+      where: { id: playlistId, userId: user.id },
+      select: { origin: { select: { platform: true, orderSynced: true } } },
+    });
+    if (!playlist) return null;
+    const song = await tx.playlistSong.findUnique({ where: { playlistId_songId: { playlistId, songId } } });
+    if (!song) return restore ? null : { hidden: false };
+    const fromPlatform = playlist.origin?.platform === "netease" || playlist.origin?.platform === "qq";
+    const hide = fromPlatform && (song.hidden || song.platformPosition !== null ||
+      (!playlist.origin?.orderSynced && !song.manuallyAdded));
+    if (restore || hide) {
+      await tx.playlistSong.update({ where: { id: song.id }, data: { hidden: !restore } });
+    } else {
+      await tx.playlistSong.delete({ where: { id: song.id } });
+    }
+    return { hidden: !restore && hide };
   });
+  if (!result) return NextResponse.json({ message: "歌单或歌曲不存在" }, { status: 404 });
   libraryChanged(user.id);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...result });
 }

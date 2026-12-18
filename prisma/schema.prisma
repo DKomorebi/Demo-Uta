@@ -18,6 +18,7 @@ model User {
   playlists        Playlist[]
   playHistory      PlayHistory[]
   platformAccounts PlatformAccount[]
+  skippedPlaylists SkippedPlaylist[]
 }
 
 model PlatformAccount {
@@ -75,9 +76,23 @@ model PlaylistOrigin {
   accountId  String
   remoteId   String
   playlistId Int      @unique
+  orderSynced Boolean  @default(false)
   playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
 
   @@id([userId, platform, accountId, remoteId])
+}
+
+model SkippedPlaylist {
+  id        Int    @id @default(autoincrement())
+  userId    Int
+  platform  String
+  accountId String
+  remoteId  String
+  name      String
+  cover     String @default("")
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform, accountId, remoteId])
 }
 
 model PlaylistSong {
@@ -90,6 +105,9 @@ model PlaylistSong {
   cover      String   @default("")
   duration   Int      @default(0)
   addedAt    DateTime @default(now())
+  platformPosition Int?
+  manuallyAdded    Boolean @default(false)
+  hidden           Boolean @default(false)
 
   playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
 

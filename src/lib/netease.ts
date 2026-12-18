@@ -669,39 +669,45 @@ export async function fetchNeteaseUserPlaylistsWithSongs(
   const results: RemotePlaylist[] = [];
   for (const pl of playlists.slice(0, maxPlaylists)) {
     if (!pl.id) continue;
-    try {
-      const detailResp = await fetch(
-        `https://music.163.com/api/v6/playlist/detail?id=${pl.id}&n=1000`,
-        { headers: { ...NETEASE_HEADERS, Cookie: cookie }, cache: "no-store" }
-      );
-      const detailData = (await detailResp.json()) as {
-        playlist?: { tracks?: Array<Record<string, unknown>>; trackIds?: {id:number}[]; trackCount?:number };
-      };
-      const detail = detailData.playlist;
-      if (!detailResp.ok || !detail || (!detail.tracks && !detail.trackIds)) throw Error("无法读取网易云歌单");
-      const byId = new Map((detail.tracks ?? []).map(song => [String(song.id), parseSongItem(song)]));
-      const ids = [...new Set(detail.trackIds?.length ? detail.trackIds.map(t => String(t.id)) : byId.keys())];
-      const missing = ids.filter(id => !byId.has(id));
-      // 详情接口可能只带部分元数据。按曲目编号补齐，再按原歌单顺序合并。
-      for (let i = 0; i < missing.length; i += 100) {
-        const batch = missing.slice(i, i + 100);
-        const url = SONG_DETAIL_URL + "?ids=" + encodeURIComponent("[" + batch.join(",") + "]");
-        const response = await fetch(url, { headers: { ...NETEASE_HEADERS, Cookie: cookie }, cache: "no-store" });
-        const data = await response.json() as { songs?: Record<string,unknown>[] };
-        if (!response.ok || !data.songs) throw Error("无法获取歌曲详情");
-        for (const song of data.songs) byId.set(String(song.id), parseSongItem(song));
-      }
-      const tracks = ids.flatMap(id => byId.get(id) ?? []);
-      results.push({
-        id: String(pl.id),
-        name: pl.name,
-        cover: (pl.coverImgUrl || "").replace(/^http:\/\//i, "https://"),
-        songs: tracks,
-        incomplete: tracks.length < Math.max(ids.length, detail.trackCount ?? 0),
-      });
-    } catch {
-      results.push({ id: String(pl.id), name: pl.name, cover: "", songs: [], incomplete: true });
-    }
+    results.push(await fetchNeteasePlaylist({ id: String(pl.id), name: pl.name, cover: pl.coverImgUrl || "" }, cookie));
   }
   return results;
+}
+
+export async function fetchNeteasePlaylist(playlist: Pick<RemotePlaylist, "id" | "name" | "cover">, cookie: string): Promise<RemotePlaylist> {
+  try {
+    const headers = { ...NETEASE_HEADERS, Cookie: cookie };
+    const detailResp = await fetch(
+      `https://music.163.com/api/v6/playlist/detail?id=${encodeURIComponent(playlist.id)}&n=1000`,
+      { headers, cache: "no-store" },
+    );
+    const detailData = (await detailResp.json()) as {
+      playlist?: { name?: string; coverImgUrl?: string; tracks?: Record<string, unknown>[]; trackIds?: { id: number }[]; trackCount?: number };
+    };
+    const detail = detailData.playlist;
+    if (!detailResp.ok || !detail || (!detail.tracks && !detail.trackIds)) throw Error("无法读取网易云歌单");
+    const byId = new Map((detail.tracks ?? []).map(song => [String(song.id), parseSongItem(song)]));
+    const ids = [...new Set(detail.trackIds?.length ? detail.trackIds.map(track => String(track.id)) : byId.keys())];
+    const missing = ids.filter(id => !byId.has(id));
+    // 详情接口可能只带部分元数据。按曲目编号补齐，再按原歌单顺序合并。
+    for (let i = 0; i < missing.length; i += 100) {
+      const batch = missing.slice(i, i + 100);
+      const url = SONG_DETAIL_URL + "?ids=" + encodeURIComponent("[" + batch.join(",") + "]");
+      const response = await fetch(url, { headers, cache: "no-store" });
+      const data = await response.json() as { songs?: Record<string, unknown>[] };
+      if (!response.ok || !data.songs) throw Error("无法获取歌曲详情");
+      for (const song of data.songs) byId.set(String(song.id), parseSongItem(song));
+    }
+    const songs = ids.flatMap(id => byId.get(id) ?? []);
+    const hasTotal = typeof detail.trackCount === "number" || Array.isArray(detail.trackIds);
+    return {
+      id: playlist.id,
+      name: detail.name || playlist.name,
+      cover: (detail.coverImgUrl || playlist.cover).replace(/^http:\/\//i, "https://"),
+      songs,
+      incomplete: !hasTotal || songs.length < Math.max(ids.length, detail.trackCount ?? 0),
+    };
+  } catch {
+    return { ...playlist, songs: [], incomplete: true };
+  }
 }

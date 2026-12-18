@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FavoriteRecord, HistoryRecord, PlatformAccountInfo, PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
+import type { FavoriteRecord, HistoryRecord, PlatformAccountInfo, PlaylistRecord, SkippedPlaylistInfo, SongMeta, UserProfile } from "@/types/music";
 
 type Library = {
   user: UserProfile | null;
@@ -7,12 +7,13 @@ type Library = {
   playlists: PlaylistRecord[];
   history: HistoryRecord[];
   platforms: PlatformAccountInfo[];
+  skippedPlaylists: SkippedPlaylistInfo[];
   version: string;
   canImport: boolean;
 };
-const empty: Library = { user:null, favorites:[], playlists:[], history:[], platforms:[], version:"", canImport:false };
+const empty: Library = { user:null, favorites:[], playlists:[], history:[], platforms:[], skippedPlaylists:[], version:"", canImport:false };
 export type LibraryActionResult = { ok: true } | { ok: false; message: string };
-type WriteResult = (LibraryActionResult & { ok: true; item?: { id: number }; message?: string }) | Extract<LibraryActionResult, { ok: false }>;
+type WriteResult = { ok: true; item?: { id: number }; message?: string; hidden?: boolean } | Extract<LibraryActionResult, { ok: false }>;
 function fields(song: SongMeta) {
   const {id:songId, name, artists, album, cover, duration} = song;
   return {songId, name, artists, album, cover, duration};
@@ -61,7 +62,7 @@ export function useLibrary() {
       if (!res.ok) throw Error();
       const data = res.status === 204 ? null : await res.json();
       if (controller.signal.aborted) return;
-      if (data) replace(data.user ? {...data,canImport:res.headers.get("x-uta-legacy")==="1"} : empty);
+      if (data) replace(data.user ? {...empty,...data,canImport:res.headers.get("x-uta-legacy")==="1"} : empty);
       setOnline(true);
       if (current.current.user) retry.current = setTimeout(() => void refresh(true), 200);
     } catch {
@@ -102,7 +103,7 @@ export function useLibrary() {
     void refreshUserLibrary();
   }
 
-  async function write(path: string, data?: object, action?: string): Promise<WriteResult> {
+  async function write(path: string, data?: object, action?: string, method = data ? "POST" : "DELETE"): Promise<WriteResult> {
     const owner = library.user?.id;
     if (!owner || owner !== current.current.user?.id) {
       return { ok: false, message: "登录状态已变更，请重新打开曲库" };
@@ -116,7 +117,7 @@ export function useLibrary() {
     }
     try {
       const res = await fetch("/api/"+path, {
-        method:data ? "POST":"DELETE",
+        method,
         headers:{"Content-Type":"application/json","X-Uta-User":String(owner)},
         body:data && JSON.stringify(data),
         signal:AbortSignal.timeout(45000),
@@ -134,7 +135,7 @@ export function useLibrary() {
       if (action) await refreshUserLibrary();
       else if (!online) void refreshUserLibrary();
       if (epoch.current !== generation) return { ok: false, message: "登录状态已变更，请重新打开曲库" };
-      return { ok: true, item: result.item, message: result.message };
+      return { ok: true, item: result.item, message: result.message, hidden: result.hidden };
     } catch {
       const message = "操作结果未确认，请联网后刷新曲库再试";
       if (epoch.current === generation) {
@@ -185,6 +186,9 @@ export function useLibrary() {
     async handleAddTrackToPlaylist(id:number,song:SongMeta) { return Boolean(await save("playlists/"+id+"/songs",fields(song))); },
     async handleRemoveSongFromPlaylist(id:number,songId:string) {
       return write("playlists/" + id + "/songs?songId=" + encodeURIComponent(songId), undefined, `playlist-song:${id}:${songId}`);
+    },
+    async restorePlaylistSong(id: number, songId: string) {
+      return write("playlists/" + id + "/songs?songId=" + encodeURIComponent(songId), undefined, `playlist-song:${id}:${songId}`, "PATCH");
     },
     async handleClearHistory() { return write("history", undefined, "clear-history"); },
     async unbindPlatform(account: PlatformAccountInfo) {

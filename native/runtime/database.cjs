@@ -4,6 +4,35 @@ const path = require("node:path");
 const { PrismaClient } = require("../../build/app/orm/index.js");
 
 const info = { provider: "sqlite", adapterName: "demo-uta-sqlite" };
+const booleanColumns = new Set(["orderSynced", "manuallyAdded", "hidden"]);
+
+function migratePlaylistSync(db, exec) {
+  const columns = table => new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name));
+  exec("BEGIN IMMEDIATE");
+  try {
+    const origin = columns("PlaylistOrigin");
+    const songs = columns("PlaylistSong");
+    if (!origin.has("orderSynced")) exec('ALTER TABLE "PlaylistOrigin" ADD COLUMN "orderSynced" BOOLEAN NOT NULL DEFAULT false');
+    if (!songs.has("platformPosition")) exec('ALTER TABLE "PlaylistSong" ADD COLUMN "platformPosition" INTEGER');
+    if (!songs.has("manuallyAdded")) exec('ALTER TABLE "PlaylistSong" ADD COLUMN "manuallyAdded" BOOLEAN NOT NULL DEFAULT false');
+    if (!songs.has("hidden")) exec('ALTER TABLE "PlaylistSong" ADD COLUMN "hidden" BOOLEAN NOT NULL DEFAULT false');
+    exec(`CREATE TABLE IF NOT EXISTS "SkippedPlaylist" (
+      "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+      "userId" INTEGER NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+      "platform" TEXT NOT NULL,
+      "accountId" TEXT NOT NULL,
+      "remoteId" TEXT NOT NULL,
+      "name" TEXT NOT NULL,
+      "cover" TEXT NOT NULL DEFAULT ''
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "SkippedPlaylist_userId_platform_accountId_remoteId_key"
+      ON "SkippedPlaylist"("userId", "platform", "accountId", "remoteId");`);
+    exec("COMMIT");
+  } catch (error) {
+    exec("ROLLBACK");
+    throw error;
+  }
+}
 
 async function connect() {
   const SQL = UTA_HOSTED ? null : await require("../../build/tooling/sqljs/package/dist/sql-wasm.js")({ wasmBinary: fs.readFileSync("sql-wasm.wasm") });
@@ -24,6 +53,7 @@ async function connect() {
     persist();
   }
   exec("PRAGMA foreign_keys = ON");
+  if (!fresh && UTA_HOSTED) migratePlaylistSync(db, exec);
 
   let queue = Promise.resolve();
   async function acquire() {
@@ -49,9 +79,13 @@ async function connect() {
         while (stmt.step()) rows.push(stmt.get());
         columnNames = stmt.getColumnNames();
       }
-      // 此项目的 SQLite 表只有整数、字符串及日期列。
       const columnTypes = columnNames.map((name, i) => {
         if (/^(createdAt|updatedAt|addedAt|playedAt)$/.test(name)) return 10;
+        if (booleanColumns.has(name)) {
+          for (const row of rows) if (row[i] != null) row[i] = Boolean(row[i]);
+          return 5;
+        }
+        if (name === "platformPosition") return 0;
         return typeof rows.find(row => row[i] != null)?.[i] === "number" ? 0 : 7;
       });
       result = { rows, columnNames, columnTypes };
