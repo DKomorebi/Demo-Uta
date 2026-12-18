@@ -106,6 +106,7 @@ export function LibraryDrawer({
   useGSAP(
     () => {
       if (!panelRef.current || !backdropRef.current) return;
+      gsap.killTweensOf([panelRef.current, backdropRef.current]);
       if (open) {
         setTab(initialTab);
         gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.28, ease: "power2.out" });
@@ -121,6 +122,10 @@ export function LibraryDrawer({
           autoAlpha: 0.8,
           duration: 0.3,
           ease: "power2.in",
+          onComplete: () => {
+            // 面板移出视口后，向左延伸的阴影仍在屏幕内。
+            if (panelRef.current) gsap.set(panelRef.current, { autoAlpha: 0 });
+          },
         });
       }
     },
