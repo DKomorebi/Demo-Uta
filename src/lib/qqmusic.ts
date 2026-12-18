@@ -820,12 +820,14 @@ async function qqListPages(id: string, cookie: string) {
   const size = 500;
   const songs = new Map<string,QqListSong>();
   let total = 0;
+  let hasTotal = false;
   for (let offset = 0; ; offset += size) {
     const page = await musicRpc<{ songlist?: QqListSong[]; hasmore?: boolean | number; total_song_num?: number }>(
       "music.srfDissInfo.DissInfo", "CgiGetDiss",
       { disstid: id, dirid: 0, song_begin: offset, song_num: size, tag:true, userinfo:true, orderlist:true }, cookie
     );
     if (!Array.isArray(page.songlist)) throw Error("QQ 歌单不可用");
+    hasTotal ||= page.total_song_num != null && Number.isFinite(Number(page.total_song_num));
     total = Math.max(total, Number(page.total_song_num || 0));
     const before = songs.size;
     for (const row of page.songlist) {
@@ -833,7 +835,7 @@ async function qqListPages(id: string, cookie: string) {
       if (mid) songs.set(mid, row);
     }
     const more = page.hasmore == null ? offset + page.songlist.length < total : Number(page.hasmore) === 1;
-    if (!more) return { songlist: [...songs.values()], total_song_num: total };
+    if (!more) return { songlist: [...songs.values()], total_song_num: total, complete: page.hasmore != null || hasTotal };
     if (songs.size === before) throw Error("QQ 歌单分页未推进");
   }
 }
@@ -908,25 +910,30 @@ export async function fetchQqUserPlaylistsWithSongs(
   const results: RemotePlaylist[] = [];
 
   for (const pl of dissList.slice(0, maxPlaylists)) {
-    try {
-      const cd = await qqListPages(pl.id, cookie).catch(async () => {
-        const url = "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&format=json&platform=yqq.json&disstid=" + encodeURIComponent(pl.id);
-        const response = await fetch(url, { headers, cache: "no-store" });
-        const data = await response.json() as { cdlist?: {songlist:QqListSong[]; total_song_num?:number; songnum?:number}[] };
-        const list = data.cdlist?.[0];
-        if (!response.ok || !Array.isArray(list?.songlist)) throw Error("QQ 歌单读取失败");
-        return { songlist:list.songlist, total_song_num:Number(list.total_song_num || list.songnum || 0) };
-      });
-      const songs = qqSongs(cd.songlist);
-      results.push({
-        id: String(pl.id),
-        name: pl.name, cover: pl.cover, songs,
-        incomplete: songs.length < cd.total_song_num,
-      });
-    } catch {
-      results.push({ ...pl, songs: [], incomplete: true });
-    }
+    results.push(await fetchQqPlaylist(pl, cookie));
   }
 
   return results;
+}
+
+export async function fetchQqPlaylist(playlist: Pick<RemotePlaylist, "id" | "name" | "cover">, cookie: string): Promise<RemotePlaylist> {
+  try {
+    const cd = await qqListPages(playlist.id, cookie).catch(async () => {
+      const headers = { ...QQ_HEADERS, Cookie: cookie };
+      const url = "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&format=json&platform=yqq.json&disstid=" + encodeURIComponent(playlist.id);
+      const response = await fetch(url, { headers, cache: "no-store" });
+      const data = await response.json() as { cdlist?: { songlist: QqListSong[]; total_song_num?: number; songnum?: number }[] };
+      const list = data.cdlist?.[0];
+      if (!response.ok || !Array.isArray(list?.songlist)) throw Error("QQ 歌单读取失败");
+      return {
+        songlist: list.songlist,
+        total_song_num: Number(list.total_song_num ?? list.songnum ?? 0),
+        complete: list.total_song_num != null && Number.isFinite(Number(list.total_song_num)),
+      };
+    });
+    const songs = qqSongs(cd.songlist);
+    return { ...playlist, songs, incomplete: !cd.complete || songs.length < cd.total_song_num };
+  } catch {
+    return { ...playlist, songs: [], incomplete: true };
+  }
 }

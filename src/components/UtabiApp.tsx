@@ -1307,6 +1307,7 @@ export function UtabiApp() {
         open={syncModalOpen}
         userId={user?.id}
         platformAccounts={platformAccounts}
+        skippedPlaylists={library.skippedPlaylists}
         onUnbind={library.unbindPlatform}
         onClose={() => setSyncModalOpen(false)}
         onRefreshLibrary={refreshPlatforms}

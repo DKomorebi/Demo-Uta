@@ -16,10 +16,27 @@ export async function DELETE(
     return NextResponse.json({ message: "无效歌单 ID" }, { status: 400 });
   }
 
-  const deleted = await prisma.playlist.deleteMany({
-    where: { id: playlistId, userId: user.id },
+  const deleted = await prisma.$transaction(async tx => {
+    const playlist = await tx.playlist.findFirst({
+      where: { id: playlistId, userId: user.id },
+      include: { origin: true },
+    });
+    if (!playlist) return false;
+    const origin = playlist.origin;
+    if (origin?.platform === "netease" || origin?.platform === "qq") {
+      const { userId, platform, accountId, remoteId } = origin;
+      const identity = { userId, platform, accountId, remoteId };
+      const { name, cover } = playlist;
+      await tx.skippedPlaylist.upsert({
+        where: { userId_platform_accountId_remoteId: identity },
+        create: { ...identity, name, cover },
+        update: { name, cover },
+      });
+    }
+    await tx.playlist.delete({ where: { id: playlistId } });
+    return true;
   });
-  if (deleted.count === 0) {
+  if (!deleted) {
     return NextResponse.json({ message: "歌单不存在" }, { status: 404 });
   }
   libraryChanged(user.id);

@@ -27,7 +27,7 @@ export async function GET() {
           orderBy: { updatedAt: "desc" },
           include: {
             origin: { select: { remoteId: true } },
-            songs: { orderBy: { addedAt: "desc" }, take: 12 },
+            songs: { where: { hidden: false }, orderBy: { addedAt: "desc" }, take: 12 },
           },
           take: 6,
         }),

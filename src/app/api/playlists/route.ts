@@ -2,6 +2,7 @@ import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { libraryPlaylistInclude, playlistView } from "@/lib/playlist-view";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -9,12 +10,10 @@ export async function GET() {
 
   const items = await prisma.playlist.findMany({
     where: { userId: user.id },
-    include: {
-      songs: { orderBy: { addedAt: "desc" } },
-    },
-    orderBy: { updatedAt: "desc" },
+    include: libraryPlaylistInclude,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
-  return NextResponse.json({ items });
+  return NextResponse.json({ items: items.map(playlistView) });
 }
 
 export async function POST(request: NextRequest) {

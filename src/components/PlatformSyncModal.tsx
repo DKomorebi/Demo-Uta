@@ -6,7 +6,7 @@ import { useGSAP } from "@gsap/react";
 import { ChevronDown, KeyRound, QrCode, RefreshCw, Trash2, X } from "lucide-react";
 import { ConfirmLibraryAction } from "./ConfirmLibraryAction";
 import type { LibraryActionResult } from "@/hooks/useLibrary";
-import type { PlatformAccountInfo } from "@/types/music";
+import type { PlatformAccountInfo, SkippedPlaylistInfo } from "@/types/music";
 
 gsap.registerPlugin(useGSAP);
 
@@ -14,6 +14,7 @@ interface PlatformSyncModalProps {
   open: boolean;
   userId?: number;
   platformAccounts: PlatformAccountInfo[];
+  skippedPlaylists: SkippedPlaylistInfo[];
   onUnbind: (account: PlatformAccountInfo) => Promise<LibraryActionResult>;
   onClose: () => void;
   onRefreshLibrary: (synced?: boolean) => Promise<void>;
@@ -23,6 +24,7 @@ export function PlatformSyncModal({
   open,
   userId,
   platformAccounts,
+  skippedPlaylists,
   onUnbind,
   onClose,
   onRefreshLibrary,
@@ -54,6 +56,7 @@ export function PlatformSyncModal({
   const [cookieInput, setCookieInput] = useState("");
   const [platformBusy, setPlatformBusy] = useState(false);
   const [syncingPlatform, setSyncingPlatform] = useState<PlatformAccountInfo["platform"] | null>(null);
+  const [restoringId, setRestoringId] = useState<number | null>(null);
   const syncInFlight = useRef(false);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -287,18 +290,22 @@ export function PlatformSyncModal({
     }
   };
 
-  const handleSyncPlaylists = async (platform: "netease" | "qq") => {
-    if (syncInFlight.current) return;
+  const handleSyncPlaylists = async (platform: "netease" | "qq", restoreId?: number) => {
+    if (syncInFlight.current || !userId) return;
     syncInFlight.current = true;
     setSyncingPlatform(platform);
+    setRestoringId(restoreId ?? null);
     try {
       const resp = await fetch("/api/platforms/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ platform }),
+        headers: { "Content-Type": "application/json", "X-Uta-User": String(userId) },
+        body: JSON.stringify({ platform, restoreId }),
       });
       const data = await resp.json();
-      if (!resp.ok) showToast(data.message || "同步失败");
+      if (!resp.ok) {
+        showToast(data.message || "同步失败");
+        if ([401, 404, 409].includes(resp.status)) await onRefreshLibrary();
+      }
       else {
         await onRefreshLibrary(true);
         showToast(data.message || "同步完成");
@@ -308,11 +315,15 @@ export function PlatformSyncModal({
     } finally {
       syncInFlight.current = false;
       setSyncingPlatform(null);
+      setRestoringId(null);
     }
   };
 
   const neteaseBound = platformAccounts.find((a) => a.platform === "netease");
   const qqBound = platformAccounts.find((a) => a.platform === "qq");
+  const availableSkippedPlaylists = skippedPlaylists.filter(playlist =>
+    platformAccounts.some(account => account.platform === playlist.platform && account.externalUid === playlist.accountId),
+  );
 
   return (
     <div
@@ -359,12 +370,12 @@ export function PlatformSyncModal({
                   type="button"
                   disabled={syncingPlatform !== null}
                   aria-label="同步网易云音乐歌单"
-                  aria-busy={syncingPlatform === "netease"}
+                  aria-busy={syncingPlatform === "netease" && restoringId === null}
                   onClick={() => handleSyncPlaylists("netease")}
                   className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
                 >
-                  <RefreshCw className={`h-3 w-3 ${syncingPlatform === "netease" ? "animate-spin" : ""}`} />
-                  <span>{syncingPlatform === "netease" ? "同步中…" : "同步歌单"}</span>
+                  <RefreshCw className={`h-3 w-3 ${syncingPlatform === "netease" && restoringId === null ? "animate-spin" : ""}`} />
+                  <span>{syncingPlatform === "netease" && restoringId === null ? "同步中…" : "同步歌单"}</span>
                 </button>
                 <button
                   type="button"
@@ -391,12 +402,12 @@ export function PlatformSyncModal({
                   type="button"
                   disabled={syncingPlatform !== null}
                   aria-label="同步 QQ 音乐歌单"
-                  aria-busy={syncingPlatform === "qq"}
+                  aria-busy={syncingPlatform === "qq" && restoringId === null}
                   onClick={() => handleSyncPlaylists("qq")}
                   className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
                 >
-                  <RefreshCw className={`h-3 w-3 ${syncingPlatform === "qq" ? "animate-spin" : ""}`} />
-                  <span>{syncingPlatform === "qq" ? "同步中…" : "同步歌单"}</span>
+                  <RefreshCw className={`h-3 w-3 ${syncingPlatform === "qq" && restoringId === null ? "animate-spin" : ""}`} />
+                  <span>{syncingPlatform === "qq" && restoringId === null ? "同步中…" : "同步歌单"}</span>
                 </button>
                 <button
                   type="button"
@@ -412,6 +423,27 @@ export function PlatformSyncModal({
             )}
           </div>
         </div>
+
+        {availableSkippedPlaylists.length > 0 && (
+          <details className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm">
+            <summary className="cursor-pointer">已跳过的歌单</summary>
+            {availableSkippedPlaylists.map(playlist => (
+              <div key={playlist.id} className="mt-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate">{playlist.name}</div>
+                  <div className="text-xs text-white/60">{playlist.platform === "qq" ? "QQ 音乐" : "网易云音乐"}</div>
+                </div>
+                <button type="button" disabled={syncingPlatform !== null}
+                  aria-busy={restoringId === playlist.id}
+                  aria-label={`重新导入「${playlist.name}」`}
+                  onClick={() => handleSyncPlaylists(playlist.platform === "qq" ? "qq" : "netease", playlist.id)}
+                  className="min-h-10 shrink-0 rounded-full bg-white/15 px-3 text-xs disabled:opacity-50">
+                  {restoringId === playlist.id ? "导入中…" : "重新导入"}
+                </button>
+              </div>
+            ))}
+          </details>
+        )}
 
         {/* 扫码 / 登录 */}
         <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
