@@ -23,6 +23,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import type { AlbumPalette } from "@/lib/client-utils";
+import type { LibraryActionResult } from "@/hooks/useLibrary";
 import type { PlayMode, PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
 
 const modeNames: Record<PlayMode, string> = { list: "列表循环", single: "单曲循环", shuffle: "列表随机", once: "只播放当前曲" };
@@ -41,7 +42,8 @@ interface PlayerControlDockProps extends PracticeProps {
   playMode: PlayMode;
   onCyclePlayMode: () => void;
   isCurrentFavorite: boolean;
-  onToggleFavorite: (song: SongMeta) => Promise<void>;
+  favoritePending: boolean;
+  onToggleFavorite: (song: SongMeta) => Promise<LibraryActionResult | undefined>;
   volume: number;
   onVolumeChange: (v: number) => void;
   playlist: SongMeta[];
@@ -64,6 +66,7 @@ export function PlayerControlDock({
   playMode,
   onCyclePlayMode,
   isCurrentFavorite,
+  favoritePending,
   onToggleFavorite,
   volume,
   onVolumeChange,
@@ -76,6 +79,7 @@ export function PlayerControlDock({
   onOpenLibraryOrAuth,
 }: PlayerControlDockProps) {
   const canStart = !currentTrack && playlist.length > 0;
+  const [favoriteError, setFavoriteError] = useState<{ songId: string; userId?: number; message: string }>();
   const { isPlaying, ready, togglePlayPause } = player;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<HTMLDivElement | null>(null);
@@ -252,8 +256,15 @@ export function PlayerControlDock({
 
               <button
                 type="button"
-                disabled={!currentTrack}
-                onClick={() => currentTrack && onToggleFavorite(currentTrack)}
+                disabled={!currentTrack || favoritePending}
+                onClick={async () => {
+                  if (!currentTrack) return;
+                  setFavoriteError(undefined);
+                  const result = await onToggleFavorite(currentTrack);
+                  if (result && !result.ok) {
+                    setFavoriteError({ songId: currentTrack.id, userId: user?.id, message: result.message });
+                  }
+                }}
                 aria-label={isCurrentFavorite ? "取消喜爱" : "喜爱"}
                 title={isCurrentFavorite ? "已喜爱" : "喜爱"}
                 className="dock-action"
@@ -284,6 +295,10 @@ export function PlayerControlDock({
                 </div>
               )}
             </div>
+
+            {favoriteError && favoriteError.songId === currentTrack?.id && favoriteError.userId === user?.id && (
+              <p role="alert" className="text-center text-xs text-rose-200">{favoriteError.message}</p>
+            )}
 
             <PracticeControls player={player} lines={lines}>
               <DockSlider label="音量调节" value={volume} onChange={onVolumeChange}

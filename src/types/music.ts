@@ -152,7 +152,16 @@ export interface PlaylistRecord {
   cover: string;
   createdAt: string;
   updatedAt: string;
+  origin?: { platform: string } | null;
   songs: PlaylistSongRecord[];
+  hiddenSongs?: PlaylistSongRecord[];
+}
+
+export interface SkippedPlaylistInfo {
+  id: number;
+  platform: string;
+  accountId: string;
+  name: string;
 }
 
 export interface HistoryRecord {

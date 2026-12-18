@@ -1,9 +1,10 @@
 "use client";
 
 import { LibrarySync, LibrarySyncStatus } from "./LibrarySync";
-import type { useLibrary } from "@/hooks/useLibrary";
+import { ConfirmLibraryAction } from "./ConfirmLibraryAction";
+import type { LibraryActionResult, useLibrary } from "@/hooks/useLibrary";
 import { CoverImage } from "./CoverImage";
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
@@ -45,13 +46,17 @@ interface LibraryDrawerProps {
   onOpenSyncModal: () => void;
   onLogout: () => void;
   onPlaySong: (song: SongMeta, queue: SongMeta[], index: number) => void;
-  onToggleFavorite: (song: SongMeta) => Promise<void>;
+  onToggleFavorite: (song: SongMeta) => Promise<LibraryActionResult | undefined>;
   onCreatePlaylist: (name: string) => Promise<boolean>;
-  onDeletePlaylist: (playlistId: number) => Promise<void>;
+  onDeletePlaylist: (playlistId: number) => Promise<LibraryActionResult>;
   onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<boolean>;
-  onRemoveSongFromPlaylist: (playlistId: number, songId: string) => Promise<void>;
-  onClearHistory: () => Promise<void>;
+  onRemoveSongFromPlaylist: ReturnType<typeof useLibrary>["handleRemoveSongFromPlaylist"];
+  onClearHistory: () => Promise<LibraryActionResult>;
 }
+
+type Confirmation = { userId: number; trigger: HTMLButtonElement } & (
+  { type: "history" } | { type: "playlist"; playlist: PlaylistRecord }
+);
 
 export function LibraryDrawer({
   sync,
@@ -78,11 +83,24 @@ export function LibraryDrawer({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const focusFallback = useCallback(() => closeRef.current, []);
 
   const [tab, setTab] = useState<LibraryTab>(initialTab);
   const [newPlaylistName, setNewPlaylistName] = useState("");
   const [expandedPlaylistId, setExpandedPlaylistId] = useState<number | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState("");
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const userId = user?.id;
+  const activeConfirmation = open && confirmation?.userId === userId ? confirmation : null;
+
+  useEffect(() => {
+    if (!open || confirmation?.userId !== userId) setConfirmation(null);
+  }, [open, userId, confirmation]);
+  useEffect(() => () => {
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+  }, []);
 
   useGSAP(
     () => {
@@ -109,8 +127,9 @@ export function LibraryDrawer({
   );
 
   const showToast = (msg: string) => {
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     setFeedbackMsg(msg);
-    setTimeout(() => setFeedbackMsg(""), 2800);
+    feedbackTimer.current = setTimeout(() => setFeedbackMsg(""), 4000);
   };
 
   const handleCreatePlaylist = async (e: React.FormEvent) => {
@@ -179,6 +198,7 @@ export function LibraryDrawer({
         <div className="flex items-center justify-between px-8 pb-5 pt-7">
           <h2 className="text-xl font-bold tracking-tight text-white">音乐库</h2>
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="关闭曲库"
@@ -238,7 +258,7 @@ export function LibraryDrawer({
             </nav>
 
             {feedbackMsg && (
-              <div className="mx-8 mt-5 rounded-2xl bg-white/[0.08] px-4 py-2.5 text-xs font-medium text-white/95">
+              <div role="status" className="mx-8 mt-5 rounded-2xl bg-white/[0.08] px-4 py-2.5 text-xs font-medium text-white/95">
                 {feedbackMsg}
               </div>
             )}
@@ -280,7 +300,11 @@ export function LibraryDrawer({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onToggleFavorite(queue[idx])}
+                            disabled={sync.pendingActions.has("favorite:" + fav.songId)}
+                            onClick={async () => {
+                              const result = await onToggleFavorite(queue[idx]);
+                              if (result) showToast(result.ok ? "已取消喜爱" : result.message);
+                            }}
                             title="取消喜爱"
                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-rose-400/85 transition hover:scale-110 hover:bg-white/[0.06] hover:text-rose-400"
                           >
@@ -374,8 +398,10 @@ export function LibraryDrawer({
                                 )}
                                 <button
                                   type="button"
-                                  onClick={() => onDeletePlaylist(pl.id)}
+                                   disabled={sync.pendingActions.has("playlist:" + pl.id)}
+                                   onClick={event => setConfirmation({ type: "playlist", playlist: pl, userId: user.id, trigger: event.currentTarget })}
                                   title="删除歌单"
+                                   aria-label={`删除歌单「${pl.name}」`}
                                   className="flex h-10 w-10 items-center justify-center rounded-full text-white/35 transition hover:bg-white/[0.08] hover:text-rose-300"
                                 >
                                   <Trash2 className="h-4 w-4" />
@@ -406,13 +432,37 @@ export function LibraryDrawer({
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => onRemoveSongFromPlaylist(pl.id, ps.songId)}
-                                        className="rounded-full p-2 text-white/35 transition hover:bg-white/[0.08] hover:text-rose-300"
+                                          disabled={sync.pendingActions.has(`playlist-song:${pl.id}:${ps.songId}`)}
+                                          aria-label={`移除「${ps.name}」`}
+                                          onClick={async () => {
+                                            const result = await onRemoveSongFromPlaylist(pl.id, ps.songId);
+                                            showToast(result.ok ? `${result.hidden ? "已隐藏" : "已移除"}「${ps.name}」` : result.message);
+                                          }}
+                                          className="rounded-full p-2 text-white/35 transition hover:bg-white/[0.08] hover:text-rose-300 disabled:opacity-50"
                                       >
                                         <X className="h-4 w-4" />
                                       </button>
                                     </div>
                                   ))
+                                )}
+                                {!!pl.hiddenSongs?.length && (
+                                  <details className="px-3 py-2 text-xs text-white/70">
+                                    <summary className="cursor-pointer">已隐藏 {pl.hiddenSongs.length} 首歌曲</summary>
+                                    {pl.hiddenSongs.map(song => (
+                                      <div key={song.id} className="flex items-center justify-between gap-3 py-1">
+                                        <span className="truncate">{song.name}</span>
+                                        <button type="button" aria-label={`恢复「${song.name}」`}
+                                          disabled={sync.pendingActions.has(`playlist-song:${pl.id}:${song.songId}`)}
+                                          className="min-h-10 shrink-0 rounded-full bg-white/10 px-3 disabled:opacity-50"
+                                          onClick={async () => {
+                                            const result = await sync.restorePlaylistSong(pl.id, song.songId);
+                                            showToast(result.ok ? `已恢复「${song.name}」` : result.message);
+                                          }}>
+                                          恢复
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </details>
                                 )}
                               </div>
                             )}
@@ -431,7 +481,8 @@ export function LibraryDrawer({
                     <div className="mb-1 flex justify-end px-2">
                       <button
                         type="button"
-                        onClick={onClearHistory}
+                         disabled={sync.pendingActions.has("clear-history")}
+                         onClick={event => setConfirmation({ type: "history", userId: user.id, trigger: event.currentTarget })}
                         className="rounded-full px-3 py-1 text-xs text-white/45 transition hover:bg-white/[0.07] hover:text-white"
                       >
                         清空历史
@@ -532,6 +583,27 @@ export function LibraryDrawer({
           </>
         )}
       </aside>
+      {activeConfirmation && (
+        <ConfirmLibraryAction
+          title={activeConfirmation.type === "playlist" ? `删除歌单「${activeConfirmation.playlist.name}」？` : "清空播放历史？"}
+          description={activeConfirmation.type === "playlist"
+            ? "从 Demo-Uta 曲库删除这张歌单。同一账号的其他设备也会同步删除。" + (activeConfirmation.playlist.origin?.platform === "netease" || activeConfirmation.playlist.origin?.platform === "qq"
+              ? "原平台歌单会保留。后续同步会跳过它，直到你在音源与账号同步中主动重新导入。"
+              : "")
+            : "清空 Demo-Uta 的全部播放历史。此操作会同步到同一账号的其他设备，清空后无法恢复。"}
+          actionLabel={activeConfirmation.type === "playlist" ? "删除歌单" : "清空历史"}
+          trigger={activeConfirmation.trigger}
+          focusFallback={focusFallback}
+          onConfirm={() => activeConfirmation.type === "playlist"
+            ? onDeletePlaylist(activeConfirmation.playlist.id)
+            : onClearHistory()}
+          onSuccess={() => {
+            showToast(activeConfirmation.type === "playlist" ? "已删除歌单" : "已清空播放历史");
+            setConfirmation(null);
+          }}
+          onClose={() => setConfirmation(null)}
+        />
+      )}
     </div>
   );
 }

@@ -908,7 +908,7 @@ export function UtabiApp() {
 
   const handleToggleFavorite = async (song: SongMeta) => {
     if (!user) { setDockOpen(false); setAuthModalOpen(true); return; }
-    await library.toggleFavorite(song);
+    return library.toggleFavorite(song);
   };
   const handleLogout = async () => {
     if (await library.logout()) setDrawerOpen(false);
@@ -1177,6 +1177,7 @@ export function UtabiApp() {
             playMode={playMode}
             onCyclePlayMode={cyclePlayMode}
             isCurrentFavorite={isCurrentFavorite}
+            favoritePending={Boolean(currentTrack && library.pendingActions.has("favorite:" + currentTrack.id))}
             onToggleFavorite={handleToggleFavorite}
             volume={volume}
             onVolumeChange={setVolume}
@@ -1304,7 +1305,10 @@ export function UtabiApp() {
       {/* 独立居中音源与账号同步弹窗 */}
       <PlatformSyncModal
         open={syncModalOpen}
+        userId={user?.id}
         platformAccounts={platformAccounts}
+        skippedPlaylists={library.skippedPlaylists}
+        onUnbind={library.unbindPlatform}
         onClose={() => setSyncModalOpen(false)}
         onRefreshLibrary={refreshPlatforms}
       />
