@@ -231,7 +231,7 @@ export function PlayerControlDock({
           {/* 保留控制页的自然高度，队列和歌单在同一区域内独立滚动。 */}
           <div ref={controlsRef} inert={subView !== "controls"} aria-hidden={subView !== "controls"}
             className="dock-controls subtle-scroll flex max-h-full flex-col gap-2 overflow-y-auto overscroll-contain aria-hidden:invisible [&>*]:shrink-0">
-            <div className="hidden items-center justify-center gap-6 md:flex">
+            <div className="hidden items-center justify-center gap-6 md:-mb-0.5 md:flex md:pt-0.5">
               <button type="button" aria-label="上一曲" className="p-3" onClick={() => onStep(-1)}><SkipBack size={20} fill="currentColor" /></button>
               <button type="button" disabled={!ready && !canStart} aria-label={isPlaying ? "暂停" : "播放"}
                 onClick={() => canStart ? onStep(0) : togglePlayPause()}
