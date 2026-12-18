@@ -5,9 +5,10 @@ import { prisma } from "@/lib/prisma";
 import type { SongMeta } from "@/types/music";
 
 /**
- * 首页 8 首展示逻辑：
+ * 首页精选补位池：
  * - 未登录：随机展示 8 首热门日语歌曲
  * - 已登录：优先展示用户喜爱歌曲，其次展示用户同步/自建歌单中的歌曲，不足 8 首以随机热门日语曲补齐
+ * 首页最终 8 首由前端按“播放历史优先、本接口补位”的顺序组装
  */
 export async function GET() {
   try {

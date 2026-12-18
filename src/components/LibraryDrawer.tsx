@@ -25,7 +25,8 @@ import type {
   SongMeta,
   UserProfile,
 } from "@/types/music";
-import { formatTime, getProxiedCoverUrl } from "@/lib/client-utils";
+import { formatTime } from "@/lib/client-utils";
+import { historyToSongMeta } from "@/lib/home-songs";
 
 gsap.registerPlugin(useGSAP);
 
@@ -143,24 +144,6 @@ export function LibraryDrawer({
     }
   };
 
-  const toSongMeta = (r: {
-    songId: string;
-    name: string;
-    artists: string;
-    album: string;
-    cover: string;
-    duration: number;
-  }): SongMeta => ({
-    id: r.songId,
-    name: r.name,
-    artists: r.artists,
-    album: r.album,
-    cover: r.cover,
-    coverProxy: r.cover ? getProxiedCoverUrl(r.cover) : "",
-    duration: r.duration,
-    source: r.songId.startsWith("qq:") ? "qq" : "netease",
-  });
-
   const hasConnectedPlatform = platformAccounts.length > 0;
   const [avatar, setAvatar] = useState<{ userId: number; url: string }>();
   useEffect(() => {
@@ -271,7 +254,7 @@ export function LibraryDrawer({
                     <p className="py-20 text-center text-sm text-white/35">暂无喜爱曲目</p>
                   ) : (
                     favorites.map((fav, idx) => {
-                      const queue = favorites.map(toSongMeta);
+                      const queue = favorites.map(historyToSongMeta);
                       return (
                         <div
                           key={fav.id}
@@ -342,7 +325,7 @@ export function LibraryDrawer({
                     <div className="flex flex-col gap-3.5">
                       {playlists.map((pl) => {
                         const isExpanded = expandedPlaylistId === pl.id;
-                        const queue = pl.songs.map(toSongMeta);
+                        const queue = pl.songs.map(historyToSongMeta);
                         return (
                           <div
                             key={pl.id}
@@ -492,7 +475,7 @@ export function LibraryDrawer({
                     <p className="py-20 text-center text-sm text-white/35">暂无播放历史</p>
                   ) : (
                     history.map((item, idx) => {
-                      const queue = history.map(toSongMeta);
+                      const queue = history.map(historyToSongMeta);
                       return (
                         <button
                           key={item.id}

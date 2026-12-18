@@ -38,6 +38,7 @@ import { useLyrics } from "@/hooks/useLyrics";
 import { useLyricTimeline } from "@/hooks/useLyricTimeline";
 
 import { lineLoop } from "@/lib/lyric-timeline";
+import { buildHomeSongs, HOME_SONG_SLOTS, historyToSongMeta } from "@/lib/home-songs";
 import {
   HOLD_RING_DELAY_MS,
   isDownSwipe,
@@ -103,6 +104,7 @@ export function UtabiApp() {
 
   // 精选曲单与多维搜索状态
   const [featuredSongs, setFeaturedSongs] = useState<SongMeta[]>([]);
+  const [guestHistory, setGuestHistory] = useState<SongMeta[]>([]);
   const [focusedHeroIdx, setFocusedHeroIdx] = useState(0);
   const [heroResultsOpen, setHeroResultsOpen] = useState(false);
   const heroSearchInputRef = useRef<HTMLInputElement | null>(null);
@@ -250,7 +252,8 @@ export function UtabiApp() {
   const library = useLibrary();
   const { user, favorites, playlists, history, platformAccounts, favoriteIds,
     refreshUserLibrary, handleDeletePlaylist, handleAddTrackToPlaylist,
-    handleRemoveSongFromPlaylist, handleClearHistory } = library;
+    handleRemoveSongFromPlaylist } = library;
+  useEffect(() => { setGuestHistory([]); }, [user?.id]);
   const featuredKey = JSON.stringify([user?.id, favorites.slice(0,8).map(f=>f.songId),
     playlists.slice(0,6).map(p=>[p.id,p.songs.slice(0,8).map(s=>s.songId)])]);
   useEffect(() => {
@@ -264,7 +267,13 @@ export function UtabiApp() {
   const bindingKey = user && platformAccounts.length
     ? JSON.stringify([user.id, ...platformAccounts.map(a => a.platform + a.updatedAt).sort()])
     : "";
-  const player = useAudioPlayer(library.recordPlayback, flashPlaybackToast, bindingKey);
+  const handlePlayed = useCallback((song: SongMeta) => {
+    if (!user) {
+      setGuestHistory(prev => [song, ...prev.filter(item => item.id !== song.id)].slice(0, HOME_SONG_SLOTS));
+    }
+    void library.recordPlayback(song);
+  }, [user, library.recordPlayback]);
+  const player = useAudioPlayer(handlePlayed, flashPlaybackToast, bindingKey);
   const { audioRef, isPlaying, audioUnavailableMsg, statusHint, getCurrentSec, startPlayback,
     togglePlayPause, loadTrackAndPlay, currentTrack, durationRef, isDraggingRef, dragPreviewSecRef,
     volume, setVolume, bassRef, highRef } = player;
@@ -285,17 +294,28 @@ export function UtabiApp() {
       document.documentElement.style.removeProperty(key);
     }
   }, [currentTrack?.cover, applyCoverPalette]);
-  // 有歌曲播放时：当前歌曲置为首位，其余顺延后移、最后一首自然挤出（总计保持 8 首）
-  const displayHeroSongs = useMemo(() => {
-    if (!hasActivePlayback || !currentTrack) return featuredSongs.slice(0, 8);
-    const others = featuredSongs.filter((s) => s.id !== currentTrack.id).slice(0, 7);
-    return [currentTrack, ...others];
-  }, [hasActivePlayback, currentTrack, featuredSongs]);
+  // 首页固定 8 个位置：播放历史优先，不足时以精选补位；仅实际开始播放后才进入历史
+  const historySongs = useMemo(
+    () => user ? history.map(historyToSongMeta) : guestHistory,
+    [user, history, guestHistory],
+  );
+  const displayHeroSongs = useMemo(
+    () => buildHomeSongs(historySongs, featuredSongs),
+    [historySongs, featuredSongs],
+  );
+  const heroLeadId = displayHeroSongs[0]?.id ?? "";
+  const lastHeroLeadId = useRef("");
+  useEffect(() => {
+    setFocusedHeroIdx(0);
+  }, [heroLeadId]);
 
-  // 首页歌曲栏顺延与首位高亮入场动效（当前歌曲置顶，其余向后顺延）
+  // 首位变化时播放顺延动效（新歌实际开始播放后置顶，其余向右顺延）
   useGSAP(
     () => {
-      if (window.matchMedia("(max-width: 767px)").matches || !heroCarouselRef.current || !hasActivePlayback || reduceMotionRef.current) return;
+      const previousLeadId = lastHeroLeadId.current;
+      lastHeroLeadId.current = heroLeadId;
+      if (!previousLeadId || previousLeadId === heroLeadId) return;
+      if (window.matchMedia("(max-width: 767px)").matches || !heroCarouselRef.current || reduceMotionRef.current) return;
       const cards = Array.from(heroCarouselRef.current.children) as HTMLElement[];
       if (!cards.length) return;
       gsap.fromTo(
@@ -311,7 +331,7 @@ export function UtabiApp() {
         );
       }
     },
-    { dependencies: [currentTrack?.id, hasActivePlayback], scope: appRootRef }
+    { dependencies: [heroLeadId], scope: appRootRef }
   );
 
   const setProgressVisual = useCallback((sec: number) => {
@@ -505,7 +525,7 @@ export function UtabiApp() {
     [loadTrackAndPlay, seekToSec, startPlayback]
   );
 
-  const dockQueue = playlist.length ? playlist : featuredSongs;
+  const dockQueue = playlist.length ? playlist : displayHeroSongs;
   function selectDockTrack(song: SongMeta, index: number) {
     if (!playlist.length) {
       setPlaylist(dockQueue);
@@ -913,6 +933,10 @@ export function UtabiApp() {
   const handleLogout = async () => {
     if (await library.logout()) setDrawerOpen(false);
   };
+  const handleClearHistory = useCallback(async () => {
+    setGuestHistory([]);
+    return library.handleClearHistory();
+  }, [library.handleClearHistory]);
   const handleQuickCreateAndAdd = async (name: string) => {
     if (!currentTrack) return;
     const id = await library.createPlaylist(name);
@@ -1006,14 +1030,16 @@ export function UtabiApp() {
           transitionToPlayer={transitionToPlayer} handleEnqueueSong={handleEnqueueSong}
         />
 
-        {/* 下三分之一线：PS5 横向高清专辑封面流（播放时当前曲目置顶首位高亮+声波律动，其余后移淡出） */}
+        {/* 下三分之一线：PS5 横向高清专辑封面流（播放历史优先置顶首位高亮+声波律动，其余右移，不足用精选补位） */}
         <div className="hero-anim-in phone-picks flex w-full max-w-[1280px] flex-col items-center">
-          <h2 className="mb-3 self-start text-base font-semibold tracking-wide text-white/85 md:hidden">精选歌曲</h2>
+          <h2 className="mb-3 self-start text-base font-semibold tracking-wide text-white/85 md:hidden">
+            {historySongs.length ? "最近播放" : "精选歌曲"}
+          </h2>
           <div
             ref={heroCarouselRef}
             className="no-scrollbar flex w-full items-center justify-start gap-4 overflow-x-auto px-6 py-6 md:justify-center md:gap-5"
             role="group"
-            aria-label="精选推荐曲目"
+            aria-label="最近播放与精选推荐"
           >
             {displayHeroSongs.map((song, idx) => {
               const isNowPlayingCard = hasActivePlayback && idx === 0 && currentTrack?.id === song.id;
