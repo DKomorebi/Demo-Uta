@@ -19,8 +19,9 @@ interface QrState {
 const closed: QrState = { phase: "closed", message: "" };
 const pollInterval = 2500;
 
-export function PlatformQrLogin({ platform, onLinked }: {
+export function PlatformQrLogin({ platform, active, onLinked }: {
   platform: PlatformAccountInfo["platform"];
+  active: boolean;
   onLinked: () => void;
 }) {
   const panelId = useId();
@@ -37,10 +38,15 @@ export function PlatformQrLogin({ platform, onLinked }: {
     request.current = null;
   }, []);
 
-  useLayoutEffect(() => stop, [stop]);
+  useLayoutEffect(() => {
+    if (!active) return;
+    // 退场时只停止请求，快速重开时再重置上一次的二维码。
+    setState(closed);
+    return stop;
+  }, [active, stop]);
 
   async function start() {
-    if (request.current) return;
+    if (!active || request.current) return;
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;

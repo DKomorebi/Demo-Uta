@@ -37,6 +37,7 @@ export function PlatformSyncModal({
   const focusFallback = useCallback(() => closeRef.current, []);
 
   const [activePlatform, setActivePlatform] = useState<"netease" | "qq">("netease");
+  const [keepQrMounted, setKeepQrMounted] = useState(open);
   const [neteaseLoginTab, setNeteaseLoginTab] = useState<"qr" | "account">("qr");
   const [neteasePhone, setNeteasePhone] = useState("");
   const [neteasePass, setNeteasePass] = useState("");
@@ -75,7 +76,9 @@ export function PlatformSyncModal({
   useGSAP(
     () => {
       if (!backdropRef.current || !cardRef.current || !rootRef.current) return;
+      gsap.killTweensOf([backdropRef.current, cardRef.current]);
       if (open) {
+        setKeepQrMounted(true);
         gsap.set(rootRef.current, { pointerEvents: "auto" });
         gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.25, ease: "power2.out" });
         gsap.fromTo(
@@ -92,6 +95,7 @@ export function PlatformSyncModal({
           duration: 0.22,
           ease: "power2.in",
           onComplete: () => {
+            setKeepQrMounted(false);
             if (rootRef.current) gsap.set(rootRef.current, { pointerEvents: "none" });
           },
         });
@@ -379,8 +383,8 @@ export function PlatformSyncModal({
                 {neteaseAuthBusy ? "登录中..." : "登录"}
               </button>
             </form>
-          ) : open && (
-            <PlatformQrLogin key={activePlatform} platform={activePlatform}
+          ) : keepQrMounted && (
+            <PlatformQrLogin key={activePlatform} platform={activePlatform} active={open}
               onLinked={() => {
                 showToast(activePlatform === "netease" ? "网易云已登录" : "QQ 音乐已登录");
                 void onRefreshLibrary();
