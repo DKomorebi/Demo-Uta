@@ -341,7 +341,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
           type="submit"
           aria-label="执行搜索"
           tabIndex={searchExpanded ? 0 : -1}
-          className={`flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-500 hover:scale-105 hover:bg-white/25 ${
+          className={`search-submit flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-500 hover:scale-105 hover:bg-white/25 ${
             searchExpanded
               ? "h-9 w-9 opacity-100 scale-100"
               : "h-0 w-0 opacity-0 scale-75 overflow-hidden pointer-events-none"

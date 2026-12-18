@@ -1,13 +1,16 @@
 "use client";
 
 import { DockSlider } from "./DockSlider";
+import type { PlayerBackground } from "@/hooks/usePlayerBackground";
 import { CoverImage } from "./CoverImage";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PracticeControls, type PracticeProps } from "./PracticeControls";
 import {
   SkipBack, SkipForward, Play, Pause,
+  Blend,
   Check,
   Download,
+  Focus,
   Heart,
   ListMusic,
   ListPlus,
@@ -21,12 +24,21 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  Waves,
 } from "lucide-react";
 import type { AlbumPalette } from "@/lib/client-utils";
 import type { LibraryActionResult } from "@/hooks/useLibrary";
 import type { PlayMode, PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
 
 const modeNames: Record<PlayMode, string> = { list: "列表循环", single: "单曲循环", shuffle: "列表随机", once: "只播放当前曲" };
+const backgroundOptions = [
+  { mode: "immersive", label: "沉浸模式", icon: Waves },
+  { mode: "soft", label: "柔和模式", icon: Blend },
+  { mode: "focus", label: "专注模式", icon: Focus },
+] as const;
+
+const tabBarClass = "dock-tabs grid grid-cols-3 gap-1 rounded-[14px] bg-white/[0.06] p-1";
+const tabButtonClass = "flex h-11 md:h-9 items-center justify-center rounded-xl transition text-white/50 hover:text-white/85 aria-pressed:text-white";
 
 type DockSubView = "controls" | "queue" | "playlist";
 
@@ -38,6 +50,8 @@ interface PlayerControlDockProps extends PracticeProps {
   onClose: () => void;
   currentTrack: SongMeta | null;
   albumPalette: AlbumPalette;
+  background: PlayerBackground;
+  onBackgroundChange: (mode: PlayerBackground) => void;
   audioUnavailable: boolean;
   playMode: PlayMode;
   onCyclePlayMode: () => void;
@@ -62,6 +76,8 @@ export function PlayerControlDock({
   onClose,
   currentTrack,
   albumPalette,
+  background,
+  onBackgroundChange,
   audioUnavailable,
   playMode,
   onCyclePlayMode,
@@ -149,7 +165,7 @@ export function PlayerControlDock({
         id="player-dock"
         role="region"
         aria-label="播放控制面板"
-        style={{ background: panelBg }}
+        style={{ background: background === "focus" ? "#252528" : panelBg }}
         className="player-dock pointer-events-none mb-2 subtle-scroll flex md:absolute md:bottom-full md:right-0 max-h-[calc(100dvh-118px)] w-[min(324px,calc(100vw-40px))] flex-col gap-2 overflow-hidden [&>:not(.dock-body)]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_28px_72px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
         aria-hidden={!open}
         inert={!open}
@@ -182,15 +198,13 @@ export function PlayerControlDock({
         )}
 
         {/* 顶部功能视图切换条（主控 / 播放队列 / 添加至歌单） */}
-        <div style={{ "--tab": tab } as CSSProperties} className="dock-tabs grid grid-cols-3 gap-1 rounded-[14px] bg-white/[0.06] p-1">
+        <div style={{ "--tab": tab } as CSSProperties} className={tabBarClass}>
           <button
             type="button"
             onClick={() => setSubView("controls")}
             title="播放控制"
             aria-label="播放控制" aria-pressed={subView === "controls"}
-            className={`flex h-9 items-center justify-center rounded-xl transition ${
-              subView === "controls" ? "text-white" : "text-white/50 hover:text-white/85"
-            }`}
+            className={tabButtonClass}
           >
             <SlidersHorizontal className="h-4 w-4" />
           </button>
@@ -199,9 +213,7 @@ export function PlayerControlDock({
             onClick={() => setSubView("queue")}
             title="当前播放列表"
             aria-label="当前播放列表" aria-pressed={subView === "queue"}
-            className={`flex h-9 items-center justify-center rounded-xl transition ${
-              subView === "queue" ? "text-white" : "text-white/50 hover:text-white/85"
-            }`}
+            className={tabButtonClass}
           >
             <ListMusic className="h-4 w-4" />
           </button>
@@ -218,9 +230,7 @@ export function PlayerControlDock({
             disabled={!currentTrack}
             title="添加至歌单"
             aria-label="添加至歌单" aria-pressed={subView === "playlist"}
-            className={`flex h-9 items-center justify-center rounded-xl transition ${
-              subView === "playlist" ? "text-white" : "text-white/50 hover:text-white/85"
-            }`}
+            className={tabButtonClass}
           >
             <ListPlus className="h-4 w-4" />
           </button>
@@ -305,6 +315,26 @@ export function PlayerControlDock({
                 action={volume === 0 ? "取消静音" : "静音"} onAction={handleToggleMute}
                 icon={<span key={VolumeIcon.displayName} className="dock-icon"><VolumeIcon size={18} /></span>} />
             </PracticeControls>
+            <div
+              role="group"
+              aria-label="背景模式"
+              className={tabBarClass}
+              style={{ "--tab": backgroundOptions.findIndex(option => option.mode === background) } as CSSProperties}
+            >
+              {backgroundOptions.map(({ mode, label, icon: Icon }) => (
+                <button
+                  key={mode}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={background === mode}
+                  onClick={() => onBackgroundChange(mode)}
+                  className={tabButtonClass}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* 子视图 2：内嵌当前播放列表 */}

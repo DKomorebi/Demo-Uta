@@ -11,6 +11,8 @@ import {
 import { AuthModal } from "./AuthModal";
 import { CatalogModal, type CatalogTarget } from "./CatalogModal";
 import { FluidBackground } from "./FluidBackground";
+import { SoftBackground } from "./SoftBackground";
+import { usePlayerBackground } from "@/hooks/usePlayerBackground";
 import { LibraryDrawer, type LibraryTab } from "./LibraryDrawer";
 import { PlatformSyncModal } from "./PlatformSyncModal";
 import { TrackNavigation } from "./TrackNavigation";
@@ -126,6 +128,7 @@ export function UtabiApp() {
   const currentIndexRef = useRef(0);
 
   const [albumCoverUrl, setAlbumCoverUrl] = useState("");
+  const { background, selectBackground, layerRef, showImmersive } = usePlayerBackground(reduceMotion);
   const [albumPalette, setAlbumPalette] = useState<AlbumPalette>(DEFAULT_PALETTE);
   const [toastPlaying, setToastPlaying] = useState(true);
   const pointerRef = useRef({ x: 0.5, y: 0.4 });
@@ -157,6 +160,7 @@ export function UtabiApp() {
 
   // ==================== Hero 伪 PS5 悬停壁纸双缓冲 ====================
   const updateHeroHoverWallpaper = useCallback((rawCover?: string) => {
+    if (background !== "immersive") return;
     const proxied = getProxiedCoverUrl(rawCover);
     if (!proxied || proxied.startsWith("data:") || proxied === lastHeroHoverUrlRef.current) return;
     lastHeroHoverUrlRef.current = proxied;
@@ -177,7 +181,15 @@ export function UtabiApp() {
       }
     };
     img.src = proxied;
-  }, []);
+  }, [background]);
+
+  useEffect(() => {
+    if (background !== "immersive") {
+      lastHeroHoverUrlRef.current = "";
+      return;
+    }
+    updateHeroHoverWallpaper(featuredSongs[0]?.cover);
+  }, [background, featuredSongs, updateHeroHoverWallpaper]);
 
   useEffect(() => {
     playModeRef.current = playMode;
@@ -193,31 +205,10 @@ export function UtabiApp() {
       .then((d) => {
         const items = (d.items || []) as SongMeta[];
         setFeaturedSongs(items);
-        if (items[0]?.cover) updateHeroHoverWallpaper(items[0].cover);
       })
       .catch(() => {});
-  }, [updateHeroHoverWallpaper]);
-
-
-  const applyCoverPalette = useCallback((rawCover?: string) => {
-    const proxied = getProxiedCoverUrl(rawCover);
-    if (!proxied || proxied.startsWith("data:")) return;
-    setAlbumCoverUrl(proxied);
-
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      const pal = extractAlbumPalette(img, proxied);
-      if (!pal) return;
-      setAlbumPalette(pal);
-      const [ar, ag, ab] = pal.accent;
-      document.documentElement.style.setProperty("--accent-lit", `rgb(${ar}, ${ag}, ${ab})`);
-      document.documentElement.style.setProperty("--accent-soft", `rgba(${ar}, ${ag}, ${ab}, 0.24)`);
-      document.documentElement.style.setProperty("--accent-glow", `rgba(${ar}, ${ag}, ${ab}, 0.52)`);
-    };
-    img.src = proxied;
-    return () => { img.onload = null; };
   }, []);
+
 
   // ==================== GSAP 初始化与 Context-Safe 动画 ====================
   const { contextSafe } = useGSAP(
@@ -287,13 +278,35 @@ export function UtabiApp() {
   const showProgress = view === "player" || hasActivePlayback;
 
   useEffect(() => {
-    if (currentTrack?.cover) return applyCoverPalette(currentTrack.cover);
-    setAlbumCoverUrl("");
-    setAlbumPalette(DEFAULT_PALETTE);
-    for (const key of ["--accent-lit", "--accent-soft", "--accent-glow"]) {
-      document.documentElement.style.removeProperty(key);
+    const url = getProxiedCoverUrl(currentTrack?.cover);
+    if (!url || url.startsWith("data:")) {
+      setAlbumCoverUrl("");
+      setAlbumPalette(DEFAULT_PALETTE);
+      return;
     }
-  }, [currentTrack?.cover, applyCoverPalette]);
+    setAlbumCoverUrl(url);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => setAlbumPalette(extractAlbumPalette(img, url) ?? DEFAULT_PALETTE);
+    img.onerror = () => setAlbumPalette(DEFAULT_PALETTE);
+    img.src = url;
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+    };
+  }, [currentTrack?.cover]);
+
+  useEffect(() => {
+    if (albumPalette === DEFAULT_PALETTE) return;
+    const style = document.documentElement.style;
+    const rgb = albumPalette.accent.join(", ");
+    style.setProperty("--accent-lit", `rgb(${rgb})`);
+    style.setProperty("--accent-soft", `rgba(${rgb}, 0.24)`);
+    style.setProperty("--accent-glow", `rgba(${rgb}, 0.52)`);
+    return () => {
+      for (const key of ["--accent-lit", "--accent-soft", "--accent-glow"]) style.removeProperty(key);
+    };
+  }, [albumPalette]);
   // 首页固定 8 个位置：播放历史优先，不足时以精选补位；仅实际开始播放后才进入历史
   const historySongs = useMemo(
     () => user ? history.map(historyToSongMeta) : guestHistory,
@@ -969,45 +982,54 @@ export function UtabiApp() {
   };
 
   return (
-    <div ref={appRootRef} className="relative h-dvh w-full overflow-hidden">
-      {/* 播放器专属：专辑封面景深 + 柔和克制 WebGL 域扭曲流体 */}
-      <FluidBackground
-        coverUrl={albumCoverUrl}
-        palette={albumPalette}
-        active={view === "player"}
-        bassRef={bassRef}
-        highRef={highRef}
-        pointerRef={pointerRef}
-        reduceMotion={reduceMotion}
-      />
+    <div ref={appRootRef} className="relative h-dvh w-full overflow-hidden bg-[#18181b]"
+      data-player-background={background}>
+      <SoftBackground active={background === "soft"} palette={albumPalette} />
+      <div ref={layerRef} className="pointer-events-none fixed inset-0 z-0 opacity-0" aria-hidden="true">
+        {showImmersive && (
+          <FluidBackground
+            coverUrl={albumCoverUrl}
+            palette={albumPalette}
+            active={view === "player"}
+            bassRef={bassRef}
+            highRef={highRef}
+            pointerRef={pointerRef}
+            reduceMotion={reduceMotion}
+          />
+        )}
 
-      {/* Hero 首页专属：通透暮色剧场 + 伪 PS5 悬停专辑壁纸 */}
-      <div
-        ref={heroBgRef}
-        className="fixed inset-0 z-[5] overflow-hidden pointer-events-none"
-        style={{
-          background: "linear-gradient(155deg, #1b2438 0%, #161d2f 48%, #121726 100%)",
-        }}
-        aria-hidden="true"
-      >
+        {/* Hero 首页专属：通透暮色剧场 + 伪 PS5 悬停专辑壁纸 */}
         <div
-          ref={heroHoverARef}
-          className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
-          style={{ filter: "blur(6px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
-        />
-        <div
-          ref={heroHoverBRef}
-          className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
-          style={{ filter: "blur(4px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 62% at 50% 20%, rgba(28, 38, 62, 0.14) 0%, rgba(16, 22, 36, 0.54) 64%, rgba(13, 18, 30, 0.82) 100%), linear-gradient(to bottom, rgba(20, 26, 42, 0.14) 0%, rgba(16, 21, 35, 0.50) 56%, rgba(13, 17, 28, 0.84) 94%)",
-          }}
-        />
-        <div className="cinema-grain absolute inset-0 opacity-[0.028] mix-blend-overlay" />
+          ref={heroBgRef}
+          className="fixed inset-0 z-[5] overflow-hidden pointer-events-none"
+          style={{ background: showImmersive
+            ? "linear-gradient(155deg, #1b2438 0%, #161d2f 48%, #121726 100%)"
+            : "inherit" }}
+          aria-hidden="true"
+        >
+          {showImmersive && (
+            <>
+              <div
+                ref={heroHoverARef}
+                className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
+                style={{ filter: "blur(6px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
+              />
+              <div
+                ref={heroHoverBRef}
+                className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
+                style={{ filter: "blur(4px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    "radial-gradient(ellipse 80% 62% at 50% 20%, rgba(28, 38, 62, 0.14) 0%, rgba(16, 22, 36, 0.54) 64%, rgba(13, 18, 30, 0.82) 100%), linear-gradient(to bottom, rgba(20, 26, 42, 0.14) 0%, rgba(16, 21, 35, 0.50) 56%, rgba(13, 17, 28, 0.84) 94%)",
+                }}
+              />
+              <div className="cinema-grain absolute inset-0 opacity-[0.028] mix-blend-overlay" />
+            </>
+          )}
+        </div>
       </div>
 
       {/* PS5 空间转场共享飞行封面幽灵层 */}
@@ -1072,6 +1094,7 @@ export function UtabiApp() {
                     }
                   }}
                   aria-label={isNowPlayingCard ? `返回播放：${song.name}` : song.name}
+                  data-highlighted={isFocused}
                   className={`relative aspect-square w-[94px] shrink-0 overflow-hidden rounded-[18px] bg-white/5 transition-transform duration-300 ease-cinema md:w-[clamp(96px,8.2vw,118px)] ${
                     isNowPlayingCard
                       ? "-translate-y-2 scale-[1.14]"
@@ -1206,6 +1229,8 @@ export function UtabiApp() {
             onClose={closeDock}
             currentTrack={currentTrack}
             albumPalette={albumPalette}
+            background={background ?? "immersive"}
+            onBackgroundChange={selectBackground}
             audioUnavailable={audioUnavailable}
             playMode={playMode}
             onCyclePlayMode={cyclePlayMode}

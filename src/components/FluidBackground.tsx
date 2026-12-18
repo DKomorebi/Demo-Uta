@@ -188,6 +188,8 @@ export function FluidBackground({
     if (!canvas) return;
 
     let gl: WebGLRenderingContext | null = null;
+    let program: WebGLProgram | null = null;
+    let buffer: WebGLBuffer | null = null;
     let uniforms: Record<string, WebGLUniformLocation | null> | null = null;
 
     try {
@@ -204,13 +206,18 @@ export function FluidBackground({
           return sh;
         };
         const prog = gl.createProgram()!;
-        gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT_SRC));
-        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG_SRC));
+        program = prog;
+        const vertex = compile(gl.VERTEX_SHADER, VERT_SRC);
+        const fragment = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+        gl.attachShader(prog, vertex);
+        gl.attachShader(prog, fragment);
+        gl.deleteShader(vertex);
+        gl.deleteShader(fragment);
         gl.linkProgram(prog);
         gl.useProgram(prog);
 
-        const buf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
         const aPos = gl.getAttribLocation(prog, "a_pos");
         gl.enableVertexAttribArray(aPos);
@@ -263,6 +270,11 @@ export function FluidBackground({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
+      if (gl) {
+        gl.useProgram(null);
+        gl.deleteBuffer(buffer);
+        gl.deleteProgram(program);
+      }
     };
   }, [bassRef, highRef, pointerRef]);
 
