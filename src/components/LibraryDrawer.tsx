@@ -162,7 +162,6 @@ export function LibraryDrawer({
   });
 
   const hasConnectedPlatform = platformAccounts.length > 0;
-  const userId = user?.id;
   const [avatar, setAvatar] = useState<{ userId: number; url: string }>();
   useEffect(() => {
     if (!open || userId === undefined || avatar?.userId === userId) return;
