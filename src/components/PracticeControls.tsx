@@ -87,9 +87,9 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
         <PitchStep pitch={player.pitch} direction={1} ready={ready} />
       </div>
     </div>
-    {(loading || error) && <p role="status" className="text-center text-xs text-white/75">
+    {/* {(loading || error) && <p role="status" className="text-center text-xs text-white/75">
       {error || "正在加载变调组件…"}
-    </p>}
+    </p>} */}
     <div className="grid grid-cols-2 gap-2">
       <button className="dock-action text-xs" type="button" disabled={!ready || !lines.length} aria-pressed={single} onClick={toggleLine} title="单句循环" aria-label="单句循环"><Repeat2 size={18} /></button>
       <button className="dock-action text-xs" type="button" disabled={!ready} aria-pressed={ab} title={lines.length ? "A 取当前句开头，B 取当前句结尾" : "按当前播放时间设置"} onClick={() => markAB(lines)}
