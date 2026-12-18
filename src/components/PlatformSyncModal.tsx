@@ -53,7 +53,8 @@ export function PlatformSyncModal({
   const [selectedPlatform, setSelectedPlatform] = useState<"netease" | "qq">("qq");
   const [cookieInput, setCookieInput] = useState("");
   const [platformBusy, setPlatformBusy] = useState(false);
-  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncingPlatform, setSyncingPlatform] = useState<PlatformAccountInfo["platform"] | null>(null);
+  const syncInFlight = useRef(false);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmation, setConfirmation] = useState<{
@@ -287,7 +288,9 @@ export function PlatformSyncModal({
   };
 
   const handleSyncPlaylists = async (platform: "netease" | "qq") => {
-    setSyncBusy(true);
+    if (syncInFlight.current) return;
+    syncInFlight.current = true;
+    setSyncingPlatform(platform);
     try {
       const resp = await fetch("/api/platforms/sync", {
         method: "POST",
@@ -303,7 +306,8 @@ export function PlatformSyncModal({
     } catch {
       showToast("同步异常");
     } finally {
-      setSyncBusy(false);
+      syncInFlight.current = false;
+      setSyncingPlatform(null);
     }
   };
 
@@ -353,16 +357,18 @@ export function PlatformSyncModal({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={syncBusy}
+                  disabled={syncingPlatform !== null}
+                  aria-label="同步网易云音乐歌单"
+                  aria-busy={syncingPlatform === "netease"}
                   onClick={() => handleSyncPlaylists("netease")}
                   className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
                 >
-                  <RefreshCw className={`h-3 w-3 ${syncBusy ? "animate-spin" : ""}`} />
-                  <span>同步歌单</span>
+                  <RefreshCw className={`h-3 w-3 ${syncingPlatform === "netease" ? "animate-spin" : ""}`} />
+                  <span>{syncingPlatform === "netease" ? "同步中…" : "同步歌单"}</span>
                 </button>
                 <button
                   type="button"
-                  disabled={!userId || syncBusy}
+                  disabled={!userId || syncingPlatform !== null}
                   onClick={event => userId && setConfirmation({ account: neteaseBound, userId, trigger: event.currentTarget })}
                   className="p-1.5 text-white/45 hover:text-rose-300"
                   title="解绑"
@@ -383,16 +389,18 @@ export function PlatformSyncModal({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={syncBusy}
+                  disabled={syncingPlatform !== null}
+                  aria-label="同步 QQ 音乐歌单"
+                  aria-busy={syncingPlatform === "qq"}
                   onClick={() => handleSyncPlaylists("qq")}
                   className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
                 >
-                  <RefreshCw className={`h-3 w-3 ${syncBusy ? "animate-spin" : ""}`} />
-                  <span>同步歌单</span>
+                  <RefreshCw className={`h-3 w-3 ${syncingPlatform === "qq" ? "animate-spin" : ""}`} />
+                  <span>{syncingPlatform === "qq" ? "同步中…" : "同步歌单"}</span>
                 </button>
                 <button
                   type="button"
-                  disabled={!userId || syncBusy}
+                  disabled={!userId || syncingPlatform !== null}
                   onClick={event => userId && setConfirmation({ account: qqBound, userId, trigger: event.currentTarget })}
                   className="p-1.5 text-white/45 hover:text-rose-300"
                   title="解绑"
