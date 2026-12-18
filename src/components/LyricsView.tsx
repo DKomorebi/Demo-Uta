@@ -79,7 +79,7 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
                   }}
                   aria-current={isActive || undefined}
                   tabIndex={canSeek ? 0 : -1}
-                  className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform cursor-pointer transition-opacity ${
+                  className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform cursor-pointer ${
                     isActive ? "is-active" : isNeighbor && !isBrowsingLyrics ? "is-neighbor" : ""
                   } ${canSeek ? "pointer-events-auto" : "pointer-events-none"} ${isBrowsingLyrics ? "hover:!opacity-95" : ""}`}
                 >

@@ -186,10 +186,6 @@ nextjs-portal,
   filter: none;
 }
 
-.reel-line.is-neighbor .kara-unit {
-  --lyric-fill: 0%;
-}
-
 .kara-unit ruby {
   ruby-align: center;
   ruby-position: over;
@@ -200,8 +196,8 @@ nextjs-portal,
   background-image: linear-gradient(
     90deg,
     var(--accent-lit) 0%,
-    var(--accent-lit) var(--lyric-fill, var(--fill, 0%)),
-    rgba(255, 255, 255, 0.94) var(--lyric-fill, var(--fill, 0%)),
+    var(--accent-lit) var(--fill, 0%),
+    rgba(255, 255, 255, 0.94) var(--fill, 0%),
     rgba(255, 255, 255, 0.94) 100%
   );
   -webkit-background-clip: text;
@@ -219,8 +215,8 @@ nextjs-portal,
   background-image: linear-gradient(
     90deg,
     var(--accent-lit) 0%,
-    var(--accent-lit) var(--lyric-fill, var(--fill, 0%)),
-    rgba(255, 255, 255, 0.70) var(--lyric-fill, var(--fill, 0%)),
+    var(--accent-lit) var(--fill, 0%),
+    rgba(255, 255, 255, 0.70) var(--fill, 0%),
     rgba(255, 255, 255, 0.70) 100%
   );
   -webkit-background-clip: text;
