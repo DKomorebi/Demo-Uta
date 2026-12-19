@@ -83,6 +83,7 @@ export function LibraryDrawer({
 }: LibraryDrawerProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const wasOpen = useRef(false);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const focusFallback = useCallback(() => closeRef.current, []);
@@ -106,6 +107,8 @@ export function LibraryDrawer({
   useGSAP(
     () => {
       if (!panelRef.current || !backdropRef.current) return;
+      if (!open && !wasOpen.current) return;
+      wasOpen.current = open;
       gsap.killTweensOf([panelRef.current, backdropRef.current]);
       if (open) {
         setTab(initialTab);
@@ -178,7 +181,7 @@ export function LibraryDrawer({
       {/* 音乐库侧边栏 */}
       <aside
         ref={panelRef}
-        className="absolute right-0 top-0 bottom-0 flex w-[min(520px,92vw)] flex-col bg-[#11151e] shadow-[-28px_0_72px_rgba(0,0,0,0.62)] opacity-0"
+        className="invisible absolute right-0 top-0 bottom-0 flex w-[min(520px,92vw)] flex-col bg-[#11151e] shadow-[-28px_0_72px_rgba(0,0,0,0.62)] opacity-0"
       >
         <div className="flex items-center justify-between px-8 pb-5 pt-7">
           <h2 className="text-xl font-bold tracking-tight text-white">音乐库</h2>

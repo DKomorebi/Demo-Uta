@@ -93,6 +93,13 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   ];
 }
 
+export const DEFAULT_PALETTE: AlbumPalette = {
+  c1: [76, 138, 224],
+  c2: [162, 92, 186],
+  c3: [38, 72, 124],
+  accent: [255, 217, 138],
+};
+
 const paletteCache = new Map<string, AlbumPalette>();
 
 export function extractAlbumPalette(img: HTMLImageElement, cacheKey?: string): AlbumPalette | null {

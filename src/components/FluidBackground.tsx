@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import type { AlbumPalette } from "@/lib/client-utils";
+import { DEFAULT_PALETTE, extractAlbumPalette, type AlbumPalette } from "@/lib/client-utils";
 
 type Artwork = HTMLImageElement | HTMLCanvasElement;
 
@@ -12,6 +12,7 @@ interface FluidBackgroundProps {
   holdingHero: boolean;
   onPrepared: () => void;
   palette: AlbumPalette;
+  onPalette: (palette: AlbumPalette) => void;
   active: boolean;
   bassRef: React.MutableRefObject<number>;
   highRef: React.MutableRefObject<number>;
@@ -35,10 +36,11 @@ function drawCover(canvas: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   scratch.height = h;
   const source = scratch.getContext("2d");
   const ctx = canvas.getContext("2d");
-  if (!source || !ctx) return;
+  if (!source || !ctx) return false;
   source.drawImage(image, (w - dw) * (mirror ? .75 : .5), (h - dh) * (mirror ? .3 : .5), dw, dh);
-  canvas.width = w;
-  canvas.height = h;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  if ("filter" in ctx) ctx.filter = "none";
   // 用不透明底色填充边缘，避免模糊后透出上一张封面。
   ctx.fillStyle = "#0a0d16";
   ctx.fillRect(0, 0, w, h);
@@ -46,42 +48,52 @@ function drawCover(canvas: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   if ("filter" in ctx) ctx.filter = `blur(${42 * ratio}px) ${tone}`;
   else canvas.style.filter = "blur(42px) " + tone;
   ctx.drawImage(scratch, 0, 0);
+  return true;
 }
 
-// 切歌可能发生在过渡中途，替换前景前先保存两层当前的混合画面。
-function blendCover(back: HTMLCanvasElement, front: HTMLCanvasElement, image: Artwork, mirror: boolean) {
-  const ctx = back.getContext("2d");
-  if (!ctx) return;
-  if (front.width) {
-    const alpha = Number(getComputedStyle(front).opacity);
-    if (alpha === 1 || !back.width) {
-      back.width = front.width;
-      back.height = front.height;
-    }
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(front, 0, 0, back.width, back.height);
-    ctx.globalAlpha = 1;
-  }
-  front.getAnimations().forEach(animation => animation.cancel());
-  drawCover(front, image, mirror);
-  if (back.width && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const fade = front.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1200, easing: "ease-in-out" });
-    fade.onfinish = () => { if (!front.getAnimations().length) back.width = 0; };
-  } else back.width = 0;
-}
-
+// 交替使用两张画布，避免在移动端清空合成器正在显示的纹理。
 function CoverPair({ image, mirror = false, holdingHero }: { image: Artwork | null; mirror?: boolean; holdingHero: boolean }) {
-  const back = useRef<HTMLCanvasElement>(null);
-  const front = useRef<HTMLCanvasElement>(null);
+  const first = useRef<HTMLCanvasElement>(null);
+  const second = useRef<HTMLCanvasElement>(null);
+  const current = useRef<HTMLCanvasElement | null>(null);
+  const transition = useRef<Animation | null>(null);
+
   useLayoutEffect(() => {
-    if (!image || !back.current || !front.current) return;
-    const a = back.current;
-    const b = front.current;
-    blendCover(a, b, image, mirror);
+    if (!image || !first.current || !second.current) return;
+    const a = first.current;
+    const b = second.current;
+    function paint(artwork: Artwork) {
+      let previous = current.current;
+      let next = previous === a ? b : a;
+      if (previous && transition.current?.playState === "running") {
+        // 快速连切时将当前可见的混合色保留在底层。
+        const ctx = next.getContext("2d");
+        if (!ctx) return;
+        if ("filter" in ctx) ctx.filter = "none";
+        ctx.globalAlpha = Number(getComputedStyle(previous).opacity);
+        ctx.drawImage(previous, 0, 0, next.width, next.height);
+        ctx.globalAlpha = 1;
+        [previous, next] = [next, previous];
+      }
+      transition.current?.cancel();
+      transition.current = null;
+      next.style.opacity = "0";
+      if (!drawCover(next, artwork, mirror)) return;
+      if (previous) previous.style.zIndex = "0";
+      next.style.zIndex = "1";
+      current.current = next;
+      next.style.opacity = "1";
+      if (previous && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        transition.current = next.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 1200, easing: "ease-in-out",
+        });
+      }
+    }
+    paint(image);
     let timer: number;
     const resize = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => blendCover(a, b, image, mirror), 180);
+      timer = window.setTimeout(() => paint(image), 180);
     };
     window.addEventListener("resize", resize);
     return () => {
@@ -89,15 +101,13 @@ function CoverPair({ image, mirror = false, holdingHero }: { image: Artwork | nu
       window.clearTimeout(timer);
     };
   }, [image, mirror]);
+
   useLayoutEffect(() => {
-    // The opaque home wallpaper already provides the crossfade.
-    if (!holdingHero || !front.current || !back.current) return;
-    front.current.getAnimations().forEach(animation => animation.cancel());
-    back.current.width = 0;
+    if (holdingHero) transition.current?.cancel();
   }, [image, holdingHero]);
   return (<>
-    <canvas className="fluid-cover" width={0} height={0} ref={back} />
-    <canvas className="fluid-cover" width={0} height={0} ref={front} />
+    <canvas className="fluid-cover" width={0} height={0} ref={first} />
+    <canvas className="fluid-cover" width={0} height={0} ref={second} />
   </>);
 }
 
@@ -107,6 +117,7 @@ export function FluidBackground({
   holdingHero,
   onPrepared,
   palette,
+  onPalette,
   active,
   playing,
   bassRef,
@@ -130,11 +141,30 @@ export function FluidBackground({
 
   useEffect(() => {
     let stale = false;
-    // 封面缺失或加载失败时整体淡出，避免同时清空两层造成闪烁。
+    // 曲目详情可能稍后补上封面，短暂缺图时保留上首歌的画面与配色。
+    let fallback: number | undefined;
+    const missing = () => {
+      if (stale) return;
+      setPreparedUrl(coverUrl);
+      fallback = window.setTimeout(() => {
+        setAvailable(false);
+        onPalette(DEFAULT_PALETTE);
+      }, 600);
+    };
+    const cleanup = () => {
+      stale = true;
+      window.clearTimeout(fallback);
+    };
+    const present = (artwork: Artwork, source: HTMLImageElement) => {
+      if (stale) return;
+      onPalette(extractAlbumPalette(source, coverUrl) ?? DEFAULT_PALETTE);
+      setCover(artwork);
+      setAvailable(true);
+      setPreparedUrl(coverUrl);
+    };
     if (!coverUrl) {
-      setAvailable(false);
-      setPreparedUrl("");
-      return;
+      missing();
+      return cleanup;
     }
     const card = entryCoverRef.current;
     if (card?.complete && card.naturalWidth && card.getAttribute("src") === coverUrl) {
@@ -146,27 +176,15 @@ export function FluidBackground({
       const ctx = snapshot.getContext("2d");
       if (ctx) {
         ctx.drawImage(card, 0, 0, snapshot.width, snapshot.height);
-        setCover(snapshot);
-        setAvailable(true);
-        setPreparedUrl(coverUrl);
-        return;
+        present(snapshot, card);
+        return cleanup;
       }
     }
     const image = new Image();
     image.src = coverUrl;
-    image.decode().then(() => {
-      if (stale) return;
-      setCover(image);
-      setAvailable(true);
-      setPreparedUrl(coverUrl);
-    }).catch(() => {
-      if (!stale) {
-        setAvailable(false);
-        setPreparedUrl(coverUrl);
-      }
-    });
-    return () => { stale = true; };
-  }, [coverUrl, entryCoverRef]);
+    image.decode().then(() => present(image, image)).catch(missing);
+    return cleanup;
+  }, [coverUrl, entryCoverRef, onPalette]);
 
   useEffect(() => {
     const drift = gsap.timeline({
@@ -252,7 +270,7 @@ export function FluidBackground({
         }}
       />
       <div ref={pulse} className="fluid-pulse absolute inset-0" style={{ opacity: available ? 1 : 0, transition: holdingHero ? "none" : undefined }}>
-        <div ref={base} className="absolute inset-0"><CoverPair image={cover} holdingHero={holdingHero} /></div>
+        <div ref={base} className="absolute inset-0 isolate"><CoverPair image={cover} holdingHero={holdingHero} /></div>
         <div ref={reflection} className="fluid-reflection absolute inset-0 opacity-40"><CoverPair image={cover} holdingHero={holdingHero} mirror /></div>
       </div>
       <div

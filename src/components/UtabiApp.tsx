@@ -21,6 +21,7 @@ import { PlayerTopBar } from "./PlayerTopBar";
 import { VolumeHoldRing, type VolumeRingPhase } from "./VolumeHoldRing";
 import { PlayerControlDock } from "./PlayerControlDock";
 import {
+  DEFAULT_PALETTE,
   extractAlbumPalette,
   formatTime,
   getProxiedCoverUrl,
@@ -55,13 +56,6 @@ import {
   type PlayerRect,
 } from "@/lib/player-gestures";
 gsap.registerPlugin(useGSAP);
-
-const DEFAULT_PALETTE: AlbumPalette = {
-  c1: [76, 138, 224],
-  c2: [162, 92, 186],
-  c3: [38, 72, 124],
-  accent: [255, 217, 138],
-};
 
 export function UtabiApp() {
   const appRootRef = useRef<HTMLDivElement | null>(null);
@@ -298,6 +292,8 @@ export function UtabiApp() {
   const proxiedCover = getProxiedCoverUrl(currentTrack?.cover);
   const albumCoverUrl = proxiedCover.startsWith("data:") ? "" : proxiedCover;
   useEffect(() => {
+    // 沉浸模式由 FluidBackground 在封面解码完成时同步更新配色。
+    if (showImmersive) return;
     const url = albumCoverUrl;
     if (!url) {
       setAlbumPalette(DEFAULT_PALETTE);
@@ -312,7 +308,7 @@ export function UtabiApp() {
       img.onload = null;
       img.onerror = null;
     };
-  }, [albumCoverUrl]);
+  }, [albumCoverUrl, showImmersive]);
 
   useEffect(() => {
     if (albumPalette === DEFAULT_PALETTE) return;
@@ -1042,6 +1038,7 @@ export function UtabiApp() {
             entryCoverRef={entryCoverRef}
             holdingHero={holdingHero}
             onPrepared={releaseHero}
+            onPalette={setAlbumPalette}
             palette={albumPalette}
             active={view === "player" && pageVisible && !reduceMotion}
             playing={isPlaying}
