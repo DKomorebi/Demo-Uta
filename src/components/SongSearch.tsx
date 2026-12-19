@@ -326,52 +326,48 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
       data-search-page={pageOpen}
       data-stop-stage-click
       className="hero-anim-in relative z-20 flex w-full max-w-[640px] flex-col items-center"
-      onMouseEnter={() => setSearchHovered(true)}
-      onMouseLeave={() => setSearchHovered(false)}
     >
       {pageOpen && <button className="search-back md:hidden" aria-label="退出搜索" type="button" onClick={closeSearch}><ChevronLeft size={23}/></button>}
       <form
         role="search"
+        onMouseEnter={() => setSearchHovered(true)}
+        onMouseLeave={() => setSearchHovered(false)}
         onSubmit={handleHeroSearch}
         onClick={() => {
           if (!searchFocused) heroSearchInputRef.current?.focus();
         }}
-        style={{
-          transition:
-            "width 780ms cubic-bezier(0.22, 1, 0.36, 1), padding 680ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 500ms ease",
-        }}
-        className={`search-command-shell flex h-[56px] items-center overflow-hidden rounded-full cursor-text ${
+        className={`search-command-shell flex h-[56px] items-center gap-3 overflow-hidden rounded-full cursor-text ${
           searchExpanded
-            ? "is-expanded w-full gap-3 pl-5 pr-2.5"
-            : `w-[210px] justify-center gap-3 px-6 ${hasActivePlayback ? "is-dimmed" : ""}`
+            ? "is-expanded w-full pl-5 pr-2.5"
+            : `w-[210px] pl-[58px] pr-2.5 ${hasActivePlayback ? "is-dimmed" : ""}`
         }`}
       >
         <Search className="h-[18px] w-[18px] shrink-0 text-white/80" strokeWidth={2} />
-        {!searchExpanded && <span className="whitespace-nowrap text-sm text-white/80">搜索音乐</span>}
-        <input
-          ref={heroSearchInputRef}
-          type="search"
-          placeholder="搜索歌曲、歌手或专辑"
-          value={heroQuery}
-          onFocus={() => {
-            setSearchFocused(true);
-            if (window.matchMedia(phoneQuery).matches) setPageOpen(true);
-          }}
-          onKeyDown={e => {
-            if (pageOpen && e.key === "Escape") { e.stopPropagation(); closeSearch(); }
-          }}
-          onBlur={() => {
-            setSearchFocused(false);
-            if (searchedKeyword) rememberKeyword(searchedKeyword);
-          }}
-          onChange={(e) => setHeroQuery(e.target.value)}
-          aria-label="搜索歌曲、歌手或专辑"
-          className={`bg-transparent text-[15px] font-medium text-white outline-none [&::-webkit-search-cancel-button]:hidden transition-all duration-500 ${
-            searchExpanded
-              ? "min-w-0 flex-1 opacity-100"
-              : "w-0 min-w-0 flex-none opacity-0 pointer-events-none"
-          }`}
-        />
+        <div className="relative min-w-0 flex-1">
+          <span aria-hidden="true" className="search-label pointer-events-none absolute inset-y-0 left-0 flex items-center whitespace-nowrap text-sm text-white/80">
+            听点什么
+          </span>
+          <input
+            ref={heroSearchInputRef}
+            type="search"
+            placeholder="搜索歌曲、歌手或专辑"
+            value={heroQuery}
+            onFocus={() => {
+              setSearchFocused(true);
+              if (window.matchMedia(phoneQuery).matches) setPageOpen(true);
+            }}
+            onKeyDown={e => {
+              if (pageOpen && e.key === "Escape") { e.stopPropagation(); closeSearch(); }
+            }}
+            onBlur={() => {
+              setSearchFocused(false);
+              if (searchedKeyword) rememberKeyword(searchedKeyword);
+            }}
+            onChange={(e) => setHeroQuery(e.target.value)}
+            aria-label="搜索歌曲、歌手或专辑"
+            className="block w-full bg-transparent text-[15px] font-medium text-white placeholder:text-white/60 outline-none"
+          />
+        </div>
         {searchExpanded && heroQuery && (
           <button
             type="button"
@@ -390,11 +386,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
           type="submit"
           aria-label="执行搜索"
           tabIndex={searchExpanded ? 0 : -1}
-          className={`search-submit flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-500 hover:scale-105 hover:bg-white/25 ${
-            searchExpanded
-              ? "h-9 w-9 opacity-100 scale-100"
-              : "h-0 w-0 opacity-0 scale-75 overflow-hidden pointer-events-none"
-          }`}
+          className="search-submit flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:scale-105 hover:bg-white/25"
         >
           <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
         </button>
