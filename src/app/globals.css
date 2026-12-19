@@ -9,17 +9,21 @@
   --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.fluid-cover {
-  position: absolute;
-  inset: -16%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(42px) saturate(110%) brightness(0.48);
+.fluid-pulse {
+  isolation: isolate;
   transition: opacity 1.2s ease-in-out;
 }
 
+.fluid-cover {
+  position: absolute;
+  inset: -16%;
+  width: 132%;
+  height: 132%;
+  max-width: none;
+  pointer-events: none;
+}
+
 .fluid-reflection .fluid-cover {
-  background-position: 75% 30%;
   transform: scaleX(-1);
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import type { AlbumPalette } from "@/lib/client-utils";
 
@@ -12,6 +12,82 @@ interface FluidBackgroundProps {
   highRef: React.MutableRefObject<number>;
   playing: boolean;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
+}
+
+// Keep the expensive blur out of the animated, full-resolution compositor layers.
+// The base and mirror use the same crop rules as background-size: cover.
+function drawCover(canvas: HTMLCanvasElement, image: HTMLImageElement, mirror: boolean) {
+  const width = window.innerWidth * 1.32;
+  const height = window.innerHeight * 1.32;
+  const ratio = Math.min(.5, 640 / Math.max(width, height));
+  const w = Math.max(1, Math.round(width * ratio));
+  const h = Math.max(1, Math.round(height * ratio));
+  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
+  const dw = image.naturalWidth * scale;
+  const dh = image.naturalHeight * scale;
+  const scratch = document.createElement("canvas");
+  scratch.width = w;
+  scratch.height = h;
+  const source = scratch.getContext("2d");
+  const ctx = canvas.getContext("2d");
+  if (!source || !ctx) return;
+  source.drawImage(image, (w - dw) * (mirror ? .75 : .5), (h - dh) * (mirror ? .3 : .5), dw, dh);
+  canvas.width = w;
+  canvas.height = h;
+  // Opaque edges keep the previous artwork from bleeding through the blur.
+  ctx.fillStyle = "#0a0d16";
+  ctx.fillRect(0, 0, w, h);
+  const tone = "saturate(110%) brightness(0.48)";
+  if ("filter" in ctx) ctx.filter = `blur(${42 * ratio}px) ${tone}`;
+  else canvas.style.filter = "blur(42px) " + tone;
+  ctx.drawImage(scratch, 0, 0);
+}
+
+// Freeze the visible mix before replacing the front layer, even mid-transition.
+function blendCover(back: HTMLCanvasElement, front: HTMLCanvasElement, image: HTMLImageElement, mirror: boolean) {
+  const ctx = back.getContext("2d");
+  if (!ctx) return;
+  if (front.width) {
+    const alpha = Number(getComputedStyle(front).opacity);
+    if (alpha === 1 || !back.width) {
+      back.width = front.width;
+      back.height = front.height;
+    }
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(front, 0, 0, back.width, back.height);
+    ctx.globalAlpha = 1;
+  }
+  front.getAnimations().forEach(animation => animation.cancel());
+  drawCover(front, image, mirror);
+  if (back.width && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const fade = front.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1200, easing: "ease-in-out" });
+    fade.onfinish = () => { if (!front.getAnimations().length) back.width = 0; };
+  } else back.width = 0;
+}
+
+function CoverPair({ image, mirror = false }: { image: HTMLImageElement | null; mirror?: boolean }) {
+  const back = useRef<HTMLCanvasElement>(null);
+  const front = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    if (!image || !back.current || !front.current) return;
+    const a = back.current;
+    const b = front.current;
+    blendCover(a, b, image, mirror);
+    let timer: number;
+    const resize = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => blendCover(a, b, image, mirror), 180);
+    };
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.clearTimeout(timer);
+    };
+  }, [image, mirror]);
+  return (<>
+    <canvas className="fluid-cover" width={0} height={0} ref={back} />
+    <canvas className="fluid-cover" width={0} height={0} ref={front} />
+  </>);
 }
 
 export function FluidBackground({
@@ -30,29 +106,26 @@ export function FluidBackground({
   const pulse = useRef<HTMLDivElement>(null);
   const clock = useRef({ time: 0, speed: 0, bass: 0, baseline: 0, high: 0, x: 0, y: 0 });
   const timeline = useRef<gsap.core.Timeline | null>(null);
-  const [covers, setCovers] = useState({ urls: ["", ""], current: 0 });
+  const [cover, setCover] = useState<HTMLImageElement | null>(null);
+  const [available, setAvailable] = useState(false);
 
-  // 新封面加载完成才切换，两层共用同一对封面，切歌不重启动画。
   useEffect(() => {
+    let stale = false;
+    // A missing or failed cover fades out as a unit; never blank both buffers.
     if (!coverUrl) {
-      setCovers({ urls: ["", ""], current: 0 });
+      setAvailable(false);
       return;
     }
     const image = new Image();
-    image.onload = () => {
-      setCovers(previous => {
-        const current = 1 - previous.current;
-        const urls = [...previous.urls];
-        urls[current] = coverUrl;
-        return { urls, current };
-      });
-    };
-    image.onerror = () => setCovers({ urls: ["", ""], current: 0 });
     image.src = coverUrl;
-    return () => {
-      image.onload = null;
-      image.onerror = null;
-    };
+    image.decode().then(() => {
+      if (stale) return;
+      setCover(image);
+      setAvailable(true);
+    }).catch(() => {
+      if (!stale) setAvailable(false);
+    });
+    return () => { stale = true; };
   }, [coverUrl]);
 
   useEffect(() => {
@@ -88,8 +161,13 @@ export function FluidBackground({
     const ramp = gsap.to(state, { speed: playing ? 1 : 0, duration: 0.8, ease: "sine.inOut" });
 
     // 以增量推进时间，让音量变化只影响后续速度，暂停时停在当前构图。
+    // Throttle only this slow background, not GSAP's shared ticker or lyrics.
+    let elapsed = 0;
     const tick = (_time: number, deltaMs: number) => {
-      const seconds = Math.min(deltaMs, 80) / 1000;
+      elapsed += deltaMs;
+      if (elapsed < 1000 / 60 - 0.7 && (playing || state.speed > 0)) return;
+      const seconds = Math.min(elapsed, 80) / 1000;
+      elapsed = 0;
       const dt = seconds * state.speed;
       const follow = 1 - Math.exp(-dt * 3);
       // 鼓点推动光影沿原轨迹加速，衰减时不回弹。
@@ -119,16 +197,6 @@ export function FluidBackground({
     };
   }, [active, playing, bassRef, highRef, pointerRef]);
 
-  const coverLayers = covers.urls.map((url, index) => (
-    <div
-      key={index}
-      className="fluid-cover"
-      style={{
-        backgroundImage: url ? `url("${url}")` : undefined,
-        opacity: url && index === covers.current ? 1 : 0,
-      }}
-    />
-  ));
 
   return (
     <div
@@ -143,9 +211,9 @@ export function FluidBackground({
           transition: "color 1.2s ease, background-color 1.2s ease",
         }}
       />
-      <div ref={pulse} className="absolute inset-0">
-        <div ref={base} className="absolute inset-0">{coverLayers}</div>
-        <div ref={reflection} className="fluid-reflection absolute inset-0 opacity-40">{coverLayers}</div>
+      <div ref={pulse} className="fluid-pulse absolute inset-0" style={{ opacity: available ? 1 : 0 }}>
+        <div ref={base} className="absolute inset-0"><CoverPair image={cover} /></div>
+        <div ref={reflection} className="fluid-reflection absolute inset-0 opacity-40"><CoverPair image={cover} mirror /></div>
       </div>
       <div
         ref={light}
