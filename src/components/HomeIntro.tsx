@@ -32,14 +32,13 @@ export function HomeIntro({ reduceMotion, onDone }: HomeIntroProps) {
     const start = () => {
       if (cancelled) return;
       timeline = gsap.timeline({
-        onComplete: () => {
-          setVisible(false);
-          onDoneRef.current();
-        },
+        onComplete: () => setVisible(false),
       });
+      // 遮罩开始淡出时（仍完全不透明）就通知首页，首页内容在遮罩下方淡入，避免内容先露出再被隐藏。
       timeline
         .fromTo(logo, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, ease: "power1.out" })
         .to({}, { duration: 0.4 })
+        .call(() => onDoneRef.current())
         .to(root, { autoAlpha: 0, duration: 0.6, ease: "power1.inOut" });
     };
     logo.decode().then(start, start);
