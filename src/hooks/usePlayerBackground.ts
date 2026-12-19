@@ -8,8 +8,16 @@ const storageKey = "utabi:player-background";
 export function usePlayerBackground(reduceMotion: boolean) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [fadingOut, setFadingOut] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
   // 读取偏好前不创建 WebGL 画布，避免专注模式刷新时短暂启动渲染。
   const [background, setBackground] = useState<PlayerBackground | null>(null);
+
+  useEffect(() => {
+    const syncVisibility = () => setPageVisible(!document.hidden);
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => document.removeEventListener("visibilitychange", syncVisibility);
+  }, []);
 
   useEffect(() => {
     try {
@@ -44,5 +52,5 @@ export function usePlayerBackground(reduceMotion: boolean) {
   }
 
   const showImmersive = background === "immersive" || fadingOut;
-  return { background, selectBackground, layerRef, showImmersive };
+  return { background, selectBackground, layerRef, showImmersive, pageVisible };
 }

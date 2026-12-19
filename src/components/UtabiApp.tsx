@@ -128,7 +128,7 @@ export function UtabiApp() {
   const currentIndexRef = useRef(0);
 
   const [albumCoverUrl, setAlbumCoverUrl] = useState("");
-  const { background, selectBackground, layerRef, showImmersive } = usePlayerBackground(reduceMotion);
+  const { background, selectBackground, layerRef, showImmersive, pageVisible } = usePlayerBackground(reduceMotion);
   const [albumPalette, setAlbumPalette] = useState<AlbumPalette>(DEFAULT_PALETTE);
   const [toastPlaying, setToastPlaying] = useState(true);
   const pointerRef = useRef({ x: 0.5, y: 0.4 });
@@ -984,17 +984,23 @@ export function UtabiApp() {
   return (
     <div ref={appRootRef} className="relative h-dvh w-full overflow-hidden bg-[#18181b]"
       data-player-background={background}>
-      <SoftBackground active={background === "soft"} palette={albumPalette} />
+      <SoftBackground
+        active={background === "soft"}
+        palette={albumPalette}
+        inPlayer={view === "player"}
+        playing={isPlaying}
+        motionEnabled={pageVisible && !reduceMotion}
+      />
       <div ref={layerRef} className="pointer-events-none fixed inset-0 z-0 opacity-0" aria-hidden="true">
         {showImmersive && (
           <FluidBackground
             coverUrl={albumCoverUrl}
             palette={albumPalette}
-            active={view === "player"}
+            active={view === "player" && pageVisible && !reduceMotion}
+            playing={isPlaying}
             bassRef={bassRef}
             highRef={highRef}
             pointerRef={pointerRef}
-            reduceMotion={reduceMotion}
           />
         )}
 
