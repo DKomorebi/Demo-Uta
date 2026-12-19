@@ -285,6 +285,10 @@ export function UtabiApp() {
   const audioUnavailable = Boolean(audioUnavailableMsg);
   const lyrics = useLyrics(player.currentTrack?.id ?? "", player.lyricsId);
   const { preparedLyrics } = lyrics;
+  const { setVocalLines } = player.vocalReduction;
+  useEffect(() => {
+    setVocalLines(preparedLyrics, audioRef.current?.currentTime ?? 0);
+  }, [preparedLyrics, setVocalLines, audioRef]);
   const isCurrentFavorite = currentTrack ? favoriteIds.has(currentTrack.id) : false;
   const hasActivePlayback = Boolean(currentTrack && !audioUnavailable);
   const showProgress = view === "player" || hasActivePlayback;
@@ -1420,7 +1424,10 @@ export function UtabiApp() {
           player.audioEvents.onLoadedMetadata();
           setProgressVisual(getCurrentSec());
         }}
-        onSeeked={() => syncLyricsFrame(getCurrentSec(), true)}
+        onSeeked={() => {
+          player.audioEvents.onSeeked();
+          syncLyricsFrame(getCurrentSec(), true);
+        }}
         onEnded={() => { if (!player.repeatOnEnd()) stepPlaylist(1, true); }}
       />
     </div>
