@@ -30,10 +30,16 @@ export function useLyricTimeline(
   const [activeLyricIdx, setActiveLyricIdx] = useState(-1);
   const scrollDurationRef = useRef(0);
   const previousLineOffsetRef = useRef<{ line: HTMLElement; top: number } | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     lyricsRef.current = preparedLyrics;
     reelLineRefs.current.length = preparedLyrics.length;
     unitSpanRefs.current.length = preparedLyrics.length;
+    const browse = manualBrowseRef.current;
+    activeLyricIdxRef.current = -1;
+    setActiveLyricIdx(-1);
+    browse.active = false;
+    setIsBrowsingLyrics(false);
+    return () => { if (browse.timer !== null) window.clearTimeout(browse.timer); };
   }, [preparedLyrics]);
   // ==================== GSAP 连续垂直平滑滚动歌词与 Mora KTV 逐字扫光 ====================
   const resetLineSweep = useCallback((lineIdx: number, fillPct: string) => {
@@ -282,15 +288,34 @@ export function useLyricTimeline(
     },
     [visible, audioRef, latencyRef, isDraggingRef, resetLineSweep, scrollReelTo, setProgressVisual, updateKtvSweep]
   );
-  useEffect(() => {
-    if (!visible || !preparedLyrics.length) return;
-    const raf = requestAnimationFrame(() => {
-      const els = reelLineRefs.current.filter(Boolean) as HTMLElement[];
-      if (els.length) gsap.set(els, { scale: neighborScale, autoAlpha: 0, overwrite: "auto" });
-      syncLyricsFrame(getCurrentSec(), true);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [visible, preparedLyrics, getCurrentSec, syncLyricsFrame]);
+  const enteredReel = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const reel = lyricsReelRef.current;
+    if (!preparedLyrics.length || !reel) enteredReel.current = null;
+    if (!visible || !preparedLyrics.length || audioUnavailable || !reel) return;
+    // 首帧绘制前先按实际播放时间定位，切源补齐翻译时也重新测量。
+    syncLyricsFrame(getCurrentSec(), true);
+    const index = activeLyricIdxRef.current;
+    positionReel(index, 0);
+    if (enteredReel.current === reel) return;
+    enteredReel.current = reel;
+    if (reduceMotionRef.current) return;
+
+    // 只动文字，行本身的缩放和透明度仍由滚动逻辑控制。
+    const rows = reelLineRefs.current;
+    const last = index + (window.matchMedia(phoneQuery).matches ? 3 : 1);
+    const entrance = gsap.timeline();
+    for (let i = Math.max(0, index - 1); i <= last; i++) {
+      const row = rows[i];
+      if (!row) continue;
+      const active = i === index;
+      entrance.from(row.firstElementChild, {
+        opacity: 0, y: active ? 12 : 6, duration: active ? .6 : .5,
+        ease: "power2.out", clearProps: "opacity,transform",
+      }, active ? 0 : .08);
+    }
+    return () => { entrance.progress(1).kill(); };
+  }, [visible, preparedLyrics, audioUnavailable, getCurrentSec, syncLyricsFrame, positionReel, reduceMotionRef]);
   useEffect(() => {
     if (!visible || !preparedLyrics.length) return;
     const recenter = () => positionReel(activeLyricIdxRef.current, 0);
@@ -306,14 +331,6 @@ export function useLyricTimeline(
       document.fonts.removeEventListener("loadingdone", recenter);
     };
   }, [visible, preparedLyrics.length, positionReel, scrollReelTo]);
-  useEffect(() => {
-    const browse = manualBrowseRef.current;
-    activeLyricIdxRef.current = -1;
-    setActiveLyricIdx(-1);
-    browse.active = false;
-    setIsBrowsingLyrics(false);
-    return () => { if (browse.timer !== null) window.clearTimeout(browse.timer); };
-  }, [preparedLyrics]);
   useEffect(() => {
     if (!isPlaying) return;
     let frame: number;

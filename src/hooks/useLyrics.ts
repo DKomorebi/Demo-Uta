@@ -36,6 +36,6 @@ export function useLyrics(songId: string, lyricsId: string) {
     : (original ?? alternate)?.lines, [original, alternate]);
   const preparedLyrics = useMemo(() => prepareLyrics(lines ?? []), [lines]);
   const pending = !original || (lyricsId !== songId && !alternate);
-  const hint = pending ? "正在加载歌词…" : original.error || alternate?.error ? "歌词暂时无法加载" : "暂无歌词";
-  return { preparedLyrics, hint };
+  const hint = original?.error || alternate?.error ? "歌词暂时无法加载" : "暂无歌词";
+  return { preparedLyrics, hint, pending, songId };
 }

@@ -1,4 +1,5 @@
 import { AlertCircle } from "lucide-react";
+import { useLayoutEffect, useState, type ReactElement } from "react";
 import type { useLyrics } from "@/hooks/useLyrics";
 import type { useLyricTimeline } from "@/hooks/useLyricTimeline";
 
@@ -12,8 +13,30 @@ interface Props {
   onSeek: (index: number) => void;
 }
 
+// 退场时冻结上一首的歌词和选中行，避免继续响应点击和播放进度。
+function FadingReel({ children }: { children: ReactElement | null }) {
+  const [previous, setPrevious] = useState(children);
+  useLayoutEffect(() => {
+    if (children || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setPrevious(children);
+      return;
+    }
+    if (!previous) return;
+    const timer = window.setTimeout(() => setPrevious(null), 180);
+    return () => window.clearTimeout(timer);
+  }, [children, previous]);
+
+  return (
+    <div inert={!children} aria-hidden={!children}
+      className={children ? "" : "opacity-0 transition-opacity duration-[180ms]"}>
+      {children ?? previous}
+    </div>
+  );
+}
+
 export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onBack, onBind, onSeek }: Props) {
-  const { preparedLyrics, hint } = lyrics;
+  const { preparedLyrics, hint, pending, songId } = lyrics;
+  const showHint = !!songId && !preparedLyrics.length;
   const { lyricsViewportRef, lyricsReelRef, reelLineRefs, unitSpanRefs, activeLyricIdx,
     handleLyricsWheel, exitManualBrowse, isBrowsingLyrics } = timeline;
   return (
@@ -58,79 +81,91 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
           </div>
         </div>
       ) : (
-        <div ref={lyricsReelRef} className="relative flex w-full flex-col items-center gap-3 will-change-transform md:gap-4">
-          {preparedLyrics.length === 0 ? (
-            <div className="pt-[30vh] text-2xl font-semibold text-white/55">{hint}</div>
-          ) : (
-            preparedLyrics.map((line, lineIdx) => {
-              const isActive = lineIdx === activeLyricIdx;
-              const isNeighbor = activeLyricIdx >= 0 && Math.abs(lineIdx - activeLyricIdx) === 1;
-              const canSeek = isActive || isNeighbor || isBrowsingLyrics || (lineIdx > activeLyricIdx && lineIdx <= activeLyricIdx + 3);
-              const length = Array.from(line.text).reduce((n, c) => n + (/^[\x00-\x7F]$/.test(c) ? .55 : 1), 0);
-              return (
-                <button type="button"
-                  key={`${line.time}-${lineIdx}`}
-                  data-length={length > 24 ? "long" : length > 12 ? "medium" : "short"}
-                  ref={(el) => {
-                    reelLineRefs.current[lineIdx] = el;
-                  }}
-                  onClick={(ev) => {
-                    ev.stopPropagation();
-                    exitManualBrowse(false);
-                    onSeek(lineIdx);
-                  }}
-                  aria-current={isActive || undefined}
-                  tabIndex={canSeek ? 0 : -1}
-                  className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform cursor-pointer ${
-                    isActive ? "is-active" : isNeighbor && !isBrowsingLyrics ? "is-neighbor" : ""
-                  } ${canSeek ? "pointer-events-auto" : "pointer-events-none"} ${isBrowsingLyrics ? "hover:!opacity-95" : ""}`}
-                >
-                  <div lang={line.language} className="lyric-text text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
-                    {line.units.map((u, uIdx) =>
-                      u.type === "space" ? (
-                        <span
-                          key={uIdx}
-                          ref={(sp) => {
-                            if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
-                            unitSpanRefs.current[lineIdx][uIdx] = sp;
-                          }}
-                          className="kara-space"
-                          aria-hidden="true"
-                        >
-                          {" "}
-                        </span>
-                      ) : (
-                        <span
-                          key={uIdx}
-                          ref={(sp) => {
-                            if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
-                            unitSpanRefs.current[lineIdx][uIdx] = sp;
-                          }}
-                          className={`kara-unit ${u.type === "word" ? "is-latin" : ""}`}
-                          style={{ ["--fill" as string]: "0%" }}
-                        >
-                          {u.reading ? (
-                            <ruby lang="ja">
-                              <span className="kara-text">{u.text}</span>
-                              <rt>{u.reading}</rt>
-                            </ruby>
+        <>
+          <div className="pointer-events-none absolute inset-x-0 top-[46%] -translate-y-1/2 text-center">
+            <div className={showHint && !pending ? "lyric-loading invisible" : "lyric-loading"}
+              aria-hidden={!showHint || !pending}>
+              <span className="sr-only">正在加载歌词…</span>
+              <i /><i /><i />
+            </div>
+            {showHint && !pending && (
+              <div className="text-2xl font-semibold text-white/55">{hint}</div>
+            )}
+          </div>
+          <FadingReel>
+            {preparedLyrics.length ? (
+              <div key={songId} ref={lyricsReelRef} className="lyrics-reel relative flex w-full flex-col items-center gap-3 will-change-transform md:gap-4">
+                {preparedLyrics.map((line, lineIdx) => {
+                  const isActive = lineIdx === activeLyricIdx;
+                  const isNeighbor = activeLyricIdx >= 0 && Math.abs(lineIdx - activeLyricIdx) === 1;
+                  const canSeek = isActive || isNeighbor || isBrowsingLyrics || (lineIdx > activeLyricIdx && lineIdx <= activeLyricIdx + 3);
+                  const length = Array.from(line.text).reduce((n, c) => n + (/^[\x00-\x7F]$/.test(c) ? .55 : 1), 0);
+                  return (
+                    <button type="button"
+                      key={`${line.time}-${lineIdx}`}
+                      data-length={length > 24 ? "long" : length > 12 ? "medium" : "short"}
+                      ref={(el) => {
+                        reelLineRefs.current[lineIdx] = el;
+                      }}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        exitManualBrowse(false);
+                        onSeek(lineIdx);
+                      }}
+                      aria-current={isActive || undefined}
+                      tabIndex={canSeek ? 0 : -1}
+                      className={`reel-line flex w-full max-w-[min(1160px,88vw)] flex-col items-center text-center origin-center will-change-transform cursor-pointer ${
+                        isActive ? "is-active" : isNeighbor && !isBrowsingLyrics ? "is-neighbor" : ""
+                      } ${canSeek ? "pointer-events-auto" : "pointer-events-none"} ${isBrowsingLyrics ? "hover:!opacity-95" : ""}`}
+                    >
+                      <div lang={line.language} className="lyric-text text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
+                        {line.units.map((u, uIdx) =>
+                          u.type === "space" ? (
+                            <span
+                              key={uIdx}
+                              ref={(sp) => {
+                                if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
+                                unitSpanRefs.current[lineIdx][uIdx] = sp;
+                              }}
+                              className="kara-space"
+                              aria-hidden="true"
+                            >
+                              {" "}
+                            </span>
                           ) : (
-                            <span className="kara-text">{u.text}</span>
-                          )}
-                        </span>
-                      )
-                    )}
-                  </div>
-                  {line.trans && (
-                    <div lang={line.translationLanguage} className="lyric-text reel-trans" aria-hidden={!isActive}>
-                      {line.trans}
-                    </div>
-                  )}
-                </button>
-              );
-            })
-          )}
-        </div>
+                            <span
+                              key={uIdx}
+                              ref={(sp) => {
+                                if (!unitSpanRefs.current[lineIdx]) unitSpanRefs.current[lineIdx] = [];
+                                unitSpanRefs.current[lineIdx][uIdx] = sp;
+                              }}
+                              className={`kara-unit ${u.type === "word" ? "is-latin" : ""}`}
+                              style={{ ["--fill" as string]: "0%" }}
+                            >
+                              {u.reading ? (
+                                <ruby lang="ja">
+                                  <span className="kara-text">{u.text}</span>
+                                  <rt>{u.reading}</rt>
+                                </ruby>
+                              ) : (
+                                <span className="kara-text">{u.text}</span>
+                              )}
+                            </span>
+                          )
+                        )}
+                      </div>
+                      {line.trans && (
+                        <div lang={line.translationLanguage} className="lyric-text reel-trans" aria-hidden={!isActive}>
+                          {line.trans}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </FadingReel>
+        </>
       )}
     </section>
   );
