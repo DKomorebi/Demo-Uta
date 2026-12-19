@@ -193,8 +193,8 @@ export function UtabiApp() {
     if (reduceMotionRef.current) return;
     gsap.fromTo(
       ".hero-anim-in",
-      { y: 18, autoAlpha: 0 },
-      { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.09, ease: "power3.out", clearProps: "transform" }
+      { y: 18, "--hero-opacity": 0 },
+      { y: 0, "--hero-opacity": 1, duration: 0.7, stagger: 0.09, ease: "power3.out", clearProps: "transform,--hero-opacity" }
     );
   });
 
@@ -477,11 +477,12 @@ export function UtabiApp() {
       heroStageRef.current,
       {
         scale: 0.92,
-        autoAlpha: 0,
+        "--hero-opacity": 0,
+        startAt: { "--hero-opacity": 1 },
         duration: 0.44,
         ease: "power3.inOut",
         onComplete: () => {
-          if (heroStageRef.current) heroStageRef.current.style.pointerEvents = "none";
+          gsap.set(heroStageRef.current, { autoAlpha: 0, pointerEvents: "none", clearProps: "--hero-opacity" });
         },
       },
       0
@@ -549,12 +550,13 @@ export function UtabiApp() {
       0
     )
       .to(heroBgRef.current, { autoAlpha: 1, duration: 0.54, ease: "power2.inOut" }, 0.08)
-      .set(heroStageRef.current, { pointerEvents: "auto" }, 0.22)
-      .fromTo(heroStageRef.current, { scale: 0.94, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.52, ease: "power3.out" }, 0.22)
+      .set(heroStageRef.current, { autoAlpha: 1, pointerEvents: "auto" }, 0.22)
+      .fromTo(heroStageRef.current, { scale: 0.94 }, { scale: 1, duration: 0.52, ease: "power3.out" }, 0.22)
+      .fromTo(".phone-title", { opacity: 0 }, { opacity: 1, duration: 0.52, ease: "power3.out", clearProps: "opacity" }, 0.22)
       .fromTo(
         ".hero-anim-in",
-        { y: 14, autoAlpha: 0 },
-        { y: 0, autoAlpha: 1, duration: 0.42, stagger: 0.05, ease: "power3.out", clearProps: "transform" },
+        { y: 14, "--hero-opacity": 0 },
+        { y: 0, "--hero-opacity": 1, duration: 0.42, stagger: 0.05, ease: "power3.out", clearProps: "transform,--hero-opacity" },
         0.26
       );
   });

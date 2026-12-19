@@ -19,6 +19,7 @@ const assets = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/favicon.ico", ["favicon.ico", "image/x-icon"]],
   ["/favicon.svg", ["favicon.svg", "image/svg+xml"]],
+  ["/brand/logo.png", ["brand/logo.png", "image/png"]],
   ["/app.css", ["app.css", "text/css"]],
   ["/app.js", ["app.js", "application/javascript"]],
   ["/vocal-reduction.js", ["vocal-reduction.js", "application/javascript"]],

@@ -8,7 +8,7 @@ interface HomeIntroProps {
   onDone: () => void;
 }
 
-// 品牌入场：logo 淡入、停留，然后整体淡出，随后显示首页内容。
+// Logo 停留结束后，遮罩淡出与首页入场同时开始。
 export function HomeIntro({ reduceMotion, onDone }: HomeIntroProps) {
   const [visible, setVisible] = useState(!reduceMotion);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -41,7 +41,11 @@ export function HomeIntro({ reduceMotion, onDone }: HomeIntroProps) {
         .call(() => onDoneRef.current())
         .to(root, { autoAlpha: 0, duration: 0.6, ease: "power1.inOut" });
     };
-    logo.decode().then(start, start);
+    logo.decode().then(start, () => {
+      if (cancelled) return;
+      setVisible(false);
+      onDoneRef.current();
+    });
 
     return () => {
       cancelled = true;
