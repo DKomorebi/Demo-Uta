@@ -1115,20 +1115,12 @@ export function UtabiApp() {
                   {isNowPlayingCard && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute bottom-2 right-2 flex h-6 w-6 items-end justify-center gap-[2.5px] rounded-full bg-black/55 px-1.5 pb-1.5 backdrop-blur-md"
+                      data-playing={isPlaying}
+                      className="eq-indicator pointer-events-none absolute bottom-2 right-2 flex size-6 shrink-0 items-center justify-center gap-[2.5px] rounded-full bg-black/55 backdrop-blur-md"
                     >
-                      <span
-                        className={`w-[2.5px] h-3 rounded-full ${isPlaying ? "eq-bar" : "eq-bar-paused"}`}
-                        style={{ backgroundColor: "var(--accent-lit)", animationDelay: "0ms" }}
-                      />
-                      <span
-                        className={`w-[2.5px] h-3.5 rounded-full ${isPlaying ? "eq-bar" : "eq-bar-paused"}`}
-                        style={{ backgroundColor: "var(--accent-lit)", animationDelay: "180ms" }}
-                      />
-                      <span
-                        className={`w-[2.5px] h-2.5 rounded-full ${isPlaying ? "eq-bar" : "eq-bar-paused"}`}
-                        style={{ backgroundColor: "var(--accent-lit)", animationDelay: "340ms" }}
-                      />
+                      <span className="eq-bar" />
+                      <span className="eq-bar" />
+                      <span className="eq-bar" />
                     </span>
                   )}
                 </button>

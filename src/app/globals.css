@@ -296,28 +296,44 @@ nextjs-portal,
   animation-play-state: paused;
 }
 
-/* 首页首位正在播放曲目的声波律动柱 */
+/* 外层控制律动，暂停时冻结当前高度，内层从该高度收成圆点。 */
 @keyframes eq-bounce {
-  0%,
-  100% {
-    transform: scaleY(0.28);
-  }
-  50% {
-    transform: scaleY(1);
-  }
+  0%, 100% { height: 3px; }
+  50% { height: var(--eq-peak); }
 }
 
 .eq-bar {
-  transform-origin: bottom;
-  animation: eq-bounce 0.85s ease-in-out infinite;
+  --eq-peak: 12px;
+  display: flex;
+  align-items: center;
+  width: 2.5px;
+  height: var(--eq-peak);
+  animation: eq-bounce 850ms ease-in-out infinite;
 }
 
-.eq-bar-paused {
-  transform: scaleY(0.35);
-  animation: none;
+.eq-bar:nth-child(2) { --eq-peak: 14px; animation-delay: -670ms; }
+.eq-bar:nth-child(3) { --eq-peak: 10px; animation-delay: -510ms; }
+
+.eq-bar::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--accent-lit);
+  transition: height 240ms ease-in-out, opacity 240ms ease-in-out;
+}
+
+.eq-indicator[data-playing="false"] .eq-bar {
+  animation-play-state: paused;
+}
+
+.eq-indicator[data-playing="false"] .eq-bar::before {
+  height: 2.5px;
+  opacity: 0.75;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .eq-bar { animation: none; }
   *,
   *::before,
   *::after {
@@ -600,7 +616,7 @@ nextjs-portal,
     padding: 6px 10px 6px 6px; background: transparent; border-radius: 16px;
     transform: none !important; box-shadow: none;
   }
-  .phone-picks button:active, .phone-picks button:has(.eq-bar,.eq-bar-paused) { background: #ffffff14; }
+  .phone-picks button:active, .phone-picks button:has(.eq-indicator) { background: #ffffff14; }
   .phone-picks button > img { width: 54px; height: 54px; border-radius: 12px; }
   .phone-picks button > span.absolute { position: static; }
   [aria-label="沉浸播放舞台"] {
