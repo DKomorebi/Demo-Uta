@@ -39,7 +39,9 @@ Android 首次构建会在 `native/android/.signing` 生成签名密钥和随机
 
 ### 推送自动部署（GitHub Actions）
 
-`.github/workflows/deploy.yml` 在推送到 `main`（或手动触发）后依次执行：`npm ci` → `npm test` → 下载并校验 Linux 版 esbuild → `node native/bundle.mjs --web` → `node native/smoke-web.mjs` → 打包 `build/web` 上传到服务器 `/tmp` → 调用 `demo-uta-deploy` 原子替换 `/opt/demo-uta/web` 并重启服务。健康检查 30 秒内未通过会自动回滚到 `/opt/demo-uta/web.prev`。部署串行执行，不会互相打断。
+> 推送到 `main` 时自动部署的功能目前已关闭，需要手动触发：运行 `gh workflow run deploy.yml --ref main`，或在「Actions → Deploy → Run workflow」中触发。
+
+`.github/workflows/deploy.yml` 被触发后依次执行：`npm ci` → `npm test` → 下载并校验 Linux 版 esbuild → `node native/bundle.mjs --web` → `node native/smoke-web.mjs` → 打包 `build/web` 上传到服务器 `/tmp` → 调用 `demo-uta-deploy` 原子替换 `/opt/demo-uta/web` 并重启服务。健康检查 30 秒内未通过会自动回滚到 `/opt/demo-uta/web.prev`。部署串行执行，不会互相打断。
 
 **服务器一次性配置**（以 root 执行）：
 
