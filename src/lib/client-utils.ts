@@ -30,7 +30,7 @@ export function makeFallbackCover(title = "詠歌"): string {
       </linearGradient>
     </defs>
     <rect width="512" height="512" fill="url(#g)"/>
-    <text x="256" y="294" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-family="Noto Sans JP, sans-serif" font-size="112" font-weight="700">${ch}</text>
+    <text x="256" y="294" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-family="Noto Sans, Noto Sans JP, Noto Sans SC, Noto Sans KR, sans-serif" font-size="112" font-weight="700">${ch}</text>
   </svg>`;
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }

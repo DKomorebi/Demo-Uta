@@ -17,13 +17,13 @@ export function verificationMessage(purpose: Purpose, code: string, withArt = tr
     html: `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title></head>
-<body style="margin:0;background:#faf8f5;color:#171614;font-family:'Styrene B',Arial,'PingFang SC','Microsoft YaHei',sans-serif">
+<body style="margin:0;background:#faf8f5;color:#171614;font-family:'Noto Sans','Noto Sans JP','Noto Sans SC','Noto Sans KR',Arial,'PingFang SC','Microsoft YaHei',sans-serif">
 <div style="display:none;max-height:0;overflow:hidden">${instruction}验证码 10 分钟内有效。</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#faf8f5">
 <tr><td align="center" style="padding:18px 10px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:540px">
 <tr><td align="center" style="padding:42px 12px 34px">
-  <div style="font:bold 30px/1.2 Copernicus,Georgia,'Times New Roman',serif;letter-spacing:-1.3px;color:#171614"><span style="color:#cf6546;font-family:Georgia,serif">&#9835;&nbsp;</span>Demo-Uta</div>
+  <div style="font-size:30px;font-weight:700;line-height:1.2;letter-spacing:-1.3px;color:#171614"><span style="color:#cf6546">&#9835;&nbsp;</span>Demo-Uta</div>
 </td></tr>
 ${withArt ? `<tr><td align="center" style="padding:12px 0 32px"><img src="cid:${artId}" alt="" width="178" style="display:block;width:178px;max-width:100%;height:auto;border:0"></td></tr>` : ""}
 <tr><td align="center" style="padding:0 16px 38px">

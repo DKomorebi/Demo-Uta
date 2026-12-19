@@ -339,12 +339,12 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
         className={`search-command-shell flex h-[56px] items-center gap-3 overflow-hidden rounded-full cursor-text ${
           searchExpanded
             ? "is-expanded w-full pl-5 pr-2.5"
-            : `w-[210px] pl-[58px] pr-2.5 ${hasActivePlayback ? "is-dimmed" : ""}`
+            : `w-[210px] pl-[56px] pr-2.5 ${hasActivePlayback ? "is-dimmed" : ""}`
         }`}
       >
         <Search className="h-[18px] w-[18px] shrink-0 text-white/80" strokeWidth={2} />
-        <div className="relative min-w-0 flex-1">
-          <span aria-hidden="true" className="search-label pointer-events-none absolute inset-y-0 left-0 flex items-center whitespace-nowrap text-sm text-white/80">
+        <div className="relative min-w-0 flex-1 text-[15px] font-medium">
+          <span aria-hidden="true" className="search-label pointer-events-none absolute inset-y-0 left-0 flex items-center whitespace-nowrap text-white/80">
             听点什么
           </span>
           <input
@@ -365,7 +365,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
             }}
             onChange={(e) => setHeroQuery(e.target.value)}
             aria-label="搜索歌曲、歌手或专辑"
-            className="block w-full bg-transparent text-[15px] font-medium text-white placeholder:text-white/60 outline-none"
+            className="block w-full bg-transparent text-white placeholder:text-white/60 outline-none"
           />
         </div>
         {searchExpanded && heroQuery && (
