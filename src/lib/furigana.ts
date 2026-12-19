@@ -99,7 +99,7 @@ function escapeRegExp(s: string): string {
 }
 
 /**
- * 精准剥离送假名（前后缀及词中锚点），仅在汉字正上方生成假名。
+ * 按前缀、后缀和词中假名拆分读音，只给汉字注音。
  */
 function alignFurigana(surface: string, readingHira: string): LyricToken[] {
   if (!surface) return [];
@@ -226,7 +226,7 @@ export function annotateLine(tokenizer: KuromojiTokenizer | null, text: string):
     }
   }
 
-  // 合并相邻纯文本片段减小响应体积
+  // 合并相邻的纯文本片段，减小响应体积。
   const merged: LyricToken[] = [];
   for (const item of annotated) {
     const prev = merged[merged.length - 1];

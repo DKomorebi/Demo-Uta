@@ -108,6 +108,7 @@ export function PlatformQrLogin({ platform, active, onLinked }: {
       } catch {
         if (!signal.aborted) setState(current => ({ ...current, message: "扫码状态暂时无法获取，正在重试" }));
       }
+      // 本次查询结束后再计时，避免慢请求导致同一会话并发轮询。
       if (!signal.aborted) pollTimer.current = window.setTimeout(poll, pollInterval);
     }
 

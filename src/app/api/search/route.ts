@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(payload);
     }
 
-    // 默认多维聚合：网易云三路并发 + QQ 一次批量请求
+    // 歌手和专辑只在首页查询，单个平台失败时仍可返回其他结果。
     const split = splitSearchLimit(limit);
     const qqLimits = {
       songs: split.qq,

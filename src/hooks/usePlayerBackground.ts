@@ -9,7 +9,7 @@ export function usePlayerBackground(reduceMotion: boolean) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [fadingOut, setFadingOut] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
-  // 读取偏好前不创建 WebGL 画布，避免专注模式刷新时短暂启动渲染。
+  // 读取偏好后再挂载沉浸背景，避免刷新时创建不需要的画布。
   const [background, setBackground] = useState<PlayerBackground | null>(null);
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function usePlayerBackground(reduceMotion: boolean) {
 
   function selectBackground(mode: PlayerBackground) {
     if (mode === background) return;
-    // 淡出结束后再卸载流体画布，反向切换时从当前透明度继续。
+    // 淡出后再卸载背景，方便中途切回时从当前透明度继续。
     setFadingOut(showImmersive && mode !== "immersive" && !reduceMotion);
     setBackground(mode);
     try {

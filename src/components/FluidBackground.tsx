@@ -19,8 +19,8 @@ interface FluidBackgroundProps {
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
 }
 
-// Keep the expensive blur out of the animated, full-resolution compositor layers.
-// The base and mirror use the same crop rules as background-size: cover.
+// 预先模糊封面，避免每帧对全尺寸图层重复计算。
+// 原图和镜像都按 background-size: cover 的规则裁剪。
 function drawCover(canvas: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   const width = window.innerWidth * 1.32;
   const height = window.innerHeight * 1.32;
@@ -39,7 +39,7 @@ function drawCover(canvas: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   source.drawImage(image, (w - dw) * (mirror ? .75 : .5), (h - dh) * (mirror ? .3 : .5), dw, dh);
   canvas.width = w;
   canvas.height = h;
-  // Opaque edges keep the previous artwork from bleeding through the blur.
+  // 用不透明底色填充边缘，避免模糊后透出上一张封面。
   ctx.fillStyle = "#0a0d16";
   ctx.fillRect(0, 0, w, h);
   const tone = "saturate(110%) brightness(0.48)";
@@ -48,7 +48,7 @@ function drawCover(canvas: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   ctx.drawImage(scratch, 0, 0);
 }
 
-// Freeze the visible mix before replacing the front layer, even mid-transition.
+// 切歌可能发生在过渡中途，替换前景前先保存两层当前的混合画面。
 function blendCover(back: HTMLCanvasElement, front: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   const ctx = back.getContext("2d");
   if (!ctx) return;
@@ -130,7 +130,7 @@ export function FluidBackground({
 
   useEffect(() => {
     let stale = false;
-    // A missing or failed cover fades out as a unit; never blank both buffers.
+    // 封面缺失或加载失败时整体淡出，避免同时清空两层造成闪烁。
     if (!coverUrl) {
       setAvailable(false);
       setPreparedUrl("");
@@ -201,7 +201,7 @@ export function FluidBackground({
     const ramp = gsap.to(state, { speed: playing ? 1 : 0, duration: 0.8, ease: "sine.inOut" });
 
     // 以增量推进时间，让音量变化只影响后续速度，暂停时停在当前构图。
-    // Throttle only this slow background, not GSAP's shared ticker or lyrics.
+    // 只限制背景的刷新频率，避免影响共享的 GSAP 时钟和歌词动画。
     let elapsed = 0;
     const tick = (_time: number, deltaMs: number) => {
       elapsed += deltaMs;

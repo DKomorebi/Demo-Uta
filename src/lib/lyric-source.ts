@@ -2,8 +2,8 @@ import type { LyricLine } from "@/types/music";
 
 const key = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[\p{P}\s]/gu, "");
 
-// Prefer the playing version's timing, but never discard a translated original
-// for an untranslated fallback. Match repeated lines by their closest timestamp.
+// 优先沿用播放版本的时间轴，重复歌词按时间最近的同一句补译。
+// 播放版本完全没有译文且无法匹配全部已译行时，保留原版歌词。
 export function reconcileLyrics(original: LyricLine[], playback: LyricLine[]) {
   if (!playback.some(l => !l.isMeta && l.text.trim())) return original;
   const translated = original.filter(l => !l.isMeta && l.trans?.trim() && key(l.text));

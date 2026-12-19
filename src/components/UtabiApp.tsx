@@ -105,7 +105,7 @@ export function UtabiApp() {
     phase: "idle", volume: 1, key: 0,
   });
 
-  // 精选曲单与多维搜索状态
+  // 首页歌曲与搜索状态
   const [featuredSongs, setFeaturedSongs] = useState<SongMeta[]>([]);
   const [guestHistory, setGuestHistory] = useState<SongMeta[]>([]);
   const [focusedHeroIdx, setFocusedHeroIdx] = useState(0);
@@ -114,16 +114,16 @@ export function UtabiApp() {
   const heroCarouselRef = useRef<HTMLDivElement | null>(null);
 
 
-  // 队列播放模式（列表循环 / 单曲循环 / 随机播放 / 只播放当前曲）
+  // 队列播放模式
   const [playMode, setPlayMode] = useState<PlayMode>("list");
   const playModeRef = useRef<PlayMode>("list");
 
-  // 独立弹窗状态（认证 / 音源同步 / 歌手专辑详情页）
+  // 弹窗状态
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [catalogTarget, setCatalogTarget] = useState<CatalogTarget>(null);
 
-  // 播放状态
+  // 播放队列与当前曲目
   const [playlist, setPlaylist] = useState<SongMeta[]>([]);
   const playlistRef = useRef<SongMeta[]>([]);
   const currentIndexRef = useRef(0);
@@ -139,11 +139,10 @@ export function UtabiApp() {
   const [albumPalette, setAlbumPalette] = useState<AlbumPalette>(DEFAULT_PALETTE);
   const [toastPlaying, setToastPlaying] = useState(true);
   const pointerRef = useRef({ x: 0.5, y: 0.4 });
-  // 播放页右下角集成控制面板 & 音量
+  // 播放控制面板
   const [dockOpen, setDockOpen] = useState(false);
   const closeDock = useCallback(() => setDockOpen(false), []);
 
-  // Hero 悬停壁纸双缓冲
   const heroHoverSlotRef = useRef<"a" | "b">("a");
   const lastHeroHoverUrlRef = useRef("");
 
@@ -165,7 +164,7 @@ export function UtabiApp() {
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  // ==================== Hero 伪 PS5 悬停壁纸双缓冲 ====================
+  // 先加载新封面，再交替切换两层壁纸，避免加载期间出现空白。
   const updateHeroHoverWallpaper = useCallback(function loadWallpaper(rawCover?: string, fallbackCover?: string): void {
     if (background !== "immersive" || (viewRef.current === "player" && fallbackCover === undefined)) return;
     const proxied = getProxiedCoverUrl(rawCover);
@@ -229,7 +228,7 @@ export function UtabiApp() {
   }, []);
 
 
-  // ==================== GSAP 初始化与 Context-Safe 动画 ====================
+  // GSAP 初始化
   const { contextSafe } = useGSAP(
     () => {
       if (!reduceMotionRef.current) {
@@ -243,7 +242,7 @@ export function UtabiApp() {
     { scope: appRootRef }
   );
 
-  // ==================== 顶层 z-[70] 瞬态单图标播放/暂停反馈 ====================
+  // 播放与暂停反馈
   const flashPlaybackToast = contextSafe((playing: boolean) => {
     if (viewRef.current !== "player" || !playbackToastRef.current) return;
     setToastPlaying(playing);
@@ -326,7 +325,7 @@ export function UtabiApp() {
       for (const key of ["--accent-lit", "--accent-soft", "--accent-glow"]) style.removeProperty(key);
     };
   }, [albumPalette]);
-  // 首页固定 8 个位置：播放历史优先，不足时以精选补位；仅实际开始播放后才进入历史
+  // 首页先展示播放历史，剩余位置用精选歌曲补齐。
   const historySongs = useMemo(
     () => user ? history.map(historyToSongMeta) : guestHistory,
     [user, history, guestHistory],
@@ -351,7 +350,7 @@ export function UtabiApp() {
     setFocusedHeroIdx(0);
   }, [heroLeadId]);
 
-  // 首位变化时播放顺延动效（新歌实际开始播放后置顶，其余向右顺延）
+  // 仅在首曲变化时，将原有封面向右移动。
   useGSAP(
     () => {
       const previousLeadId = lastHeroLeadId.current;
@@ -393,7 +392,7 @@ export function UtabiApp() {
     syncLyricsFrame(getCurrentSec(), true);
   }, [player.seek, syncLyricsFrame, getCurrentSec]);
   useEffect(() => { setProgressVisual(getCurrentSec()); }, [currentTrack, setProgressVisual, getCurrentSec]);
-  // ==================== 双向对称 GSAP 仪式感空间转场 ====================
+  // 首页与播放页之间的转场
   const transitionToPlayer = contextSafe((songMeta: SongMeta, queue: SongMeta[], index: number, sourceImgEl?: HTMLImageElement | null) => {
     if (transitioningRef.current) return;
     setPlaylist(queue);
@@ -622,7 +621,7 @@ export function UtabiApp() {
   }, [user]);
   const account = <HomeActions user={user} onAccount={handleAccount} />;
 
-  // 锁定方向后再跟随手指，防止切歌时触发歌词跳转、暂停或下拉返回（仅选歌首页）。
+  // 首页手势超过阈值后锁定方向，避免把滑动识别为点击。
   const stageGestures = {
     onPointerDown(e: React.PointerEvent<HTMLElement>) {
       if (!e.isPrimary || e.button !== 0) return;
@@ -861,7 +860,7 @@ export function UtabiApp() {
       if (viewRef.current !== "player" || e.detail === 0 || playerGestureBlocked()) return;
       const target = e.target as HTMLElement;
       if (target.closest("[data-stop-stage-click],input,textarea")) return;
-      // 只有命中的歌词文字才走歌词跳转；命中歌词行空白处或其他空白时改为暂停/播放。
+      // 仅点击歌词文字时跳转，行内空白仍用于切换播放状态。
       if (playerZoneAt(e.clientX, e.clientY, getLyricTextRects()) === "control") {
         e.preventDefault();
         e.stopPropagation();
@@ -881,7 +880,7 @@ export function UtabiApp() {
     toggleUi();
   };
 
-  // 上方中间：点击显隐 UI，下划返回首页。
+  // 顶部中央区域支持轻触显隐控件和下拉返回首页。
   const topCenterHandlers = {
     onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
       if (!e.isPrimary || e.button !== 0) return;
@@ -1010,7 +1009,7 @@ export function UtabiApp() {
   };
   const refreshPlatforms = useCallback(() => refreshUserLibrary(), [refreshUserLibrary]);
 
-  // ==================== 底部进度条拖动 ====================
+  // 播放进度拖动
   const getProgressRatio = (clientX: number) => {
     const rect = progressHitRef.current?.getBoundingClientRect();
     if (!rect || !rect.width) return 0;
@@ -1053,7 +1052,7 @@ export function UtabiApp() {
           />
         )}
 
-        {/* Hero 首页专属：通透暮色剧场 + 伪 PS5 悬停专辑壁纸 */}
+        {/* 首页壁纸与遮罩 */}
         <div
           ref={heroBgRef}
           className="fixed inset-0 z-[5] overflow-hidden pointer-events-none"
@@ -1087,7 +1086,7 @@ export function UtabiApp() {
         </div>
       </div>
 
-      {/* PS5 空间转场共享飞行封面幽灵层 */}
+      {/* 转场期间由独立图层承接封面，避免受页面淡出影响。 */}
       <div
         ref={flipGhostRef}
         className="fixed z-40 overflow-hidden rounded-[20px] opacity-0 invisible pointer-events-none shadow-[0_36px_90px_rgba(0,0,0,0.6)]"
@@ -1096,7 +1095,7 @@ export function UtabiApp() {
         <img ref={flipGhostImgRef} alt="" className="h-full w-full object-cover block" />
       </div>
 
-      {/* ==================== 第一幕：Demo-Uta 极致纯净全屏 Hero 选歌页（3 等分线构图） ==================== */}
+      {/* 选歌首页 */}
       <section
         ref={heroStageRef}
         data-search-open={heroResultsOpen}
@@ -1114,7 +1113,7 @@ export function UtabiApp() {
           transitionToPlayer={transitionToPlayer} handleEnqueueSong={handleEnqueueSong}
         />
 
-        {/* 下三分之一线：PS5 横向高清专辑封面流（播放历史优先置顶首位高亮+声波律动，其余右移，不足用精选补位） */}
+        {/* 首页歌曲列表 */}
         <div className="hero-anim-in phone-picks flex w-full max-w-[1280px] flex-col items-center">
           <h2 className="mb-3 self-start text-base font-semibold tracking-wide text-white/85 md:hidden">
             {historySongs.length ? "最近播放" : "精选歌曲"}
@@ -1185,7 +1184,7 @@ export function UtabiApp() {
         </div>
       </section>
 
-      {/* ==================== 第二幕：极致纯净电影级居中播放舞台（支持按住下拉返回首页） ==================== */}
+      {/* 播放页 */}
       <main
         ref={playerStageRef}
         {...playerGestures}
@@ -1349,7 +1348,7 @@ export function UtabiApp() {
         </div>
       </footer>
 
-      {/* 置于最顶层 z-[70]（跳出 main 层叠上下文）：点击页面/空格播放暂停瞬态单图标反馈 */}
+      {/* 反馈图标放在 main 外，避免被播放页的层叠上下文遮挡。 */}
       <div
         ref={playbackToastRef}
         className="thin-glass fixed left-1/2 top-1/2 z-[70] flex h-[74px] w-[74px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-white opacity-0 invisible pointer-events-none"
@@ -1362,7 +1361,6 @@ export function UtabiApp() {
         )}
       </div>
 
-      {/* 我的音乐库侧边栏 */}
       <LibraryDrawer
         sync={library}
         open={drawerOpen}
@@ -1389,14 +1387,12 @@ export function UtabiApp() {
         onClearHistory={handleClearHistory}
       />
 
-      {/* 独立居中登录 / 注册弹窗 */}
       <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onAuthSuccess={library.signedIn}
       />
 
-      {/* 独立居中音源与账号同步弹窗 */}
       <PlatformSyncModal
         open={syncModalOpen}
         userId={user?.id}
@@ -1407,7 +1403,6 @@ export function UtabiApp() {
         onRefreshLibrary={refreshPlatforms}
       />
 
-      {/* 歌手 / 专辑沉浸式详情视图 */}
       <CatalogModal
         target={catalogTarget}
         user={user}

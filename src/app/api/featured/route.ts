@@ -5,10 +5,8 @@ import { prisma } from "@/lib/prisma";
 import type { SongMeta } from "@/types/music";
 
 /**
- * 首页精选补位池：
- * - 未登录：随机展示 8 首热门日语歌曲
- * - 已登录：优先展示用户喜爱歌曲，其次展示用户同步/自建歌单中的歌曲，不足 8 首以随机热门日语曲补齐
- * 首页最终 8 首由前端按“播放历史优先、本接口补位”的顺序组装
+ * 首页候选歌曲依次取自喜爱歌曲、歌单和热门歌曲。
+ * 前端先展示播放历史，再用这些候选歌曲补齐剩余位置。
  */
 export async function GET() {
   try {
@@ -57,10 +55,9 @@ export async function GET() {
         });
       };
 
-      // 1. 优先展示喜爱歌曲
       for (const fav of favorites) pushSong(fav);
 
-      // 2. 其次展示同步歌单 / 自建歌单中的歌曲（优先同步歌单）
+      // 有平台来源的歌单优先于本地歌单。
       const sortedPlaylists = [...playlists].sort((a, b) => {
         const aSync = a.origin ? 1 : 0;
         const bSync = b.origin ? 1 : 0;
@@ -72,7 +69,6 @@ export async function GET() {
       }
     }
 
-    // 不足 8 首时以随机热门日语歌曲补齐
     if (collected.length < 8) {
       const randomHot = await getFeaturedSongs(16);
       for (const item of randomHot) {

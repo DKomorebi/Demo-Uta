@@ -53,7 +53,7 @@ export async function POST(
     },
   });
 
-  // 自动将最新添加的歌曲封面同步为歌单封面
+  // 仅在新曲目有封面时更新歌单封面。
   if (body.cover) {
     await prisma.playlist.update({
       where: { id: playlistId },
@@ -103,6 +103,7 @@ async function changeSongVisibility(
     const song = await tx.playlistSong.findUnique({ where: { playlistId_songId: { playlistId, songId } } });
     if (!song) return restore ? null : { hidden: false };
     const fromPlatform = playlist.origin?.platform === "netease" || playlist.origin?.platform === "qq";
+    // 平台曲目只在本地隐藏。旧歌单尚无完整排序时，用手动添加标记区分本地曲目。
     const hide = fromPlatform && (song.hidden || song.platformPosition !== null ||
       (!playlist.origin?.orderSynced && !song.manuallyAdded));
     if (restore || hide) {

@@ -219,7 +219,7 @@ export function PlatformSyncModal({
           <div role="status" className="rounded-xl bg-white/12 px-3 py-1.5 text-xs text-white/95">{toast}</div>
         )}
 
-        {/* 状态卡 */}
+        {/* 账号状态 */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
             <div>
@@ -307,7 +307,7 @@ export function PlatformSyncModal({
           </details>
         )}
 
-        {/* 扫码 / 登录 */}
+        {/* 扫码登录 */}
         <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1 rounded-full bg-white/[0.06] p-0.5 text-xs">
@@ -392,7 +392,7 @@ export function PlatformSyncModal({
           )}
         </div>
 
-        {/* 手动 Cookie 折叠 */}
+        {/* 手动输入 Cookie */}
         <div className="rounded-2xl border border-white/10 bg-white/[0.02]">
           <button
             type="button"

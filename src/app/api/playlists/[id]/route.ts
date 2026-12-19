@@ -23,6 +23,7 @@ export async function DELETE(
     });
     if (!playlist) return false;
     const origin = playlist.origin;
+    // 移除平台歌单时记录来源，后续同步默认跳过，平台上的原歌单保持不变。
     if (origin?.platform === "netease" || origin?.platform === "qq") {
       const { userId, platform, accountId, remoteId } = origin;
       const identity = { userId, platform, accountId, remoteId };

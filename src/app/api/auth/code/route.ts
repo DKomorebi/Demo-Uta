@@ -13,6 +13,7 @@ export async function POST(request: Request) {
     const send = mailer();
     const sent = await emailCodes.issue(email, purpose, async code => {
       const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+      // 邮箱状态与用途不符时取消投递，仍返回统一提示，避免暴露邮箱是否已注册。
       if (Boolean(user) !== (purpose === "reset")) return false as const;
       await send(email, purpose, code);
     });

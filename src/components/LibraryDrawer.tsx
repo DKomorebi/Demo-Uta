@@ -169,19 +169,17 @@ export function LibraryDrawer({
 
   return (
     <div ref={rootRef} className="fixed inset-0 z-[80] pointer-events-none" inert={!open} style={{pointerEvents:open ? "auto" : "none"}} aria-hidden={!open}>
-      {/* 柔和暗幕遮罩 */}
       <div
         ref={backdropRef}
         onClick={onClose}
         className="absolute inset-0 bg-black/52 opacity-0 transition-opacity"
       />
 
-      {/* 宽适哑光深曜石全高侧边栏（对标 Apple Music / Linear 编辑风留白） */}
+      {/* 音乐库侧边栏 */}
       <aside
         ref={panelRef}
         className="absolute right-0 top-0 bottom-0 flex w-[min(520px,92vw)] flex-col bg-[#11151e] shadow-[-28px_0_72px_rgba(0,0,0,0.62)] opacity-0"
       >
-        {/* 顶部极简标题栏（用户信息已整合至最下方栏位） */}
         <div className="flex items-center justify-between px-8 pb-5 pt-7">
           <h2 className="text-xl font-bold tracking-tight text-white">音乐库</h2>
           <button
@@ -213,7 +211,7 @@ export function LibraryDrawer({
           </div>
         ) : (
           <>
-            {/* 现代编辑风下划线导航栏（宽裕字距与清晰层级） */}
+            {/* 分类导航 */}
             <nav className="flex items-center gap-8 border-b border-white/[0.07] px-8">
               {(
                 [
@@ -250,9 +248,8 @@ export function LibraryDrawer({
               </div>
             )}
 
-            {/* 主滚动列表区：大留白、大封面、舒适行高 */}
             <div className="subtle-scroll flex-1 overflow-y-auto px-6 py-6">
-              {/* 1. 喜爱 */}
+              {/* 喜爱歌曲 */}
               {tab === "favorites" && (
                 <div className="flex flex-col gap-2.5">
                   {favorites.length === 0 ? (
@@ -304,7 +301,7 @@ export function LibraryDrawer({
                 </div>
               )}
 
-              {/* 2. 歌单 */}
+              {/* 歌单 */}
               {tab === "playlists" && (
                 <div className="flex flex-col gap-5 px-2">
                   <form onSubmit={handleCreatePlaylist} className="flex items-center gap-2.5">
@@ -461,7 +458,7 @@ export function LibraryDrawer({
                 </div>
               )}
 
-              {/* 3. 播放历史 */}
+              {/* 播放历史 */}
               {tab === "history" && (
                 <div className="flex flex-col gap-2.5">
                   {history.length > 0 && (
@@ -514,7 +511,7 @@ export function LibraryDrawer({
             </div>
 
             {open && <LibrarySync key={user.id} email={user.email} sync={sync} />}
-            {/* 最下方整合栏：左侧用户信息，右侧连接平台 */}
+            {/* 账号与平台连接状态 */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-4 sm:gap-3 sm:px-7">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 {avatar?.userId === user.id ? (

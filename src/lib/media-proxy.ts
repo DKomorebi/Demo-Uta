@@ -18,6 +18,7 @@ export function mediaUrl(raw: string, kind: MediaKind) {
   if (!raw || raw.length > 8192 || !URL.canParse(raw)) return null;
   const url = new URL(raw);
   if (!["http:", "https:"].includes(url.protocol) || url.port || url.username || url.password) return null;
+  // 按完整域名或带点的子域名后缀匹配，避免将名称相似的站点当作媒体源。
   const allowed = hosts[kind].some(host => url.hostname === host || url.hostname.endsWith("." + host));
   if (!allowed && !(kind === "audio" && isQqAudioHost(url.hostname))) return null;
   url.protocol = "https:";
@@ -33,6 +34,7 @@ export async function proxyMedia(request: Request, kind: MediaKind, raw: string)
   let url = mediaUrl(raw, kind);
   if (!url) return failure(400);
   const audio = kind === "audio";
+  // 音频拖动只需单段字节范围，封面请求不转发 Range。
   const range = audio && request.headers.get("range");
   if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) return failure(400);
   if (!audio && url.hostname.endsWith(".music.126.net") && !url.search) {
@@ -42,6 +44,7 @@ export async function proxyMedia(request: Request, kind: MediaKind, raw: string)
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
+    // 手动跟随重定向，每一跳都重新校验目标地址，并共用同一超时预算。
     for (let hop = 0; hop <= 3; hop++) {
       const headers = new Headers({
         "User-Agent": "Mozilla/5.0",
@@ -81,6 +84,7 @@ export async function proxyMedia(request: Request, kind: MediaKind, raw: string)
         const contentRange = res.headers.get("content-range");
         if (contentRange) out.set("Content-Range", contentRange);
       }
+      // 上游可能省略 Content-Length，读取时还要按实际字节数限制大小。
       let size = 0;
       const body = res.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, stream) {

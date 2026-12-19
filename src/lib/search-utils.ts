@@ -29,6 +29,7 @@ export function parseSearchOptions(params: URLSearchParams): SearchOptions {
 
 export function splitSearchLimit(limit: number): { netease: number; qq: number } {
   if (limit <= 0) return { netease: 0, qq: 0 };
+  // 合并搜索时尽量为两个平台都留出结果，QQ 音乐每页最多占六个位置。
   const qq = Math.min(6, limit, Math.max(limit >= 2 ? 1 : 0, Math.floor(limit / 3)));
   return { netease: limit - qq, qq };
 }

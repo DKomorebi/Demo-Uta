@@ -1,9 +1,9 @@
-// Android JNI uses the same entry points as the JDK. No C runtime is linked into this bridge.
+// Android 与 JDK 共用 JNI 入口，此桥接层不链接 C 运行库。
 #include <jni.h>
 extern int node_start(int, char **) __asm__("_ZN4node5StartEiPPc");
 
 JNIEXPORT jint JNICALL Java_cn_anistart_uta_MainActivity_boot(JNIEnv *env, jclass klass, jstring js, jstring home, jstring ready) {
-    // libuv expects contiguous, writable argv storage.
+    // libuv 要求 argv 指向连续且可写的内存。
     static char args[8192] = "node";
     int pos = 5;
     char *argv[] = {args, 0, 0, 0, 0};

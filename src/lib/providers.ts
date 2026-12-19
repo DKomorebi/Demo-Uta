@@ -46,6 +46,7 @@ export const providers: Record<Platform, Provider> = {
   },
 };
 
+// 保留旧曲库的纯数字网易云 ID，QQ 音乐用 qq: 前缀区分。
 export function parseTrackId(raw: string) {
   if (/^qq:[a-z0-9]+$/i.test(raw)) return { platform: "qq" as const, id: raw.slice(3) };
   if (/^\d+$/.test(raw)) return { platform: "netease" as const, id: raw };

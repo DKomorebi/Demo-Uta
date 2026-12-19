@@ -131,7 +131,7 @@ export async function getFeaturedSongs(count = 8): Promise<SongMeta[]> {
             if (detail.album) item.album = detail.album;
           }
         } catch {
-          // 单个封面失败不阻塞整体列表
+          // 单张封面加载失败不影响其余歌曲。
         }
       })
     );
@@ -474,7 +474,7 @@ export async function resolveAudioUrl(
     };
   }
 
-  // 不再强行回退播放其他版本或其他歌曲，直接明确提示受限原因或找不到对应音源
+  // 在此返回当前音源的受限原因，由调用方决定是否查找其他发行版。
   const diagnosed = detectNeteaseRestriction({
     fee: direct.fee,
     code: direct.code,
@@ -501,7 +501,7 @@ export async function findNeteaseEdition(track: Pick<SongMeta, "id" | "name" | "
     signal);
 }
 
-/** 网易云 weapi 通用 POST 请求辅助（用于扫码登录与账密登录，返回 JSON 与 Set-Cookie） */
+/** 发送网易云 weapi 请求，分别返回响应数据和会话 Cookie。 */
 export async function postNeteaseWeapi(
   endpoint: string,
   payload: Record<string, unknown>,
@@ -517,7 +517,7 @@ export async function postNeteaseWeapi(
   const resp = await fetch(endpoint, { method: "POST", headers, body, cache: "no-store" });
   const json = (await resp.json()) as Record<string, unknown>;
 
-  // Node 22 fetch 支持 getSetCookie() 获取全部 Set-Cookie
+  // 保留多条 Set-Cookie 响应头。
   const rawSetCookies =
     typeof resp.headers.getSetCookie === "function"
       ? resp.headers.getSetCookie()
@@ -530,7 +530,7 @@ export async function postNeteaseWeapi(
   return { json, cookies: cookiePairs.join("; ") };
 }
 
-/** 网易云手机号+密码登录（MD5 加密密码并提取返回的登录 Cookie） */
+/** 按平台要求提交密码的 MD5 摘要，登录成功后提取会话 Cookie。 */
 export async function loginNeteaseByCellphone(
   phone: string,
   password: string,
@@ -582,7 +582,7 @@ function mergeCookieStrings(base: string, incoming: string): string {
     .join("; ");
 }
 
-/** 获取网易云官方登录二维码 unikey（携带新版客户端标识并保留会话 Cookie） */
+/** 获取二维码标识 unikey，并保留扫码会话的 Cookie。 */
 export async function createNeteaseQrKey(): Promise<{ unikey: string; sessionCookie: string } | null> {
   const { json, cookies } = await postNeteaseWeapi(
     "https://music.163.com/weapi/login/qrcode/unikey",
@@ -596,7 +596,7 @@ export async function createNeteaseQrKey(): Promise<{ unikey: string; sessionCoo
   };
 }
 
-/** 轮询网易云二维码扫码状态：800 过期 / 801 待扫码 / 802 待确认 / 803 授权成功并携带 Cookie */
+/** 扫码状态码 800 表示过期，801 等待扫码，802 等待确认，803 授权成功。 */
 export async function checkNeteaseQrStatus(
   key: string,
   sessionCookie = ""
@@ -616,7 +616,7 @@ export async function checkNeteaseQrStatus(
   };
 }
 
-/** 校验用户提供的网易云 Cookie，获取账号昵称与 UID */
+/** 校验网易云 Cookie 并获取账号昵称和 UID。 */
 export async function checkNeteaseSession(cookie: string, signal = AbortSignal.timeout(3500)) {
   if (!/(?:^|;\s*)MUSIC_U=[^;\s]+/.test(cookie)) return "expired" as const;
   try {
@@ -650,7 +650,7 @@ export async function verifyNeteaseCookie(cookie: string) {
   return typeof session === "object" ? session : null;
 }
 
-/** 拉取网易云用户歌单及其曲目，用于一键同步到本地 Prisma */
+/** 读取网易云歌单及曲目，供本地同步使用。 */
 export async function fetchNeteaseUserPlaylistsWithSongs(
   uid: string,
   cookie: string,

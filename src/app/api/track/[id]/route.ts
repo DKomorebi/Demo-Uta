@@ -78,6 +78,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         return match;
       })).catch(() => null);
       stop.abort();
+      // 找不到完整版时优先保留原曲试听，原曲不可播才考虑网易云的其他版本。
       const alt = complete ?? (!audio.playable ? await netease : null);
       if (alt) {
         const altPlatform = alt.song.source === "qq" ? "qq" : "netease";
@@ -86,6 +87,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           ? await applyRestriction(alt.audio, altPlatform, alt.song.fee)
           : { ...alt.audio, message: "播放" + platformLabel + "版本 · " + (alt.song.album || alt.song.name) };
         return Response.json({
+          // 曲库仍按原曲 ID 记录，歌词另取实际播放版本的时间轴。
           track: detail || { ...alt.song, id }, lyricsId: alt.song.id,
           audio: { ...resolvedAlt, isFallback: true },
         });

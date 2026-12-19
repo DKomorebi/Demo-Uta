@@ -100,6 +100,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "无效的平台绑定时间" }, { status: 400 });
   }
 
+  // 若确认框带有绑定时间，只解除当时的绑定，避免误删其他页面刚更新的账号。
   const deleted = await prisma.platformAccount.deleteMany({
     where: { userId: user.id, platform, updatedAt },
   });

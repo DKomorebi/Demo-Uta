@@ -7,7 +7,7 @@ const hosted = process.argv.includes("--web");
 const out = hosted ? "build/web" : "build/runtime";
 const tools = "build/tooling";
 const node = (script, ...args) => execFileSync(process.execPath, [script, ...args], { encoding: "utf8", env: { DATABASE_URL: "file:./dev.db", ...process.env, PRISMA_HIDE_UPDATE_MESSAGE:"1" } });
-// UTA_ESBUILD 允许在 Linux CI 等环境指定 esbuild 可执行文件，缺省沿用 prepare.ps1 下载的 Windows 版本
+// Linux 等环境可通过 UTA_ESBUILD 指定可执行文件，默认使用 prepare.ps1 下载的 Windows 版本。
 const esbuild = (...args) => execFileSync(process.env.UTA_ESBUILD || tools + "/esbuild/package/esbuild.exe", args, { stdio: "inherit" });
 for (const folder of [stage, out]) fs.mkdirSync(folder, { recursive: true });
 fs.cpSync("assets/mail-vinyl.gif", out + "/assets/mail-vinyl.gif");
@@ -44,7 +44,7 @@ fs.mkdirSync(path.join(out, path.dirname(pitchWorklet)), { recursive: true });
 fs.copyFileSync(pitchWorklet, path.join(out, pitchWorklet));
 console.log("Bundled", files.length, "API endpoints.");
 
-// Preserve redistribution notices for bundled runtime dependencies.
+// 保留随运行时依赖一同分发的许可声明。
 const notices = ["noto-sans", "noto-sans-jp", "noto-sans-sc", "noto-sans-kr"]
   .map(font => `node_modules/@fontsource-variable/${font}/LICENSE`);
 if (!hosted) {

@@ -1,4 +1,4 @@
-// Test-only transport. No production request or credential leaves this machine.
+// 仅供测试使用，避免真实请求或凭据离开本机。
 const http = require("node:http");
 const assert = require("node:assert/strict");
 global.fetch = (url, options) => new Promise((resolve,reject)=>{

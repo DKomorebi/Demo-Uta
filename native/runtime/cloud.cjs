@@ -1,5 +1,4 @@
-// Only the account and library routes go to the shared service. The launch ticket
-// and any session from pre-sync installations must stay on this device.
+// 启动凭据和旧版本的本地会话必须留在设备上，云端请求单独使用云端会话。
 const { createHmac } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -28,6 +27,7 @@ async function mergeLocal(request, token, owner) {
   const { user } = await profile.json();
   if (!user || String(user.id) !== owner) return Response.json({message:"请重新登录"}, {status:401});
   const { password } = await request.json();
+  // 旧密码只在本机验证，上传时仅发送来源标识和曲库数据。
   const local = await prisma.user.findUnique({where:{email:user.email}});
   if (!local || typeof password !== "string" || !await verifyPassword(password, local.passwordHash)) {
     return Response.json({message:"旧版密码不正确，或此设备没有同邮箱的旧账号"}, {status:400});
@@ -49,6 +49,7 @@ exports.cloud = async function cloud(request, local) {
   const url = request.nextUrl;
   const token = request.headers.get("cookie")?.match(/(?:^|;\s*)uta_cloud=([A-Za-z0-9_.-]+)(?:;|$)/)?.[1];
   const owner = request.headers.get("x-uta-user");
+  // 已登录时优先使用云端账号查询音乐，查询失败可回退到本机。账号和曲库写入不走此回退。
   const music = /^\/api\/(?:featured$|search$|track\/)/.test(url.pathname);
   if (!accountRoutes.test(url.pathname) && !(token && music)) return local();
   if (url.pathname === "/api/auth/logout") {

@@ -15,6 +15,7 @@ export function pointInRect(x: number, y: number, rect: PlayerRect, padding = 0)
     y >= rect.top - padding && y <= rect.bottom + padding;
 }
 
+// 只给歌词文字的命中区域留少量容差，整行两侧的留白仍可控制播放。
 export function playerZoneAt(x: number, y: number, lyricRects: PlayerRect[], padding = 6): PlayerGestureZone {
   return lyricRects.some(rect => pointInRect(x, y, rect, padding)) ? "lyrics" : "control";
 }
@@ -33,6 +34,7 @@ export function volumeDragSpan(height: number) {
   return Math.max(180, height * 0.55);
 }
 
+// 结束手势时还需判断主方向的位移占比，避免斜向浏览歌词时误切歌。
 export function isHorizontalSwipe(dx: number, dy: number) {
   return Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.35;
 }

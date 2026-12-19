@@ -39,6 +39,7 @@ export function useLibrary() {
 
   const replace = useCallback((next:Library) => {
     if (current.current.user?.id !== next.user?.id) {
+      // 切换账号后忽略上一会话未完成的操作结果。
       epoch.current++;
       activeActions.current.clear();
       setPendingActions(new Set());
@@ -48,7 +49,7 @@ export function useLibrary() {
     setLibrary(next);
   }, []);
 
-  // Only one read can be live. Every wake-up gets a fresh snapshot before waiting again.
+  // 同一时间只保留一个读取请求。页面唤醒时先获取最新数据，再按版本号长轮询。
   const refreshUserLibrary = useCallback(async function refresh(wait = false): Promise<void> {
     stop();
     if (document.hidden) return;
@@ -74,7 +75,7 @@ export function useLibrary() {
 
   useEffect(() => {
     const wake = () => void refreshUserLibrary();
-    // Session cookies are shared by browser tabs. Never send a token or profile on this channel.
+    // 浏览器标签页共享会话 Cookie，此通道只通知状态变化，不传递凭据或用户资料。
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("uta-session") : null;
     sessions.current = channel;
     if (channel) channel.onmessage = () => {
