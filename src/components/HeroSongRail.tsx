@@ -41,7 +41,7 @@ export function HeroSongRail({
 }: HeroSongRailProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const cardsRef = useRef<HTMLButtonElement[]>([]);
+  const cardsRef = useRef<HTMLElement[]>([]);
   const centersRef = useRef<number[]>([]);
   const visualFocusRef = useRef(focusedIdx);
   const tiltRef = useRef({ index: -1, x: 0, y: 0 });
@@ -65,8 +65,10 @@ export function HeroSongRail({
   const measure = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
+    // 骨架屏与卡片共用同一套焦点让位，加载中首位同样展开，与加载完成后的布局一致。
     const cards = Array.from(track.children).filter(
-      (el): el is HTMLButtonElement => el instanceof HTMLButtonElement && el.classList.contains("hero-card"),
+      (el): el is HTMLElement => el instanceof HTMLElement
+        && (el.classList.contains("hero-card") || el.classList.contains("hero-skeleton")),
     );
     cardsRef.current = cards;
     // offsetLeft/offsetWidth 基于布局坐标，不受入场或返回转场期间父级 scale 的影响。
@@ -89,7 +91,7 @@ export function HeroSongRail({
         if (eq) eq.style.transform = "";
         const meta = card.querySelector<HTMLElement>(".hero-card-meta");
         if (meta) meta.style.transform = "";
-        const art = card.querySelector<HTMLElement>(".hero-card-art");
+        const art = card.querySelector<HTMLElement>(".hero-card-art, .hero-skeleton-art");
         if (art) {
           art.style.transform = "";
           art.style.filter = "";
@@ -104,7 +106,7 @@ export function HeroSongRail({
     const shifts = reduced ? cards.map(() => 0) : focusShifts(cards.length, value, cards[0]?.offsetWidth ?? 0);
     for (let i = 0; i < cards.length; i += 1) {
       const card = cards[i];
-      const art = card.querySelector<HTMLElement>(".hero-card-art");
+      const art = card.querySelector<HTMLElement>(".hero-card-art, .hero-skeleton-art");
       if (!art) continue;
       const distance = Math.abs(i - value);
       const weight = Math.exp(-2.4 * distance * distance);
@@ -303,7 +305,7 @@ export function HeroSongRail({
   // 鼠标悬停在聚焦卡片上时按指针位置做轻微 3D 倾斜，模拟 PS5 主页的跟手质感。
   const updateTilt = (event: React.PointerEvent<HTMLDivElement>) => {
     const card = (event.target as HTMLElement).closest<HTMLElement>(".hero-card");
-    const index = card ? cardsRef.current.indexOf(card as HTMLButtonElement) : -1;
+    const index = card ? cardsRef.current.indexOf(card as HTMLElement) : -1;
     const focused = index >= 0 && index === Math.round(visualFocusRef.current) && !reduceMotionRef.current;
     let next = { index: -1, x: 0, y: 0 };
     if (focused && card) {
