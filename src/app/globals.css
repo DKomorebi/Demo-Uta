@@ -595,6 +595,10 @@ nextjs-portal,
   color: rgba(255,255,255,.78);
 }
 .dock-adjustments .dock-action { border-radius: 10px; }
+.ab-loop > span {
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
 .dock-action[aria-disabled="true"] { opacity: .4; }
 @media (hover: hover) {
   .dock-action:is(button:enabled, a):hover {

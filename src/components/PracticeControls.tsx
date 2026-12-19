@@ -90,7 +90,7 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
     {error && <p role="alert" className="text-center text-xs text-white/75">{error}</p>}
     <div className="loop-actions grid grid-cols-2 gap-2">
       <button className="dock-action text-xs" type="button" disabled={!ready || !lines.length} aria-pressed={single} onClick={toggleLine} title="单句循环" aria-label="单句循环"><Repeat2 size={18} /><span className="md:hidden">单句</span></button>
-      <button className="dock-action text-xs" type="button" disabled={!ready} aria-pressed={ab} title={lines.length ? "A 取当前句开头，B 取当前句结尾" : "按当前播放时间设置"} onClick={() => markAB(lines)}
+      <button className="dock-action ab-loop text-sm leading-none" type="button" disabled={!ready} aria-pressed={ab} title={lines.length ? "A 取当前句开头，B 取当前句结尾" : "按当前播放时间设置"} onClick={() => markAB(lines)}
         aria-label={ab ? "取消 AB 循环" : pointA === null ? "设置 A 点" : "设置 B 点"}>
         <span className={pointA !== null ? "opacity-50" : ""}>A</span>
         <ArrowLeftRight size={15} />
