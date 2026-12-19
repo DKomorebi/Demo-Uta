@@ -64,7 +64,7 @@ function PitchStep({ pitch, direction, ready }: {
 
 export function PracticeControls({ player, lines, children }: PracticeProps & { children: ReactNode }) {
   const { ready, rate, setRate, loop, setLoop, pointA, markAB } = player;
-  const { semitones, resetPitch, loading, error } = player.pitch;
+  const { semitones, resetPitch, error } = player.pitch;
   const ab = loop?.kind === "ab";
   const single = loop?.kind === "line";
 
@@ -87,11 +87,9 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
         <PitchStep pitch={player.pitch} direction={1} ready={ready} />
       </div>
     </div>
-    {/* {(loading || error) && <p role="status" className="text-center text-xs text-white/75">
-      {error || "正在加载变调组件…"}
-    </p>} */}
-    <div className="grid grid-cols-2 gap-2">
-      <button className="dock-action text-xs" type="button" disabled={!ready || !lines.length} aria-pressed={single} onClick={toggleLine} title="单句循环" aria-label="单句循环"><Repeat2 size={18} /></button>
+    {error && <p role="alert" className="text-center text-xs text-white/75">{error}</p>}
+    <div className="loop-actions grid grid-cols-2 gap-2">
+      <button className="dock-action text-xs" type="button" disabled={!ready || !lines.length} aria-pressed={single} onClick={toggleLine} title="单句循环" aria-label="单句循环"><Repeat2 size={18} /><span className="md:hidden">单句</span></button>
       <button className="dock-action text-xs" type="button" disabled={!ready} aria-pressed={ab} title={lines.length ? "A 取当前句开头，B 取当前句结尾" : "按当前播放时间设置"} onClick={() => markAB(lines)}
         aria-label={ab ? "取消 AB 循环" : pointA === null ? "设置 A 点" : "设置 B 点"}>
         <span className={pointA !== null ? "opacity-50" : ""}>A</span>
@@ -99,9 +97,9 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
         <span className={!ab && pointA === null ? "opacity-50" : ""}>B</span>
       </button>
     </div>
-    {(loop || pointA !== null) && <div role="status" className="dock-content flex items-center justify-between text-xs text-white/80">
+    <div className="loop-status">{(loop || pointA !== null) && <div role="status" className="dock-content flex items-center justify-between text-xs text-white/80">
       {loop ? (single ? "单句 " : "AB ") + formatTime(loop.start) + " – " + formatTime(loop.end) : "A " + formatTime(pointA!)}
       <button aria-label="清除循环" className="p-2" onClick={() => setLoop(null)}><X size={16}/></button>
-    </div>}
+    </div>}</div>
   </>;
 }

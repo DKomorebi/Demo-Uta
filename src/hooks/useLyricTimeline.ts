@@ -1,3 +1,4 @@
+import { phoneQuery } from "@/lib/mobile";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import gsap from "gsap";
 import { timedFill, lineIndexAt, type PreparedLyricLine } from "@/lib/lyric-timeline";
@@ -54,20 +55,24 @@ export function useLyricTimeline(
 
     const height = viewport.clientHeight || window.innerHeight * 0.68;
     const center = active.offsetTop + active.offsetHeight / 2;
+    const phone = window.matchMedia(phoneQuery).matches;
     const prev = reelLineRefs.current[index - 1];
-    const next = reelLineRefs.current[index + 1];
+    const rows = reelLineRefs.current;
+    const next = phone ? [rows[index + 3], rows[index + 2], rows[index + 1]].find(row =>
+      row && row.offsetTop + row.offsetHeight - (prev ?? active).offsetTop <= height * .88) ?? rows[index+1] : rows[index+1];
+    const scale = phone ? 1 : neighborScale;
     const edgeInset = height * 0.06;
-    const top = prev ? prev.offsetTop + prev.offsetHeight * (1 - neighborScale) / 2 : active.offsetTop;
+    const top = prev ? prev.offsetTop + prev.offsetHeight * (1 - scale) / 2 : active.offsetTop;
     const bottom = next
-      ? next.offsetTop + next.offsetHeight * (1 + neighborScale) / 2
+      ? next.offsetTop + next.offsetHeight * (1 + scale) / 2
       : active.offsetTop + active.offsetHeight;
     const minY = edgeInset - top;
     const maxY = height - edgeInset - bottom;
-    const desiredY = height * lyricAnchor - center;
+    const desiredY = height * (phone ? .4 : lyricAnchor) - center;
     // 三句放得下时避开遮罩边缘，极长歌词则优先让当前句留在视口内。
     const activeMinY = edgeInset - active.offsetTop;
     const activeMaxY = height - edgeInset - active.offsetTop - active.offsetHeight;
-    const targetY = minY <= maxY
+    const targetY = phone && minY > maxY ? Math.max(activeMinY, Math.min(activeMaxY, desiredY)) : minY <= maxY
       ? Math.min(maxY, Math.max(minY, desiredY))
       : Math.min(Math.max(activeMinY, activeMaxY), Math.max(activeMinY, (minY + maxY) / 2));
 
@@ -92,6 +97,7 @@ export function useLyricTimeline(
         else if (i > nextIdx) resetLineSweep(i, "0%");
       });
 
+      const phone = window.matchMedia(phoneQuery).matches;
       const dur = animate && !reduceMotionRef.current ? 0.66 : 0;
 
       // 若用户正在用滚轮自由浏览其他歌词，不强行抢回滚动位置
@@ -108,7 +114,13 @@ export function useLyricTimeline(
 
         lines.forEach((el, i) => {
           if (!el) return;
-          if (i === nextIdx) {
+          if (phone && i !== nextIdx) {
+            const distance = i - nextIdx;
+            const alpha = distance === -1 ? .39 : [0, .78, .56, .34][distance] ?? 0;
+            if (alpha || (i >= prevIdx - 1 && i <= prevIdx + 3)) {
+              gsap.to(el, { scale: 1, autoAlpha: alpha, duration: dur ? .28 : 0, overwrite: true });
+            } else if (el.style.visibility !== "hidden") gsap.set(el, { autoAlpha: 0, overwrite: true });
+          } else if (i === nextIdx) {
             gsap.to(el, { scale: 1, autoAlpha: 1, duration: dur ? 0.6 : 0, ease: "power3.out", overwrite: "auto" });
           } else if (Math.abs(i - nextIdx) === 1) {
             gsap.to(el, { scale: neighborScale, autoAlpha: 0.6, duration: dur ? 0.62 : 0, ease: "power3.out", overwrite: "auto" });
@@ -155,7 +167,7 @@ export function useLyricTimeline(
   );
 
   const browseBy = useCallback(
-    (deltaY: number) => {
+    (deltaY: number, direct = false) => {
       const reel = lyricsReelRef.current;
       const viewport = lyricsViewportRef.current;
       const lines = reelLineRefs.current;
@@ -170,12 +182,13 @@ export function useLyricTimeline(
       manualBrowseRef.current.active = true;
       if (!wasActive) {
         setIsBrowsingLyrics(true);
+        manualBrowseRef.current.currentY = Number(gsap.getProperty(reel, "y")) || 0;
         // 展开所有歌词以便上下自由浏览
         lines.forEach((el, i) => {
           if (!el) return;
           const isCur = i === activeLyricIdxRef.current;
           gsap.to(el, {
-            scale: isCur ? 1 : 0.84,
+            scale: isCur || direct ? 1 : 0.84,
             autoAlpha: isCur ? 1 : 0.62,
             duration: 0.34,
             ease: "power2.out",
@@ -184,9 +197,9 @@ export function useLyricTimeline(
         });
       }
 
-      const nextY = Math.max(minScrollY, Math.min(maxScrollY, manualBrowseRef.current.currentY - deltaY * 0.92));
+      const nextY = Math.max(minScrollY, Math.min(maxScrollY, manualBrowseRef.current.currentY - deltaY * (direct ? 1 : 0.92)));
       manualBrowseRef.current.currentY = nextY;
-      gsap.to(reel, { y: nextY, duration: 0.28, ease: "power2.out", overwrite: "auto" });
+      gsap.to(reel, { y: nextY, duration: direct ? 0 : 0.28, ease: "power2.out", overwrite: "auto" });
 
       if (manualBrowseRef.current.timer !== null) {
         window.clearTimeout(manualBrowseRef.current.timer);
@@ -282,8 +295,17 @@ export function useLyricTimeline(
     if (!visible || !preparedLyrics.length) return;
     const recenter = () => positionReel(activeLyricIdxRef.current, 0);
     document.fonts.addEventListener("loadingdone", recenter);
-    return () => document.fonts.removeEventListener("loadingdone", recenter);
-  }, [visible, preparedLyrics.length, positionReel]);
+    const media = window.matchMedia(phoneQuery);
+    const refresh = () => scrollReelTo(activeLyricIdxRef.current, false);
+    media.addEventListener("change", refresh);
+    const observer = new ResizeObserver(recenter);
+    if (lyricsViewportRef.current) observer.observe(lyricsViewportRef.current);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", refresh);
+      document.fonts.removeEventListener("loadingdone", recenter);
+    };
+  }, [visible, preparedLyrics.length, positionReel, scrollReelTo]);
   useEffect(() => {
     const browse = manualBrowseRef.current;
     activeLyricIdxRef.current = -1;

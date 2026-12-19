@@ -65,10 +65,12 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
             preparedLyrics.map((line, lineIdx) => {
               const isActive = lineIdx === activeLyricIdx;
               const isNeighbor = activeLyricIdx >= 0 && Math.abs(lineIdx - activeLyricIdx) === 1;
-              const canSeek = isActive || isNeighbor || isBrowsingLyrics;
+              const canSeek = isActive || isNeighbor || isBrowsingLyrics || (lineIdx > activeLyricIdx && lineIdx <= activeLyricIdx + 3);
+              const length = Array.from(line.text).reduce((n, c) => n + (/^[\x00-\x7F]$/.test(c) ? .55 : 1), 0);
               return (
                 <button type="button"
                   key={`${line.time}-${lineIdx}`}
+                  data-length={length > 24 ? "long" : length > 12 ? "medium" : "short"}
                   ref={(el) => {
                     reelLineRefs.current[lineIdx] = el;
                   }}

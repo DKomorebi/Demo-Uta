@@ -174,7 +174,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (!launched) { moveTaskToBack(true); return; }
-        web.evaluateJavascript("(()=>{for(const label of ['关闭音源同步','关闭登录弹窗','关闭详情页','关闭曲库','收起控制面板','关闭结果','返回首页']){" +
+        web.evaluateJavascript("(()=>{for(const label of ['关闭音源同步','关闭登录弹窗','关闭详情页','关闭曲库','收起控制面板','退出搜索','关闭结果','返回首页']){" +
             "const el=document.querySelector('[aria-label=\\\"'+label+'\\\"]');" +
             "if(el&&!el.closest('[aria-hidden=true]')){el.click();return true}}return false})()", v -> {
             if (!"true".equals(v)) moveTaskToBack(true);

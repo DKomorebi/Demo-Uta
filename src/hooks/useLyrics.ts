@@ -1,30 +1,41 @@
 import { useEffect, useMemo, useState } from "react";
 import { prepareLyrics } from "@/lib/lyric-timeline";
+import { reconcileLyrics } from "@/lib/lyric-source";
 import type { LyricLine } from "@/types/music";
 
-export function useLyrics(lyricsId: string) {
+function useSource(id: string) {
   const [loaded, setLoaded] = useState<{ id: string; lines: LyricLine[]; error?: boolean }>();
   useEffect(() => {
-    if (!lyricsId) return;
-    const controller = new AbortController();
     setLoaded(undefined);
-    async function load(): Promise<LyricLine[]> {
-      const response = await fetch("/api/lyrics/" + encodeURIComponent(lyricsId), {
+    if (!id) return;
+    const controller = new AbortController();
+    async function load() {
+      const response = await fetch("/api/lyrics/" + encodeURIComponent(id), {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
       });
       if (!response.ok) throw new Error("歌词请求失败");
-      return (await response.json()).lyrics;
+      const { lyrics } = await response.json();
+      if (!Array.isArray(lyrics)) throw new Error("歌词格式错误");
+      return lyrics as LyricLine[];
     }
     load().then(lines => {
-      if (!controller.signal.aborted) setLoaded({ id: lyricsId, lines });
+      if (!controller.signal.aborted) setLoaded({ id, lines });
     }).catch(() => {
-      if (!controller.signal.aborted) setLoaded({ id: lyricsId, lines: [], error: true });
+      if (!controller.signal.aborted) setLoaded({ id, lines: [], error: true });
     });
     return () => controller.abort();
-  }, [lyricsId]);
+  }, [id]);
+  return loaded?.id === id ? loaded : undefined;
+}
 
-  const lines = loaded?.id === lyricsId ? loaded.lines : undefined;
+export function useLyrics(songId: string, lyricsId: string) {
+  const original = useSource(songId);
+  const alternate = useSource(lyricsId !== songId ? lyricsId : "");
+  const lines = useMemo(() => original && alternate
+    ? reconcileLyrics(original.lines, alternate.lines)
+    : (original ?? alternate)?.lines, [original, alternate]);
   const preparedLyrics = useMemo(() => prepareLyrics(lines ?? []), [lines]);
-  const hint = !lines ? "正在加载歌词…" : loaded?.error ? "歌词暂时无法加载" : "暂无歌词";
+  const pending = !original || (lyricsId !== songId && !alternate);
+  const hint = pending ? "正在加载歌词…" : original.error || alternate?.error ? "歌词暂时无法加载" : "暂无歌词";
   return { preparedLyrics, hint };
 }

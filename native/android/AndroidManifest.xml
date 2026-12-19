@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.anistart.uta" android:versionCode="20007" android:versionName="2.0.7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.anistart.uta" android:versionCode="20008" android:versionName="2.0.8">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <application android:label="Demo-Uta" android:icon="@drawable/icon" android:roundIcon="@drawable/icon"

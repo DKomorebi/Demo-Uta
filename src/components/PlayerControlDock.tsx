@@ -1,5 +1,6 @@
 "use client";
 
+import { phoneQuery } from "@/lib/mobile";
 import { DockSlider } from "./DockSlider";
 import type { PlayerBackground } from "@/hooks/usePlayerBackground";
 import { CoverImage } from "./CoverImage";
@@ -110,6 +111,7 @@ export function PlayerControlDock({
     if (!open) return;
     if (controlsRef.current) controlsRef.current.scrollTop = 0;
     const dismiss = (event: MouseEvent) => {
+      if ((event.target as Element)?.closest?.(".lyrics-reel-mask") && rootRef.current?.querySelector("[data-sheet=practice]") && window.matchMedia(phoneQuery).matches) return;
       if (rootRef.current && !event.composedPath().includes(rootRef.current)) onClose();
     };
     document.addEventListener("click", dismiss);
@@ -150,6 +152,13 @@ export function PlayerControlDock({
   };
 
   const dragStart = useRef(0);
+  const miniStart = useRef(0);
+  const [practice, setPractice] = useState(false);
+  const sheet = subView === "controls" && practice ? "practice" : subView;
+  function addToPlaylist() {
+    if (user) setSubView("playlist");
+    else { onClose(); onOpenLibraryOrAuth(); }
+  }
   function toggleSheet(next: DockSubView) {
     if (open && subView === next) return onClose();
     setSubView(next);
@@ -162,7 +171,7 @@ export function PlayerControlDock({
     <div ref={rootRef} data-stop-stage-click className="dock-root pointer-events-none fixed z-[45] ml-auto shrink-0 cursor-default text-base text-white md:relative">
       {open && <button aria-label="关闭面板" onClick={onClose} className="pointer-events-auto fixed inset-0 bg-black/45 md:hidden" tabIndex={-1} />}
       <div
-        id="player-dock"
+        id="player-dock" data-sheet={sheet}
         role="region"
         aria-label="播放控制面板"
         style={{ background: background === "focus" ? "#252528" : panelBg }}
@@ -177,6 +186,12 @@ export function PlayerControlDock({
           }} onPointerUp={e => { if (e.clientY - dragStart.current > 48) onClose(); }}>
           <span className="h-1 w-10 rounded-full bg-white/35" />
         </button>
+        <div className="sheet-tabs md:hidden">
+          {subView === "controls" ? <>
+            <button aria-pressed={!practice} onClick={() => setPractice(false)}>播放</button>
+            <button aria-pressed={practice} onClick={() => setPractice(true)}>练唱</button>
+          </> : <span>{subView === "queue" ? "播放队列 · " + playlist.length : "添加至歌单"}</span>}
+        </div>
         {coverTrack && (
           <div className="dock-track flex min-w-0 items-center gap-3 pb-1">
             <CoverImage key={coverTrack.id} cover={coverTrack.cover} name={coverTrack.name} alt=""
@@ -219,14 +234,7 @@ export function PlayerControlDock({
           </button>
           <button
             type="button"
-            onClick={() => {
-              if (!user) {
-                onClose();
-                onOpenLibraryOrAuth();
-                return;
-              }
-              setSubView("playlist");
-            }}
+            onClick={addToPlaylist}
             disabled={!currentTrack}
             title="添加至歌单"
             aria-label="添加至歌单" aria-pressed={subView === "playlist"}
@@ -283,6 +291,8 @@ export function PlayerControlDock({
                 <Heart className={`size-[18px] ${isCurrentFavorite ? "fill-current" : ""}`} strokeWidth={1.9} />
               </button>
 
+              <button type="button" aria-label="添加至歌单" disabled={!currentTrack}
+                className="dock-action phone-add" onClick={addToPlaylist}><ListPlus size={19}/></button>
               {currentTrack && !audioUnavailable && /^\d+$/.test(currentTrack.id) ? (
                 <a
                   href={`/api/download/${encodeURIComponent(currentTrack.id)}?name=${encodeURIComponent(
@@ -339,7 +349,7 @@ export function PlayerControlDock({
 
           {/* 子视图 2：内嵌当前播放列表 */}
           {subView === "queue" && (
-            <div className="dock-content subtle-scroll absolute inset-0 flex overscroll-contain flex-col gap-1 overflow-y-auto pr-0.5">
+            <div className="dock-content phone-queue-list subtle-scroll absolute inset-0 flex overscroll-contain flex-col gap-1 overflow-y-auto pr-0.5">
               {playlist.length === 0 ? (
                 <p className="py-8 text-center text-xs text-white/40">播放列表为空</p>
               ) : (
@@ -351,7 +361,7 @@ export function PlayerControlDock({
                       type="button"
                       onClick={() => {
                         onSelectQueueTrack(song, idx);
-                        if (window.matchMedia("(max-width: 767px)").matches) onClose();
+                        if (window.matchMedia(phoneQuery).matches) onClose();
                       }}
                       className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-left transition ${
                         isCur ? "bg-white/[0.15]" : "hover:bg-white/[0.08]"
@@ -435,14 +445,22 @@ export function PlayerControlDock({
       </div>
 
       <nav aria-label="移动播放控制" className="phone-controls pointer-events-auto relative flex items-center justify-between md:hidden">
-        <button aria-label="播放设置" aria-pressed={open && subView === "controls"} onClick={() => toggleSheet("controls")}><SlidersHorizontal size={21}/></button>
+        {coverTrack && <button className="phone-song" aria-label={"打开播放页：" + coverTrack.name}
+          onPointerDown={e => { miniStart.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
+          onPointerUp={e => { if (miniStart.current - e.clientY > 36) { miniStart.current = -1; onClose(); onExpand(); } }}
+          onClick={e => { if (!e.detail || miniStart.current !== -1) { onClose(); onExpand(); } }}>
+          <CoverImage cover={coverTrack.cover} name={coverTrack.name} alt="" className="size-10 shrink-0 rounded-xl object-cover"/>
+          <span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{coverTrack.name}</span>
+            <span className="block truncate text-xs text-white/60">{coverTrack.artists}</span></span>
+        </button>}
+        <button className="phone-settings" aria-label="播放设置" aria-pressed={open && subView === "controls"} onClick={() => toggleSheet("controls")}><SlidersHorizontal size={21}/></button>
         <button aria-label="上一曲" onClick={() => onStep(-1)}><SkipBack size={22} fill="currentColor"/></button>
         <button className="phone-play" disabled={currentTrack ? !player.ready : !playlist.length} aria-label={player.isPlaying ? "暂停" : "播放"}
           onClick={() => currentTrack ? player.togglePlayPause() : onExpand()}>
           {player.isPlaying ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
         </button>
         <button aria-label="下一曲" onClick={() => onStep(1)}><SkipForward size={22} fill="currentColor"/></button>
-        <button aria-label="打开队列" aria-pressed={open && subView === "queue"} onClick={() => toggleSheet("queue")}><ListMusic size={22}/></button>
+        <button className="phone-queue" aria-label="打开队列" aria-pressed={open && subView === "queue"} onClick={() => toggleSheet("queue")}><ListMusic size={22}/></button>
       </nav>
       <div className="hidden justify-end md:flex">
         <button

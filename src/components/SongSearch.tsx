@@ -1,7 +1,8 @@
+import { phoneQuery } from "@/lib/mobile";
 import { CoverImage } from "./CoverImage";
 import { SongSourceIcon } from "./SongSourceIcon";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { ArrowRight, Disc3, History, Plus, Search, X } from "lucide-react";
+import { ChevronLeft, ArrowRight, Disc3, History, Plus, Search, X } from "lucide-react";
 import { formatTime } from "@/lib/client-utils";
 import { addSearchHistory, loadSearchHistory, removeSearchHistory, saveSearchHistory } from "@/lib/search-history";
 import type { AlbumMeta, ArtistMeta, SongMeta } from "@/types/music";
@@ -13,6 +14,8 @@ interface Props {
   heroSearchInputRef: RefObject<HTMLInputElement | null>;
   heroResultsOpen: boolean;
   setHeroResultsOpen: (open: boolean) => void;
+  suggestions: SongMeta[];
+  onHome: boolean;
   hasActivePlayback: boolean;
   updateHeroHoverWallpaper: (cover: string) => void;
   setCatalogTarget: (target: CatalogTarget) => void;
@@ -21,7 +24,7 @@ interface Props {
 }
 
 export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResultsOpen,
-  hasActivePlayback, updateHeroHoverWallpaper, setCatalogTarget, transitionToPlayer, handleEnqueueSong }: Props) {
+  onHome, suggestions, hasActivePlayback, updateHeroHoverWallpaper, setCatalogTarget, transitionToPlayer, handleEnqueueSong }: Props) {
   const [section, setSection] = useState(0);
   const gesture = useRef({ id: -1, x: 0, y: 0, moved: false });
   const wheelUntil = useRef(0);
@@ -36,7 +39,40 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
   const [heroSearching, setHeroSearching] = useState(false);
   const [searchHovered, setSearchHovered] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
-  const searchExpanded = searchHovered || searchFocused || heroQuery.trim().length > 0 || heroResultsOpen;
+  const [pageOpen, setPageOpen] = useState(false);
+  const closeSearch = useCallback(() => {
+    request.current?.abort();
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    setPageOpen(false);
+    setHeroResultsOpen(false);
+    setSearchFocused(false);
+    setSearchHovered(false);
+    setHeroQuery("");
+    heroSearchInputRef.current?.blur();
+  }, [heroSearchInputRef, setHeroResultsOpen]);
+
+  useEffect(() => {
+    if (!onHome && pageOpen) closeSearch();
+  }, [onHome, pageOpen, closeSearch]);
+
+  useEffect(() => {
+    if (!pageOpen) return;
+    const key = "demoUtaSearch";
+    const media = window.matchMedia(phoneQuery);
+    const back = () => closeSearch();
+    if (!window.history.state?.[key]) {
+      window.history.pushState({ ...window.history.state, [key]: true }, "");
+    }
+    window.addEventListener("popstate", back);
+    media.addEventListener("change", back);
+    return () => {
+      window.removeEventListener("popstate", back);
+      media.removeEventListener("change", back);
+      if (window.history.state?.[key]) window.history.back();
+    };
+  }, [pageOpen, closeSearch]);
+
+  const searchExpanded = pageOpen || searchHovered || searchFocused || heroQuery.trim().length > 0 || heroResultsOpen;
   const request = useRef<AbortController | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [searchError, setSearchError] = useState(false);
@@ -90,6 +126,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
       const hit = resultCacheRef.current.get(kw);
       if (hit) {
         request.current?.abort();
+        request.current = null;
         setSearchError(false);
         setLoadMoreError(false);
         setLoadingMore(false);
@@ -169,7 +206,6 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
           cache.set(kw, { items, artists, albums, hasMore });
         }
       }
-      setHeroResultsOpen(true);
     } catch {
       if (controller.signal.aborted) return;
       if (append) {
@@ -210,6 +246,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
       return;
     }
     if (kw === searchedKeyword) return;
+    setSearchedKeyword("");
     request.current?.abort();
     resultsRef.current = [];
     setHeroSearching(true);
@@ -235,14 +272,16 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
     const kw = heroQuery.trim();
     if (!kw) return;
     if (searchTimer.current) clearTimeout(searchTimer.current);
-    if (window.matchMedia("(max-width: 767px)").matches) heroSearchInputRef.current?.blur();
+    if (window.matchMedia(phoneQuery).matches) heroSearchInputRef.current?.blur();
+    if (kw === searchedKeyword && !request.current?.signal.aborted && heroResultsOpen && !searchError) { rememberKeyword(kw); return; }
     void executeSearch(kw, 1, false, true);
   };
 
   const handleHistoryClick = (term: string) => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     setHeroQuery(term);
-    setSearchFocused(true);
+    if (pageOpen) heroSearchInputRef.current?.blur();
+    else setSearchFocused(true);
     void executeSearch(term, 1, false, true);
   };
 
@@ -280,15 +319,19 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
     heroArtists.length,
     heroAlbums.length,
   ][section];
-  const showHistoryPanel = searchFocused && !heroQuery.trim() && !heroResultsOpen && history.length > 0;
+  const showHistoryPanel = (pageOpen || searchFocused) && !heroQuery.trim() && !heroResultsOpen && history.length > 0;
 
   return (
     <div
+      data-search-page={pageOpen}
+      data-stop-stage-click
       className="hero-anim-in relative z-20 flex w-full max-w-[640px] flex-col items-center"
       onMouseEnter={() => setSearchHovered(true)}
       onMouseLeave={() => setSearchHovered(false)}
     >
+      {pageOpen && <button className="search-back md:hidden" aria-label="退出搜索" type="button" onClick={closeSearch}><ChevronLeft size={23}/></button>}
       <form
+        role="search"
         onSubmit={handleHeroSearch}
         onClick={() => {
           if (!searchFocused) heroSearchInputRef.current?.focus();
@@ -310,7 +353,13 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
           type="search"
           placeholder="搜索歌曲、歌手或专辑"
           value={heroQuery}
-          onFocus={() => setSearchFocused(true)}
+          onFocus={() => {
+            setSearchFocused(true);
+            if (window.matchMedia(phoneQuery).matches) setPageOpen(true);
+          }}
+          onKeyDown={e => {
+            if (pageOpen && e.key === "Escape") { e.stopPropagation(); closeSearch(); }
+          }}
           onBlur={() => {
             setSearchFocused(false);
             if (searchedKeyword) rememberKeyword(searchedKeyword);
@@ -351,8 +400,14 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
         </button>
       </form>
 
+      {pageOpen && !heroQuery.trim() && !history.length && (
+        <div className="search-suggestions">
+          {[...new Set(suggestions.map(song => song.artists).filter(Boolean))].slice(0, 6).map(artist =>
+            <button key={artist} onClick={() => handleHistoryClick(artist)}>{artist}</button>)}
+        </div>
+      )}
       {showHistoryPanel && (
-        <div className="thin-glass absolute left-0 right-0 top-[calc(100%+14px)] overflow-hidden rounded-[26px] p-3">
+        <div className="search-history thin-glass absolute left-0 right-0 top-[calc(100%+14px)] overflow-hidden rounded-[26px] p-3">
           <div className="flex items-center justify-between px-2 pb-2">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-white/45">
               <History className="h-3.5 w-3.5" />
@@ -446,9 +501,12 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
           </div>
           <div key={section} style={{ touchAction: "pan-y pinch-zoom" }} className="dock-content subtle-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 pb-1">
             {heroSearching ? (
-              <div className="px-3 py-6 text-center text-sm text-white/55">正在搜索…</div>
+              <div role="status" className="px-3 py-4 text-center text-sm text-white/55">
+                <span className="max-md:sr-only">正在搜索…</span>
+                <div aria-hidden className="search-skeleton md:hidden">{Array.from({length: 5}, (_, i) => <div key={i}/>)}</div>
+              </div>
             ) : searchError || resultCount === 0 ? (
-              <p role="status" className="py-6 text-center text-sm text-white/75">{searchError ? "搜索失败，请重试" : "没有找到匹配的结果"}</p>
+              <p role="status" className="py-6 text-center text-sm text-white/75">{searchError ? <button type="button" className="p-3" onClick={() => void executeSearch(heroQuery, 1, false, false)}>搜索失败，点此重试</button> : "没有找到匹配的结果"}</p>
             ) : (
               <>
                 {/* 优先展示：匹配的歌手与专辑 */}
@@ -463,7 +521,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                             onMouseEnter={() => ar.avatar && updateHeroHoverWallpaper(ar.avatar)}
                             onClick={() => {
                               rememberCurrentSearch();
-                              setHeroResultsOpen(false);
+                              if (!pageOpen) setHeroResultsOpen(false);
                               setCatalogTarget({ type: "artist", id: ar.id, name: ar.name });
                             }}
                             className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
@@ -494,7 +552,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                             onMouseEnter={() => al.cover && updateHeroHoverWallpaper(al.cover)}
                             onClick={() => {
                               rememberCurrentSearch();
-                              setHeroResultsOpen(false);
+                              if (!pageOpen) setHeroResultsOpen(false);
                               setCatalogTarget({ type: "album", id: al.id, name: al.name });
                             }}
                             className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
@@ -527,7 +585,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                     <div
                       key={item.id}
                       onMouseEnter={() => item.cover && updateHeroHoverWallpaper(item.cover)}
-                      className="group flex w-full items-center gap-2 rounded-2xl px-2 py-1.5 text-white/90 transition hover:bg-white/10 hover:text-white"
+                      className="search-song group flex w-full items-center gap-2 rounded-2xl px-2 py-1.5 text-white/90 transition hover:bg-white/10 hover:text-white"
                     >
                       <button
                         type="button"
@@ -551,7 +609,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                             </span>
                           </div>
                           <div className="truncate text-xs text-white/60">
-                            {item.artists}
+                            {item.artists}{item.album && item.album !== item.name && <span className="md:hidden"> · {item.album}</span>}
                           </div>
                         </div>
                       </button>
@@ -561,7 +619,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                           rememberCurrentSearch();
                           handleEnqueueSong(item);
                         }}
-                        title="加入播放列表"
+                        title="加入播放列表" aria-label={`加入播放列表：${item.name}`}
                         className="rounded-full p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/15 hover:text-white"
                       >
                         <Plus className="h-3.5 w-3.5" />

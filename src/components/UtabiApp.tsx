@@ -1,5 +1,6 @@
 "use client";
 
+import { phoneQuery } from "@/lib/mobile";
 import { CoverImage } from "./CoverImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
@@ -87,7 +88,7 @@ export function UtabiApp() {
   const reduceMotionRef = useRef(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
-  const miniPlayerStart = useRef(0);
+
   const lyricTouch = useRef<number | null>(null);
   const swipe = useRef({ id: -1, x: 0, y: 0, axis: "", dragged: false });
   const playerSwipe = useRef({
@@ -271,7 +272,7 @@ export function UtabiApp() {
   const volumeRef = useRef(volume);
   useEffect(() => { volumeRef.current = volume; }, [volume]);
   const audioUnavailable = Boolean(audioUnavailableMsg);
-  const lyrics = useLyrics(player.lyricsId);
+  const lyrics = useLyrics(player.currentTrack?.id ?? "", player.lyricsId);
   const { preparedLyrics } = lyrics;
   const isCurrentFavorite = currentTrack ? favoriteIds.has(currentTrack.id) : false;
   const hasActivePlayback = Boolean(currentTrack && !audioUnavailable);
@@ -328,7 +329,7 @@ export function UtabiApp() {
       const previousLeadId = lastHeroLeadId.current;
       lastHeroLeadId.current = heroLeadId;
       if (!previousLeadId || previousLeadId === heroLeadId) return;
-      if (window.matchMedia("(max-width: 767px)").matches || !heroCarouselRef.current || reduceMotionRef.current) return;
+      if (window.matchMedia(phoneQuery).matches || !heroCarouselRef.current || reduceMotionRef.current) return;
       const cards = Array.from(heroCarouselRef.current.children) as HTMLElement[];
       if (!cards.length) return;
       gsap.fromTo(
@@ -586,7 +587,8 @@ export function UtabiApp() {
       swipe.current = { id: -1, x: e.clientX, y: e.clientY, axis: "", dragged: false };
       if (transitioningRef.current || dockOpen || drawerOpen || authModalOpen || syncModalOpen || catalogTarget ||
         heroResultsOpen ||
-        (e.target as Element).closest("[data-stop-stage-click],input,textarea")) return;
+        (e.target as Element).closest("[data-stop-stage-click],input,textarea") ||
+        (window.matchMedia(phoneQuery).matches && (e.target as Element).closest(".phone-picks [role=group]"))) return;
       swipe.current.id = e.pointerId;
     },
     onPointerMove(e: React.PointerEvent<HTMLElement>) {
@@ -689,7 +691,9 @@ export function UtabiApp() {
     return () => window.clearTimeout(timer);
   }, [view, isPlaying, dockOpen, drawerOpen, authModalOpen, syncModalOpen, catalogTarget, uiRevealKey]);
 
-  const playerGestureBlocked = () => transitioningRef.current || dockOpen || drawerOpen ||
+  const practicing = () => dockOpen && window.matchMedia(phoneQuery).matches &&
+    document.getElementById("player-dock")?.dataset.sheet === "practice";
+  const playerGestureBlocked = () => transitioningRef.current || (dockOpen && !practicing()) || drawerOpen ||
     authModalOpen || syncModalOpen || Boolean(catalogTarget);
 
   const clearLongPress = useCallback(() => {
@@ -710,7 +714,7 @@ export function UtabiApp() {
     setVolumeRing(r => r.phase === "idle" ? r : { ...r, phase: "idle" });
   }, []);
 
-  // 播放页手势：整行横滑切歌；歌词文字只负责点击跳转；歌词空白竖直浏览、点击暂停、长按 2 秒后竖直调音量。
+  // 横滑切歌，竖滑浏览歌词。空白处轻触暂停，长按后竖滑调节音量。
   const playerGestures = {
     onPointerDown(e: React.PointerEvent<HTMLElement>) {
       if (!e.isPrimary || e.button !== 0) return;
@@ -731,8 +735,8 @@ export function UtabiApp() {
       const zone = playerZoneAt(e.clientX, e.clientY, getLyricTextRects());
       state.id = e.pointerId;
       state.zone = zone;
+      lyricTouch.current = preparedLyrics.length ? e.clientY : null;
       if (zone === "control") {
-        lyricTouch.current = preparedLyrics.length ? e.clientY : null;
         const pointerId = e.pointerId;
         longPressTarget.current = e.currentTarget;
         // 先等待短暂延迟，避免轻点和暂停反馈重叠。
@@ -778,8 +782,8 @@ export function UtabiApp() {
         setVolumeRing(r => r.phase === "armed" || r.phase === "volume" ? { ...r, phase: "volume", volume: next } : r);
         return;
       }
-      if (state.zone === "control" && lyricTouch.current !== null) {
-        timeline.browseBy(lyricTouch.current - e.clientY);
+      if (lyricTouch.current !== null) {
+        timeline.browseBy(lyricTouch.current - e.clientY, true);
         lyricTouch.current = e.clientY;
       }
     },
@@ -827,7 +831,7 @@ export function UtabiApp() {
   const handlePlayerClick = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("[data-stop-stage-click]")) return;
-    if (dockOpen) setDockOpen(false);
+    if (dockOpen && !practicing()) setDockOpen(false);
   };
 
   const handleTopCenterClick = () => {
@@ -1059,7 +1063,7 @@ export function UtabiApp() {
       >
         {account}
         <h1 className="phone-title md:hidden">Demo-Uta</h1>
-        <SongSearch heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
+        <SongSearch suggestions={displayHeroSongs} onHome={view === "hero"} heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
           setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback}
           updateHeroHoverWallpaper={updateHeroHoverWallpaper} setCatalogTarget={setCatalogTarget}
           transitionToPlayer={transitionToPlayer} handleEnqueueSong={handleEnqueueSong}
@@ -1185,6 +1189,7 @@ export function UtabiApp() {
 
       {/* 未选歌时保留控制入口，隐藏空时间和进度条。 */}
       <footer
+        data-view={view}
         data-stop-stage-click
         className="progress-footer pointer-events-none fixed inset-x-0 bottom-0 z-[35] flex flex-col gap-3 px-6 pb-6 pt-2 md:px-16 md:pb-8"
       >
@@ -1192,19 +1197,7 @@ export function UtabiApp() {
           <span hidden={!showProgress} className="min-w-0 flex-1 truncate tracking-[0.04em] max-md:hidden">
             {view === "hero" && currentTrack ? `${currentTrack.name} · ${currentTrack.artists}` : statusHint}
           </span>
-          <button hidden={!showProgress} className="pointer-events-auto flex min-w-0 flex-1 touch-none items-center gap-2 py-1 text-left text-xs text-white/85 md:hidden"
-            onPointerDown={e => {
-              miniPlayerStart.current = e.clientY;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }}
-            onPointerUp={e => {
-              if (currentTrack && miniPlayerStart.current - e.clientY > 36) showPlayer(currentTrack);
-            }}
-            disabled={view !== "hero" || !currentTrack}
-            onClick={() => currentTrack && showPlayer(currentTrack)}>
-            {view === "hero" && currentTrack && <CoverImage cover={currentTrack.cover} name={currentTrack.name} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />}
-            <span className="line-clamp-2 text-left">{view === "hero" && currentTrack ? currentTrack.name + " · " + currentTrack.artists : statusHint}</span>
-          </button>
+          <span hidden={!showProgress} className="min-w-0 flex-1 truncate text-left text-xs text-white/80 md:hidden">{statusHint}</span>
           <span hidden={!showProgress} ref={clockRef} className="shrink-0 tracking-[0.04em] tabular-nums">
             0:00 / 0:00
           </span>
