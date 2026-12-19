@@ -121,14 +121,22 @@ function lyricLanguage(text: string, isJapanese: (text: string) => boolean): Lyr
 
 export async function buildLyrics(lrc: string, yrc = "", translation = ""): Promise<LyricLine[]> {
   const timed = parseYrc(yrc);
-  let rows: YrcLine[] | Array<{ time: number; text: string }>;
+  let rows: Array<YrcLine | Pick<LyricLine, "time" | "text" | "vocalEnd" | "untimed">>;
   if (timed.length >= 3 || (timed.length && !lrc.trim())) {
     rows = timed;
   } else {
     const entries = parseLrc(lrc);
-    rows = entries.length
-      ? entries.filter(([, text]) => text).map(([time, text]) => ({ time, text }))
-      : lrc.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map((text, i) => ({ time: i * 4, text }));
+    if (entries.length) {
+      rows = entries.flatMap(([time, text], index) => {
+        if (!text) return [];
+        const next = entries[index + 1];
+        const vocalEnd = next && !next[1] && next[0] > time ? next[0] : undefined;
+        return [{ time, text, vocalEnd }];
+      });
+    } else {
+      rows = lrc.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+        .map((text, i) => ({ time: i * 4, text, untimed: true }));
+    }
   }
 
   const translations = parseLrc(translation).filter(([, text]) => text && text !== "//");
@@ -156,6 +164,8 @@ export async function buildLyrics(lrc: string, yrc = "", translation = ""): Prom
       ? match[1] : "";
     return {
       time, duration: "duration" in row ? row.duration : undefined, text, tokens, trans, isMeta,
+      vocalEnd: "vocalEnd" in row ? row.vocalEnd : undefined,
+      untimed: "untimed" in row ? row.untimed : undefined,
       language: isMeta ? undefined : lyricLanguage(row.text, shouldAnnotate),
       translationLanguage: lyricLanguage(trans, isJapaneseTranslation),
     };

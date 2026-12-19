@@ -1,10 +1,25 @@
 import { useCallback, useRef, useState } from "react";
+import { inVocalWindow, vocalWindows, type PreparedLyricLine } from "@/lib/lyric-timeline";
 
 export function useVocalReduction() {
   const [level, setLevel] = useState(1);
   const [available, setAvailable] = useState(false);
   const previous = useRef(0);
   const processor = useRef<AudioWorkletNode | null>(null);
+  const windows = useRef<ReturnType<typeof vocalWindows>>([]);
+  const singing = useRef(true);
+
+  const syncPosition = useCallback((seconds: number) => {
+    const active = inVocalWindow(windows.current, seconds);
+    if (singing.current === active) return;
+    singing.current = active;
+    processor.current?.port.postMessage({ singing: active });
+  }, []);
+
+  const setVocalLines = useCallback((lines: PreparedLyricLine[], seconds: number) => {
+    windows.current = vocalWindows(lines);
+    syncPosition(seconds);
+  }, [syncPosition]);
 
   const connect = useCallback(async (source: MediaElementAudioSourceNode, output: AudioNode) => {
     const ctx = source.context;
@@ -13,6 +28,7 @@ export function useVocalReduction() {
       await ctx.audioWorklet.addModule("/vocal-reduction.js");
       if (ctx.state === "closed") return;
       const node = new AudioWorkletNode(ctx, "vocal-reduction", { outputChannelCount: [2] });
+      node.port.postMessage({ singing: singing.current });
       node.onprocessorerror = () => {
         source.connect(output);
         source.disconnect(node);
@@ -43,5 +59,5 @@ export function useVocalReduction() {
     change(level < 1 ? 1 : previous.current);
   }
 
-  return { connect, available, level, change, toggle };
+  return { connect, available, level, change, toggle, setVocalLines, syncPosition };
 }

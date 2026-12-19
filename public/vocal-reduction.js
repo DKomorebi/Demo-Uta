@@ -79,9 +79,16 @@ class VocalReduction extends AudioWorkletProcessor {
     this.filled = 0;
     this.target = 0;
     this.strength = 0;
+    this.singing = true;
+    this.vocalGain = 1;
     this.mix = 0;
     // 让滑块中段有更明显的响度变化，保留量 50% 对应约 -9.6 dB。
     this.port.onmessage = event => {
+      if (typeof event.data === "object") {
+        this.singing = event.data.singing;
+        if (!this.mix) this.vocalGain = this.singing ? 1 : 0;
+        return;
+      }
       const level = 1 - event.data;
       this.target = 1 - level ** 1.6;
       // 25% 以下连续放开保护，0% 完整沿用强消除掩码。
@@ -242,13 +249,18 @@ class VocalReduction extends AudioWorkletProcessor {
 
     // 等延迟线填满后再淡入，避免启用时出现一帧静音。
     const fadeStep = 1 / (sampleRate * 0.012);
+    // 间奏只淡出扣除量，保持延迟线运行，避免乐器和节拍跳变。
+    const vocalStep = 1 / (sampleRate * (this.singing ? 0.16 : 0.28));
     for (let i = 0; i < left.length; i++) {
       const pos = this.position;
       if (this.filled === size) {
         this.mix = this.target ? Math.min(1, this.mix + fadeStep) : Math.max(0, this.mix - fadeStep);
       }
       this.strength += (this.target - this.strength) * fadeStep;
-      const cut = this.removal[pos] * this.strength;
+      this.vocalGain = this.singing
+        ? Math.min(1, this.vocalGain + vocalStep)
+        : Math.max(0, this.vocalGain - vocalStep);
+      const cut = this.removal[pos] * this.strength * this.vocalGain;
       output[0][i] = left[i] + this.mix * (this.left[pos] - cut - left[i]);
       output[1][i] = right[i] + this.mix * (this.right[pos] - cut - right[i]);
       this.removal[pos] = 0;

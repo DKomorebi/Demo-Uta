@@ -131,6 +131,30 @@ export function prepareLyrics(rawLyrics: LyricLine[]): PreparedLyricLine[] {
   return prepared;
 }
 
+export function vocalWindows(lines: PreparedLyricLine[]) {
+  const windows: Array<{ time: number; end: number }> = [];
+  const vocals = lines.filter(line => !line.isMeta && !line.untimed && line.text.trim());
+  if (vocals.length < 2) return windows;
+  for (const line of vocals) {
+    // 无明确结束标记时给拖长音留余量，只在较长的空档恢复伴奏。
+    const end = line.vocalEnd ?? line.time + (line.duration && line.duration > 0
+      ? line.duration : Math.max(2, line.sweepSeconds + 1.2));
+    const previous = windows.at(-1);
+    if (previous && line.time - previous.end < 3) {
+      previous.end = Math.max(previous.end, end);
+    } else {
+      windows.push({ time: line.time, end });
+    }
+  }
+  return windows;
+}
+
+export function inVocalWindow(windows: ReturnType<typeof vocalWindows>, seconds: number) {
+  if (!windows.length) return true;
+  const window = windows[lineIndexAt(windows, seconds + 0.45)];
+  return seconds >= window.time - 0.45 && seconds <= window.end + 0.12;
+}
+
 export function timedFill(sec: number, start: number, end: number, beats?: LyricToken["beats"]) {
   const fraction = (s: number, e: number) => Math.min(1, Math.max(0, (sec - s) / Math.max(0.04, e - s)));
   if (!beats?.length) return fraction(start, end);

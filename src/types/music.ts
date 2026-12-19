@@ -73,6 +73,9 @@ export type LyricLanguage = "ja" | "ko" | "zh" | "und-Latn";
 
 export interface LyricLine {
   time: number;
+  /** LRC 空行标出的演唱结束时间，仅用于伴奏保护。 */
+  vocalEnd?: number;
+  untimed?: boolean;
   duration?: number;
   text: string;
   isMeta: boolean;

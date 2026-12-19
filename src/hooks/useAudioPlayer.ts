@@ -38,7 +38,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const freqDataRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const pitchInputRef = useRef<AudioNode | null>(null);
   const vocalReduction = useVocalReduction();
-  const { connect: connectVocalReduction } = vocalReduction;
+  const { connect: connectVocalReduction, syncPosition } = vocalReduction;
   const pitch = usePitchShift(pitchInputRef, analyserRef);
   const { resetPitch } = pitch;
   // Web Audio 频谱分析
@@ -148,13 +148,14 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     audio.currentTime = sec;
   }, [setLoop]);
 
-  const checkLoop = useCallback(() => {
+  const syncPlayback = useCallback(() => {
     const audio = audioRef.current;
     const range = loopRef.current;
     if (range && audio && !audio.paused && !isDraggingRef.current && audio.currentTime >= range.end) {
       audio.currentTime = range.start;
     }
-  }, []);
+    if (audio) syncPosition(audio.currentTime);
+  }, [syncPosition]);
 
   const loadTrackAndPlay = useCallback(async (song: SongMeta) => {
     const audio = audioRef.current;
@@ -278,7 +279,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     if (!isPlaying) return;
     let frame: number;
     const update = () => {
-      checkLoop();
+      syncPlayback();
       if (analyserRef.current && freqDataRef.current) {
         const analyser = analyserRef.current;
         const data = freqDataRef.current;
@@ -302,12 +303,13 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [isPlaying, checkLoop]);
+  }, [isPlaying, syncPlayback]);
 
   const audioEvents = {
     onPlaying() {
       const audio = audioRef.current;
       if (!audio || audio.paused || audio.currentSrc !== audio.src) return;
+      syncPosition(audio.currentTime);
       setIsPlaying(true);
       retrySource.current = null;
       // 收到 playing 事件后才写入历史，避免记录加载失败的歌曲。
@@ -317,7 +319,8 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       }
     },
     onPause() { setIsPlaying(false); },
-    onTimeUpdate: checkLoop,
+    onTimeUpdate: syncPlayback,
+    onSeeked: () => syncPosition(audioRef.current?.currentTime ?? 0),
     onLoadedMetadata() {
       const d = audioRef.current?.duration;
       if (d && Number.isFinite(d)) durationRef.current = d;
