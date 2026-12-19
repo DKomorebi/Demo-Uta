@@ -1,7 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import type { ButtonHTMLAttributes, RefObject } from "react";
-import { HomeActions } from "./HomeActions";
-import type { SongMeta, UserProfile } from "@/types/music";
+import type { SongMeta } from "@/types/music";
 
 type CenterHandlers = Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -15,8 +14,6 @@ interface Props {
   onBack: () => void;
   onArtist: (id: string, name: string) => void;
   onAlbum: (id: string, name: string) => void;
-  user: UserProfile | null;
-  onAccount: () => void;
   centerHandlers: CenterHandlers;
 }
 
@@ -27,15 +24,13 @@ export function PlayerTopBar({
   onBack,
   onArtist,
   onAlbum,
-  user,
-  onAccount,
   centerHandlers,
 }: Props) {
   const hidden = !visible;
   return (
     <div
       data-stop-stage-click
-      className="player-top-bar relative z-20 flex items-center justify-between gap-3"
+      className="player-top-bar relative z-20 flex items-center"
     >
       <button
         type="button"
@@ -87,12 +82,6 @@ export function PlayerTopBar({
         </header>
       </div>
 
-      <div
-        className={`player-top-ui pointer-events-none relative z-10 flex shrink-0 items-center justify-end ${hidden ? "is-ui-hidden" : ""}`}
-        inert={hidden}
-      >
-        <HomeActions user={user} onAccount={onAccount} inline />
-      </div>
     </div>
   );
 }

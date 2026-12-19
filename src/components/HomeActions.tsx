@@ -1,19 +1,16 @@
 import { User } from "lucide-react";
 import type { UserProfile } from "@/types/music";
 
-export function HomeActions({ user, onAccount, inline }: {
+export function HomeActions({ user, onAccount, visible }: {
   user: UserProfile | null;
   onAccount: () => void;
-  inline?: boolean;
+  visible: boolean;
 }) {
   return (
     <div
       data-stop-stage-click
-      className={
-        inline
-          ? "account-action pointer-events-auto"
-          : "account-action fixed right-6 top-6 z-20 md:right-12 md:top-9"
-      }
+      inert={!visible}
+      className={`account-action player-top-ui fixed right-12 top-9 z-20 ${visible ? "" : "is-ui-hidden"}`}
     >
       <button
         type="button"

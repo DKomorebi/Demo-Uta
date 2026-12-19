@@ -672,8 +672,9 @@ nextjs-portal,
   outline-offset: 2px;
   border-radius: 16px;
 }
-.player-top-bar .account-action {
-  position: static;
+/* 为独立定位的账号按钮保留原来的 40px 点击区和 12px 间距。 */
+.player-top-bar {
+  padding-right: 52px;
 }
 .slider-mark {
   position: absolute;
@@ -760,7 +761,8 @@ nextjs-portal,
     padding:0; gap:0; touch-action:auto !important;
     background:linear-gradient(155deg,#182234f7,#0d111dfc 74%);
   }
-  [aria-label="选歌首页"]:has([data-search-page=true]) :is(.account-action,.phone-title,.phone-picks) { display:none }
+  [data-player-background]:has([data-search-page=true]) > .account-action,
+  [aria-label="选歌首页"]:has([data-search-page=true]) :is(.phone-title,.phone-picks) { display:none }
   [data-search-page=true] {
     flex:1; min-height:0; max-width:none;
     padding:calc(14px + env(safe-area-inset-top)) 14px calc(var(--phone-bottom) + 42px);
@@ -871,7 +873,7 @@ nextjs-portal,
   .phone-controls .phone-song > span { display:flex; gap:10px; align-items:center }
   :root { --phone-bottom:56px }
   [aria-label="沉浸播放舞台"] { padding:8px 22px 90px; flex-direction:row; gap:10px }
-  .player-top-bar { width:34%; align-self:center }
+  .player-top-bar { width:34%; align-self:center; padding-right:0 }
   .lyrics-reel-mask { height:100% }
   .reel-line.is-active > .lyric-text:first-child { font-size:21px }
   .reel-line > .lyric-text:first-child { font-size:16px }
@@ -879,7 +881,7 @@ nextjs-portal,
   .lyrics-reel-mask .lyrics-reel { gap:12px }
   .dock-root .player-dock { max-height:calc(100dvh - 60px); width: min(45vw,390px); margin-left:auto }
   body:has([data-sheet=practice][aria-hidden=false]) [aria-label="沉浸播放舞台"] { padding:8px min(46vw,400px) 80px 14px }
-  body:has([data-sheet=practice][aria-hidden=false]) .player-top-bar { display:none }
+  body:has([data-sheet=practice][aria-hidden=false]) :is(.player-top-bar,.account-action) { display:none }
   .player-dock .dock-controls { gap:3px }
   .dock-root .player-dock { padding-bottom:4px }
   .player-dock > button[aria-label="收起面板"] { height:20px }

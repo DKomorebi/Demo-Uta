@@ -619,7 +619,6 @@ export function UtabiApp() {
     if (!user) setAuthModalOpen(true);
     else { setDrawerTab("favorites"); setDrawerOpen(true); }
   }, [user]);
-  const account = <HomeActions user={user} onAccount={handleAccount} />;
 
   // 首页手势超过阈值后锁定方向，避免把滑动识别为点击。
   const stageGestures = {
@@ -1095,6 +1094,8 @@ export function UtabiApp() {
         <img ref={flipGhostImgRef} alt="" className="h-full w-full object-cover block" />
       </div>
 
+      <HomeActions user={user} onAccount={handleAccount} visible={view === "hero" || uiVisible} />
+
       {/* 选歌首页 */}
       <section
         ref={heroStageRef}
@@ -1105,7 +1106,6 @@ export function UtabiApp() {
         className="fixed inset-0 z-10 flex flex-col items-center justify-between px-5 pb-[14vh] pt-[24vh] md:px-14"
         aria-label="选歌首页"
       >
-        {account}
         <h1 className="phone-title md:hidden">Demo-Uta</h1>
         <SongSearch suggestions={displayHeroSongs} onHome={view === "hero"} heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
           setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback}
@@ -1201,8 +1201,6 @@ export function UtabiApp() {
           onBack={() => transitionBackToHero()}
           onArtist={(id, name) => setCatalogTarget({ type: "artist", id, name })}
           onAlbum={(id, name) => setCatalogTarget({ type: "album", id, name })}
-          user={user}
-          onAccount={handleAccount}
           centerHandlers={topCenterHandlers}
         />
 
