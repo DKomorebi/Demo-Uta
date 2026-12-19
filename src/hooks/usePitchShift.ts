@@ -79,7 +79,7 @@ export function usePitchShift(
       processor.current = node;
       node.onprocessorerror = fallback;
       const [, latency] = await Promise.all([
-        node.schedule({ active: true, semitones, formantCompensation: true }),
+        node.schedule({ active: true, semitones, formantCompensation: false }),
         node.latency(),
       ]);
       if (cancelled) return;
