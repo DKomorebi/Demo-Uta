@@ -675,13 +675,6 @@ nextjs-portal,
 .player-top-bar .account-action {
   position: static;
 }
-@keyframes volume-hold-fill {
-  from { stroke-dashoffset: var(--ring-circumference, 194.779); color: #ff5a5f; }
-  to { stroke-dashoffset: 0; color: #4ade80; }
-}
-.volume-hold-progress {
-  animation: volume-hold-fill var(--volume-hold-duration, 1000ms) linear forwards;
-}
 .slider-mark {
   position: absolute;
   top: 0;

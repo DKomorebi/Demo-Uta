@@ -35,7 +35,7 @@ import type {
 import { HomeActions } from "./HomeActions";
 import { SongSearch } from "./SongSearch";
 import { LyricsView } from "./LyricsView";
-import { useAudioPlayer } from "@/hooks/useAudioPlayer";
+import { DEFAULT_VOLUME, useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useLibrary } from "@/hooks/useLibrary";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useLyricTimeline } from "@/hooks/useLyricTimeline";
@@ -93,7 +93,7 @@ export function UtabiApp() {
   const swipe = useRef({ id: -1, x: 0, y: 0, axis: "", dragged: false });
   const playerSwipe = useRef({
     id: -1, x: 0, y: 0, axis: "" as "" | "x" | "y", dragged: false,
-    zone: "none" as PlayerGestureZone, startVolume: 1, lastVolume: 1, armed: false,
+    zone: "none" as PlayerGestureZone, startVolume: DEFAULT_VOLUME, lastVolume: DEFAULT_VOLUME, armed: false,
   });
   const longPressTimer = useRef<number | null>(null);
   const holdDelayTimer = useRef<number | null>(null);
@@ -102,7 +102,7 @@ export function UtabiApp() {
   const [uiVisible, setUiVisible] = useState(true);
   const [uiRevealKey, setUiRevealKey] = useState(0);
   const [volumeRing, setVolumeRing] = useState<{ phase: VolumeRingPhase; volume: number; key: number }>({
-    phase: "idle", volume: 1, key: 0,
+    phase: "idle", volume: DEFAULT_VOLUME, key: 0,
   });
 
   // 首页歌曲与搜索状态

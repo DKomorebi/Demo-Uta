@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronsUpDown, Pointer, Volume1, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { LONG_PRESS_MS } from "@/lib/player-gestures";
 
@@ -18,7 +18,8 @@ const RADIUS = 31;
 const STROKE = 4;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-const HOLD_COLOR = "#ffd98a";
+const HOLD_START = "#ff5a5f";
+const HOLD_END = "#4ade80";
 const VOLUME_COLOR = "#7fd7ff";
 
 export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
@@ -31,55 +32,69 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
   const reduceMotion = typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    gsap.killTweensOf(el);
-    if (active) {
-      if (reduceMotion) {
-        gsap.set(el, { scale: 1, autoAlpha: 0.96 });
-        return;
-      }
-      gsap.fromTo(
-        el,
-        { scale: 0.78, autoAlpha: 0 },
-        { scale: 1, autoAlpha: 0.96, duration: 0.16, ease: "power2.out" }
-      );
-    } else if (reduceMotion) {
-      gsap.set(el, { scale: 1, autoAlpha: 0, visibility: "hidden" });
-    } else {
-      gsap.to(el, { scale: 1.16, autoAlpha: 0, duration: 0.34, delay: 0.14, ease: "power2.in" });
-    }
-  }, [active, reduceMotion]);
-
-  useEffect(() => {
-    if (rootRef.current) gsap.set(rootRef.current, { scale: 1, autoAlpha: 0, visibility: "hidden" });
-  }, []);
+  const progressRef = useRef<SVGCircleElement>(null);
+  const pointerRef = useRef<HTMLDivElement>(null);
+  const iconRef = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLSpanElement>(null);
   const pct = Math.round(Math.min(1, Math.max(0, shownVolume)) * 100);
-  const VolumeIcon = shownVolume === 0 ? VolumeX : pct < 50 ? Volume1 : Volume2;
-  const isHolding = shownPhase === "holding";
-  const isVolume = shownPhase === "volume" || shownPhase === "armed";
-  const color = isVolume ? VOLUME_COLOR : HOLD_COLOR;
-  const Icon = isHolding ? Pointer : shownPhase === "armed" ? ChevronsUpDown : VolumeIcon;
+  const VolumeIcon = pct === 0 ? VolumeX : pct < 50 ? Volume1 : Volume2;
+  const Icon = shownPhase === "armed" ? ChevronsUpDown : VolumeIcon;
+  const holding = phase === "holding";
 
-  const offset = isVolume ? CIRCUMFERENCE * (1 - pct / 100) : CIRCUMFERENCE;
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const ring = progressRef.current;
+    const pointer = pointerRef.current;
+    const icon = iconRef.current;
+    const label = labelRef.current;
+    if (!root || !ring || !pointer || !icon || !label) return;
+    if (!active && lastActiveRef.current.phase === "idle") return;
+
+    const animation = gsap.timeline();
+    if (!active) {
+      animation.to(root, { scale: 1.16, autoAlpha: 0, duration: .34, delay: .14, ease: "power2.in" });
+    } else if (holding) {
+      animation.set(pointer, { scale: 1, opacity: 1 })
+        .set([icon, label], { opacity: 0 })
+        .fromTo(root, { scale: .78, autoAlpha: 0 },
+          { scale: 1, autoAlpha: .96, duration: .16, ease: "power2.out" }, 0)
+        .fromTo(ring, { color: HOLD_START, strokeDashoffset: CIRCUMFERENCE },
+          { color: HOLD_END, strokeDashoffset: 0, autoRound: false, duration: LONG_PRESS_MS / 1000, ease: "none" }, 0);
+    } else {
+      animation.to(root, { scale: 1.04, duration: .13, repeat: 1, yoyo: true, ease: "sine.inOut" })
+        .to(ring, { color: VOLUME_COLOR, duration: .28 }, 0)
+        .to(pointer, { opacity: 0, scale: .75, duration: .12 }, 0)
+        .fromTo(icon, { opacity: 0, scale: .8 }, { opacity: 1, scale: 1, duration: .18 }, .08)
+        .fromTo(label, { opacity: 0, y: 3 }, { opacity: 1, y: 0, duration: .2 }, .12);
+    }
+    if (reduceMotion) animation.progress(1);
+    return () => { animation.kill(); };
+  }, [active, holding, holdKey, reduceMotion]);
+
+  // 拖动只接管环长，不重播图标和颜色的过渡。
+  useLayoutEffect(() => {
+    if (phase !== "armed" && phase !== "volume") return;
+    const tween = gsap.to(progressRef.current, {
+      autoRound: false,
+      strokeDashoffset: CIRCUMFERENCE * (1 - pct / 100),
+      duration: reduceMotion ? 0 : phase === "armed" ? .32 : .08,
+      ease: phase === "armed" ? "power2.out" : "none",
+    });
+    return () => { tween.kill(); };
+  }, [phase, pct, reduceMotion]);
 
   return (
     <div
       ref={rootRef}
       data-stop-stage-click
       aria-hidden="true"
-      className="thin-glass pointer-events-none fixed left-1/2 top-1/2 z-[65] grid h-[74px] w-[74px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-white"
+      className="thin-glass pointer-events-none fixed left-1/2 top-1/2 z-[65] grid h-[74px] w-[74px] -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden rounded-full invisible opacity-0 text-white"
     >
       <svg
         width={RING_SIZE}
         height={RING_SIZE}
         viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
-        className="absolute -rotate-90"
-        style={{
-          "--ring-circumference": CIRCUMFERENCE,
-          "--volume-hold-duration": `${LONG_PRESS_MS}ms`,
-        } as CSSProperties}
+        className="absolute -rotate-90 overflow-visible"
       >
         <circle
           cx={RING_SIZE / 2}
@@ -90,28 +105,26 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
           strokeWidth={STROKE}
         />
         <circle
-          key={`${isVolume ? "volume" : "hold"}-${holdKey}`}
+          ref={progressRef}
           cx={RING_SIZE / 2}
           cy={RING_SIZE / 2}
           r={RADIUS}
           fill="none"
-          stroke={isHolding ? "currentColor" : color}
+          stroke="currentColor"
           strokeWidth={STROKE}
-          strokeLinecap="round"
+          strokeLinecap={shownPhase !== "holding" && pct === 0 ? "butt" : "round"}
           strokeDasharray={CIRCUMFERENCE}
-          strokeDashoffset={offset}
-          className={isHolding ? "volume-hold-progress" : undefined}
-          style={{
-            filter: `drop-shadow(0 0 6px ${isHolding ? "currentColor" : color})`,
-            transition: shownPhase === "volume" ? "stroke-dashoffset 80ms linear" : undefined,
-          }}
+          style={{ filter: "drop-shadow(0 0 3px currentColor)" }}
         />
       </svg>
+      <div ref={pointerRef} className="absolute">
+        <Pointer className="h-5 w-5" strokeWidth={1.8} />
+      </div>
       <div className="relative flex flex-col items-center justify-center leading-none">
-        <Icon className="h-5 w-5" strokeWidth={1.8} />
-        {isVolume && (
-          <span className="mt-0.5 text-[10px] font-bold tabular-nums">{pct}%</span>
-        )}
+        <div ref={iconRef}>
+          <Icon className="h-5 w-5" strokeWidth={1.8} />
+        </div>
+        <span ref={labelRef} className="mt-0.5 text-[10px] font-bold tabular-nums">{pct}%</span>
       </div>
     </div>
   );

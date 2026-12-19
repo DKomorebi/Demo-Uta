@@ -5,6 +5,8 @@ import type { LyricLine, SongMeta, TrackPayload } from "@/types/music";
 import { usePitchShift } from "./usePitchShift";
 import { practicePoint, type PracticeLoop } from "@/lib/lyric-timeline";
 
+export const DEFAULT_VOLUME = 0.75;
+
 export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (playing: boolean) => void, bindingKey: string) {
   const feedbackRef = useRef(feedback);
   useEffect(() => { feedbackRef.current = feedback; }, [feedback]);
@@ -18,7 +20,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const [sourceHint, setSourceHint] = useState("");
   const [statusHint, setStatusHint] = useState("");
   const [rate, setRate] = useState(1);
-  const [volume, setVolume] = useState(1);
+  const [volume, setVolume] = useState(DEFAULT_VOLUME);
   const [loop, setLoopState] = useState<PracticeLoop | null>(null);
   const [pointA, setPointA] = useState<number | null>(null);
   const loopRef = useRef<PracticeLoop | null>(null);
