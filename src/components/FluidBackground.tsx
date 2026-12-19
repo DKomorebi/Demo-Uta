@@ -4,8 +4,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import type { AlbumPalette } from "@/lib/client-utils";
 
+type Artwork = HTMLImageElement | HTMLCanvasElement;
+
 interface FluidBackgroundProps {
   coverUrl: string;
+  entryCoverRef: React.RefObject<HTMLImageElement | null>;
+  holdingHero: boolean;
+  onPrepared: () => void;
   palette: AlbumPalette;
   active: boolean;
   bassRef: React.MutableRefObject<number>;
@@ -16,15 +21,15 @@ interface FluidBackgroundProps {
 
 // Keep the expensive blur out of the animated, full-resolution compositor layers.
 // The base and mirror use the same crop rules as background-size: cover.
-function drawCover(canvas: HTMLCanvasElement, image: HTMLImageElement, mirror: boolean) {
+function drawCover(canvas: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   const width = window.innerWidth * 1.32;
   const height = window.innerHeight * 1.32;
   const ratio = Math.min(.5, 640 / Math.max(width, height));
   const w = Math.max(1, Math.round(width * ratio));
   const h = Math.max(1, Math.round(height * ratio));
-  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
-  const dw = image.naturalWidth * scale;
-  const dh = image.naturalHeight * scale;
+  const scale = Math.max(w / image.width, h / image.height);
+  const dw = image.width * scale;
+  const dh = image.height * scale;
   const scratch = document.createElement("canvas");
   scratch.width = w;
   scratch.height = h;
@@ -44,7 +49,7 @@ function drawCover(canvas: HTMLCanvasElement, image: HTMLImageElement, mirror: b
 }
 
 // Freeze the visible mix before replacing the front layer, even mid-transition.
-function blendCover(back: HTMLCanvasElement, front: HTMLCanvasElement, image: HTMLImageElement, mirror: boolean) {
+function blendCover(back: HTMLCanvasElement, front: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   const ctx = back.getContext("2d");
   if (!ctx) return;
   if (front.width) {
@@ -65,7 +70,7 @@ function blendCover(back: HTMLCanvasElement, front: HTMLCanvasElement, image: HT
   } else back.width = 0;
 }
 
-function CoverPair({ image, mirror = false }: { image: HTMLImageElement | null; mirror?: boolean }) {
+function CoverPair({ image, mirror = false, holdingHero }: { image: Artwork | null; mirror?: boolean; holdingHero: boolean }) {
   const back = useRef<HTMLCanvasElement>(null);
   const front = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
@@ -84,6 +89,12 @@ function CoverPair({ image, mirror = false }: { image: HTMLImageElement | null; 
       window.clearTimeout(timer);
     };
   }, [image, mirror]);
+  useLayoutEffect(() => {
+    // The opaque home wallpaper already provides the crossfade.
+    if (!holdingHero || !front.current || !back.current) return;
+    front.current.getAnimations().forEach(animation => animation.cancel());
+    back.current.width = 0;
+  }, [image, holdingHero]);
   return (<>
     <canvas className="fluid-cover" width={0} height={0} ref={back} />
     <canvas className="fluid-cover" width={0} height={0} ref={front} />
@@ -92,6 +103,9 @@ function CoverPair({ image, mirror = false }: { image: HTMLImageElement | null; 
 
 export function FluidBackground({
   coverUrl,
+  entryCoverRef,
+  holdingHero,
+  onPrepared,
   palette,
   active,
   playing,
@@ -106,15 +120,37 @@ export function FluidBackground({
   const pulse = useRef<HTMLDivElement>(null);
   const clock = useRef({ time: 0, speed: 0, bass: 0, baseline: 0, high: 0, x: 0, y: 0 });
   const timeline = useRef<gsap.core.Timeline | null>(null);
-  const [cover, setCover] = useState<HTMLImageElement | null>(null);
+  const [cover, setCover] = useState<Artwork | null>(null);
   const [available, setAvailable] = useState(false);
+  const [preparedUrl, setPreparedUrl] = useState("");
+
+  useLayoutEffect(() => {
+    if (holdingHero && preparedUrl === coverUrl) onPrepared();
+  }, [holdingHero, preparedUrl, coverUrl, onPrepared]);
 
   useEffect(() => {
     let stale = false;
     // A missing or failed cover fades out as a unit; never blank both buffers.
     if (!coverUrl) {
       setAvailable(false);
+      setPreparedUrl("");
       return;
+    }
+    const card = entryCoverRef.current;
+    if (card?.complete && card.naturalWidth && card.getAttribute("src") === coverUrl) {
+      // Keep a detached snapshot: the card can be reused or removed by the home carousel.
+      const snapshot = document.createElement("canvas");
+      const scale = Math.min(1, 960 / Math.max(card.naturalWidth, card.naturalHeight));
+      snapshot.width = Math.max(1, Math.round(card.naturalWidth * scale));
+      snapshot.height = Math.max(1, Math.round(card.naturalHeight * scale));
+      const ctx = snapshot.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(card, 0, 0, snapshot.width, snapshot.height);
+        setCover(snapshot);
+        setAvailable(true);
+        setPreparedUrl(coverUrl);
+        return;
+      }
     }
     const image = new Image();
     image.src = coverUrl;
@@ -122,11 +158,15 @@ export function FluidBackground({
       if (stale) return;
       setCover(image);
       setAvailable(true);
+      setPreparedUrl(coverUrl);
     }).catch(() => {
-      if (!stale) setAvailable(false);
+      if (!stale) {
+        setAvailable(false);
+        setPreparedUrl(coverUrl);
+      }
     });
     return () => { stale = true; };
-  }, [coverUrl]);
+  }, [coverUrl, entryCoverRef]);
 
   useEffect(() => {
     const drift = gsap.timeline({
@@ -211,9 +251,9 @@ export function FluidBackground({
           transition: "color 1.2s ease, background-color 1.2s ease",
         }}
       />
-      <div ref={pulse} className="fluid-pulse absolute inset-0" style={{ opacity: available ? 1 : 0 }}>
-        <div ref={base} className="absolute inset-0"><CoverPair image={cover} /></div>
-        <div ref={reflection} className="fluid-reflection absolute inset-0 opacity-40"><CoverPair image={cover} mirror /></div>
+      <div ref={pulse} className="fluid-pulse absolute inset-0" style={{ opacity: available ? 1 : 0, transition: holdingHero ? "none" : undefined }}>
+        <div ref={base} className="absolute inset-0"><CoverPair image={cover} holdingHero={holdingHero} /></div>
+        <div ref={reflection} className="fluid-reflection absolute inset-0 opacity-40"><CoverPair image={cover} holdingHero={holdingHero} mirror /></div>
       </div>
       <div
         ref={light}
