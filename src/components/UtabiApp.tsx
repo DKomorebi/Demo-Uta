@@ -12,6 +12,7 @@ import { AuthModal } from "./AuthModal";
 import { CatalogModal, type CatalogTarget } from "./CatalogModal";
 import { FluidBackground } from "./FluidBackground";
 import { SoftBackground } from "./SoftBackground";
+import { HomeIntro } from "./HomeIntro";
 import { usePlayerBackground } from "@/hooks/usePlayerBackground";
 import { LibraryDrawer, type LibraryTab } from "./LibraryDrawer";
 import { PlatformSyncModal } from "./PlatformSyncModal";
@@ -186,19 +187,16 @@ export function UtabiApp() {
   }, []);
 
 
-  // GSAP 初始化
-  const { contextSafe } = useGSAP(
-    () => {
-      if (!reduceMotionRef.current) {
-        gsap.fromTo(
-          ".hero-anim-in",
-          { y: 18, autoAlpha: 0 },
-          { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.09, ease: "power3.out", clearProps: "transform" }
-        );
-      }
-    },
-    { scope: appRootRef }
-  );
+  const { contextSafe } = useGSAP(() => {}, { scope: appRootRef });
+  // 品牌入场结束后再显示首页内容。
+  const revealHero = contextSafe(() => {
+    if (reduceMotionRef.current) return;
+    gsap.fromTo(
+      ".hero-anim-in",
+      { y: 18, autoAlpha: 0 },
+      { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.09, ease: "power3.out", clearProps: "transform" }
+    );
+  });
 
   // 播放与暂停反馈
   const flashPlaybackToast = contextSafe((playing: boolean) => {
@@ -1056,6 +1054,7 @@ export function UtabiApp() {
   return (
     <div ref={appRootRef} className="relative h-dvh w-full overflow-hidden bg-[#18181b]"
       data-player-background={background}>
+      <HomeIntro reduceMotion={reduceMotion} onDone={revealHero} />
       <SoftBackground
         active={background === "soft"}
         palette={albumPalette}
