@@ -1,9 +1,12 @@
 # 推送到 main 后：测试 → 打包网页版 → 冒烟测试 → 上传到服务器并原子切换（失败自动回滚）
 name: Deploy
 
+# 暂时禁用自动部署，使用手动部署
+# 在项目根执行「 gh workflow run deploy.yml --ref main 」
+# 或者在网页中「 Actions → Deploy → Run workflow 」 
 on:
-  push:
-    branches: [main]
+  # push:
+  #   branches: [main]
   workflow_dispatch:
 
 # 同一时间只跑一个部署，新的推送会排队，不会中途打断正在进行的部署
