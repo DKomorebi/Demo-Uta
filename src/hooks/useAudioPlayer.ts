@@ -49,8 +49,9 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       if (!Ctx) return;
       const ctx = new Ctx();
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.82;
+      analyser.fftSize = 1024;
+      analyser.maxDecibels = -12;
+      analyser.smoothingTimeConstant = 0.4;
       const src = ctx.createMediaElementSource(audio);
       src.connect(analyser);
       analyser.connect(ctx.destination);
@@ -269,13 +270,23 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     const update = () => {
       checkLoop();
       if (analyserRef.current && freqDataRef.current) {
-        analyserRef.current.getByteFrequencyData(freqDataRef.current);
+        const analyser = analyserRef.current;
         const data = freqDataRef.current;
-        let low = 0, high = 0;
-        for (let i = 0; i < 10; i++) low += data[i];
-        for (let i = 14; i < 56; i++) high += data[i];
-        bassRef.current += (Math.min(1, low / 2300) - bassRef.current) * 0.22;
-        highRef.current += (Math.min(1, high / 8190) - highRef.current) * 0.18;
+        analyser.getByteFrequencyData(data);
+        // 按实际采样率选择频段，避免人声和中频掩盖底鼓的起伏。
+        const binHz = analyser.context.sampleRate / analyser.fftSize;
+        const bassEnd = Math.round(180 / binHz);
+        const highStart = Math.ceil(2600 / binHz);
+        const highEnd = Math.min(data.length, Math.ceil(9500 / binHz));
+        let low = 0;
+        let high = 0;
+        for (let i = Math.max(1, Math.round(40 / binHz)); i <= bassEnd; i++) {
+          const amplitude = Math.max(0, (data[i] - 96) / 159);
+          low += amplitude * amplitude;
+        }
+        for (let i = highStart; i < highEnd; i++) high += data[i];
+        bassRef.current = Math.min(1, Math.sqrt(low / 2));
+        highRef.current = high / (255 * Math.max(1, highEnd - highStart));
       }
       frame = requestAnimationFrame(update);
     };
