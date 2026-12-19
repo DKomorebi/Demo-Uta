@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  button, input, textarea, select {
+    font-weight: 500;
+  }
+}
+
 :root {
   --accent-lit: #ffd98a;
   --accent-soft: rgba(255, 217, 138, 0.24);
@@ -734,7 +740,7 @@ nextjs-portal,
     gap: 20px;
   }
   .account-action { top: calc(16px + env(safe-area-inset-top)); right: 16px; }
-  .phone-title { align-self: flex-start; font-size: 24px; font-weight: 750; letter-spacing: -.04em; }
+  .phone-title { align-self: flex-start; font-size: 24px; font-weight: 700; letter-spacing: -.04em; }
   .search-command-shell { width: 100%; height: 48px; opacity: 1; padding-left: 24px; }
   .search-command-shell.is-dimmed { opacity: 1; }
   .search-results { height: max(140px, calc(100dvh - 235px - env(safe-area-inset-bottom))); }
