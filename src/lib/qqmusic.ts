@@ -1,4 +1,5 @@
 import { findEdition } from "./recording.ts";
+import { parseLrc } from "./lyrics-text.ts";
 import { isQqAudioHost, mediaUrl } from "./media-proxy.ts";
 import { detectQqRestriction } from "./playback-restriction.ts";
 import type { RemotePlaylist } from "./import-playlist";
@@ -459,6 +460,22 @@ export async function getQqAlbumDetail(rawId: string): Promise<AlbumDetailPayloa
 }
 
 export async function getQqLyrics(songMid: string): Promise<{ lrc: string; tlyric: string }> {
+  // 播放页接口同时提供原文和译文，非加密 LRC 仍使用 Base64 编码。
+  try {
+    const data = await musicRpc<{ lyric?: string; trans?: string }>(
+      "music.musichallSong.PlayLyricInfo",
+      "GetPlayLyricInfo",
+      { songMID: songMid, songID: 0, crypt: 0, qrc: 0, trans: 1, roma: 0, type: 0 }
+    );
+    const lrc = Buffer.from(data.lyric || "", "base64").toString("utf8");
+    if (parseLrc(lrc).length) {
+      const tlyric = Buffer.from(data.trans || "", "base64").toString("utf8");
+      return { lrc, tlyric };
+    }
+  } catch {
+    // 新接口不可用时继续尝试旧版歌词接口。
+  }
+
   try {
     const url = `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${encodeURIComponent(
       songMid
