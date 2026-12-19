@@ -13,6 +13,7 @@ for (const folder of [stage, out]) fs.mkdirSync(folder, { recursive: true });
 fs.cpSync("assets/mail-vinyl.gif", out + "/assets/mail-vinyl.gif");
 node("native/icon.mjs");
 fs.copyFileSync("src/app/icon.svg", out + "/favicon.svg");
+fs.copyFileSync("public/vocal-reduction.js", out + "/vocal-reduction.js");
 fs.copyFileSync("build/icon.ico", out + "/favicon.ico");
 const schema = fs.readFileSync("prisma/schema.prisma", "utf8").replace('provider = "prisma-client-js"', 'provider = "prisma-client-js"\n  output = "./orm"\n  engineType = "client"');
 fs.writeFileSync(stage + "/schema.prisma", schema);

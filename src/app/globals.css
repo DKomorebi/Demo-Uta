@@ -887,7 +887,7 @@ nextjs-portal,
   .phone-queue-list img { width:42px; height:42px }
   .phone-queue-list, .dock-controls, .search-history { touch-action:pan-y pinch-zoom; overscroll-behavior:contain }
   body:has([data-sheet=practice][aria-hidden=false]) [aria-label="沉浸播放舞台"] {
-    padding-bottom:calc(var(--phone-bottom) + 296px);
+    padding-bottom:calc(var(--phone-bottom) + 340px);
   }
   [data-view=player]:has([data-sheet=practice][aria-hidden=false]) [aria-label="关闭面板"] { display:none }
 }
