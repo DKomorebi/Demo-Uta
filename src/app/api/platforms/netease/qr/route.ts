@@ -15,7 +15,7 @@ const globalForNeQr = globalThis as unknown as { __neteaseQrStore?: Map<string, 
 const qrSessionStore = globalForNeQr.__neteaseQrStore ?? new Map<string, NeteaseQrSession>();
 if (!globalForNeQr.__neteaseQrStore) globalForNeQr.__neteaseQrStore = qrSessionStore;
 
-/** GET: 生成网易云登录二维码 unikey、扫码链接与 Base64 二维码图片；带 ?key=xxx 时轮询扫码状态并自动提取 Cookie 存库 */
+/** 未传 key 时生成网易云二维码，传入时查询扫码状态并在授权后保存会话。 */
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录本系统账号" }, { status: 401 });

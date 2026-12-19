@@ -25,6 +25,7 @@ export function DockSlider({ label, value, min = 0, icon, action, onAction, onCh
           const range = event.currentTarget;
           const raw = range.valueAsNumber;
           const pos = (raw - min) / (1 - min);
+          // 只在拖动时吸附到内部刻度，保留键盘微调的精度。
           const anchor = Math.round(pos * 4) / 4;
           const snap = range.dataset.dragging && anchor > 0 && anchor < 1 && Math.abs(pos - anchor) < .014;
           onChange(snap ? min + anchor * (1 - min) : raw);
@@ -38,6 +39,7 @@ export function DockSlider({ label, value, min = 0, icon, action, onAction, onCh
           const range = event.currentTarget;
           if (!range.dataset.dragging) return;
           const { left, right, width } = range.getBoundingClientRect();
+          // 越界距离只用于轨道的弹性反馈，不改变滑块数值。
           const overflow = event.clientX - Math.max(left, Math.min(right, event.clientX));
           const pull = 5 * Math.tanh(overflow / 55);
           range.parentElement!.style.setProperty("--pull", pull + "px");

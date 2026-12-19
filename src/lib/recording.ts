@@ -25,6 +25,7 @@ export async function findEdition(
   }).sort((a,b) => Number(!!b.playableHint) - Number(!!a.playableHint) ||
     Math.abs(a.duration - track.duration) - Math.abs(b.duration - track.duration));
 
+  // 保留首个试听结果，继续查找完整版，避免试听片段提前结束匹配。
   let preview;
   for (const song of candidates.slice(0, 6)) {
     if (signal.aborted) break;

@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "歌曲信息不完整" }, { status: 400 });
     }
 
-    // 同一首歌最近重复播放时更新置顶，避免历史列表被同一首歌刷屏
+    // 同一用户的每首歌只保留最近一次播放记录。
     const item = await prisma.$transaction(async tx => {
       await tx.playHistory.deleteMany({ where: { userId: user.id, songId } });
       return tx.playHistory.create({ data: {

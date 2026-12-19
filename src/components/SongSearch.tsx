@@ -452,7 +452,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
         </div>
       )}
 
-      {/* 专业音乐软件式多维搜索结果面板：歌手 / 专辑优先 + 单曲 */}
+      {/* 搜索结果 */}
       {heroResultsOpen && (
         <div className="search-results thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex h-[min(54dvh,460px)] flex-col gap-2 overflow-hidden rounded-[26px] p-3"
           data-stop-stage-click style={{ touchAction: "pan-y pinch-zoom" }}
@@ -509,7 +509,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
               <p role="status" className="py-6 text-center text-sm text-white/75">{searchError ? <button type="button" className="p-3" onClick={() => void executeSearch(heroQuery, 1, false, false)}>搜索失败，点此重试</button> : "没有找到匹配的结果"}</p>
             ) : (
               <>
-                {/* 优先展示：匹配的歌手与专辑 */}
+                {/* 歌手和专辑排在单曲之前。 */}
                 {section !== 1 && (heroArtists.length > 0 || heroAlbums.length > 0) && (
                   <div className="flex flex-col gap-2">
                     {(section === 0 || section === 2) && heroArtists.length > 0 && (

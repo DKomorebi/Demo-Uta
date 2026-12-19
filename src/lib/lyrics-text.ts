@@ -11,6 +11,7 @@ export function parseLrc(lrcText: string): Array<[number, string]> {
     LRC_TIME_RE.lastIndex = 0;
     const matches = Array.from(rawLine.matchAll(LRC_TIME_RE));
     if (!matches.length) continue;
+    // 同一行可用多个时间标签表示重复歌词，最后一个标签之后的正文由这些时间点共用。
     const last = matches[matches.length - 1];
     const content = rawLine.slice((last.index ?? 0) + last[0].length).trim();
     for (const m of matches) {
@@ -23,6 +24,7 @@ export function parseLrc(lrcText: string): Array<[number, string]> {
           : frac.length === 2
           ? Number(frac) * 10
           : Number(frac.slice(0, 3));
+      // LRC 的正偏移表示提前显示，换算为秒时要减去偏移量。
       const tSec = Math.round((min * 60 + sec + (ms - offsetMs) / 1000) * 1000) / 1000;
       entries.push([tSec, content]);
     }

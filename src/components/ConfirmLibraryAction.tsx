@@ -34,6 +34,7 @@ export function ConfirmLibraryAction({
     return () => {
       mounted.current = false;
       dialog.close();
+      // 删除后原按钮可能已随列表项卸载，此时将焦点交回仍可操作的控件。
       const target = trigger.isConnected && !trigger.matches(":disabled") ? trigger : focusFallback();
       if (target?.isConnected && !target.closest("[inert], [aria-hidden='true']")) target.focus();
     };

@@ -113,7 +113,7 @@ function scheduleQqSearch<T>(task: () => Promise<T>): Promise<T> {
 type QqSearchPart = { key: string; searchType: number; limit: number };
 type QqPartResponse = { code: number; body?: QqSearchBody };
 
-// 将多个搜索类型合并到同一次 musicu.fcg 请求，避免串行排队拖慢搜索
+// 将多种搜索合并到一次 musicu.fcg 请求中，减少串行等待。
 async function qqSearchParts(
   keyword: string,
   page: number,
@@ -589,7 +589,7 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string, si
       };
     }
   } catch {
-    // 忽略异常走兜底提示
+    // 查询失败时使用默认提示。
   }
   const diagnosed = detectQqRestriction({
     pay: track?.pay,
@@ -653,7 +653,7 @@ function formatCookieMap(map: Record<string, string>): string {
     .join("; ");
 }
 
-/** 创建 QQ 音乐官方扫码会话（返回 Base64 二维码图片与 qrsig） */
+/** 创建 QQ 音乐扫码会话，返回二维码图片和 qrsig。 */
 export async function createQqQrSession(): Promise<{ qrsig: string; qrImage: string } | null> {
   try {
     const url = `https://ssl.ptlogin2.qq.com/ptqrshow?appid=716027609&e=2&l=M&s=3&d=72&v=4&t=${Math.random()}&daid=383&pt_3rd_aid=100497308`;
@@ -675,7 +675,7 @@ export async function createQqQrSession(): Promise<{ qrsig: string; qrImage: str
   }
 }
 
-/** 轮询 QQ 音乐官方扫码状态，扫码成功后自动完成 OAuth 回调提取 Cookie */
+/** 轮询扫码状态，授权成功后通过 OAuth 回调获取 Cookie。 */
 export async function checkQqQrStatus(qrsig: string): Promise<{
   code: number;
   message: string;
@@ -727,7 +727,7 @@ export async function checkQqQrStatus(qrsig: string): Promise<{
     if (status === "0" && checkSigUrl) {
       const jar: Record<string, string> = { ...parseSetCookies(resp) };
 
-      // 1. 跟随 check_sig 获取 p_skey / uin / p_uin
+      // 跟随 check_sig 获取 QQ 登录会话。
       const check = new URL(checkSigUrl);
       if (check.origin !== "https://ssl.ptlogin2.graph.qq.com" || check.pathname !== "/check_sig") {
         return {code:804, message:"QQ 登录回调异常，请重新扫码"};
@@ -746,7 +746,7 @@ export async function checkQqQrStatus(qrsig: string): Promise<{
         hasUin: Boolean(jar.uin || jar.p_uin),
       });
 
-      // 2. 通过 QQ 互联标准授权换取 QQ 音乐专属 qqmusic_key / qm_keyst
+      // 通过 QQ 互联授权换取 QQ 音乐会话。
       if (jar.p_skey) {
         try {
           const gTk = getGtk(jar.p_skey);
@@ -876,7 +876,7 @@ async function qqListPages(id: string, cookie: string) {
   }
 }
 
-/** 拉取 QQ 音乐用户自建歌单与「我喜欢」歌单及其曲目，用于一键同步到本地 Prisma */
+/** 读取 QQ 音乐自建歌单和「我喜欢」的曲目，供本地同步使用。 */
 export async function fetchQqUserPlaylistsWithSongs(
   uid: string,
   cookie: string,

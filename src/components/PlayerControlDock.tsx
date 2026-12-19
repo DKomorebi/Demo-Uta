@@ -118,7 +118,7 @@ export function PlayerControlDock({
     return () => document.removeEventListener("click", dismiss);
   }, [open, onClose]);
 
-  // 融合专辑主色调的深邃哑光卡片底色
+  // 根据专辑配色计算面板底色。
   const [r1, g1, b1] = albumPalette.c1;
   const [r3, g3, b3] = albumPalette.c3;
   const panelBg = `linear-gradient(165deg, rgba(${Math.round(r1 * 0.22 + 12)}, ${Math.round(
@@ -212,7 +212,7 @@ export function PlayerControlDock({
           </div>
         )}
 
-        {/* 顶部功能视图切换条（主控 / 播放队列 / 添加至歌单） */}
+        {/* 控制面板导航 */}
         <div style={{ "--tab": tab } as CSSProperties} className={tabBarClass}>
           <button
             type="button"
@@ -244,7 +244,6 @@ export function PlayerControlDock({
           </button>
         </div>
 
-        {/* 子视图 1：主控制区（三联大圆角按钮 + 音量调节滑条） */}
         <div className="dock-body relative min-h-0">
           {/* 保留控制页的自然高度，队列和歌单在同一区域内独立滚动。 */}
           <div ref={controlsRef} inert={subView !== "controls"} aria-hidden={subView !== "controls"}
@@ -347,7 +346,7 @@ export function PlayerControlDock({
             </div>
           </div>
 
-          {/* 子视图 2：内嵌当前播放列表 */}
+          {/* 播放队列 */}
           {subView === "queue" && (
             <div className="dock-content phone-queue-list subtle-scroll absolute inset-0 flex overscroll-contain flex-col gap-1 overflow-y-auto pr-0.5">
               {playlist.length === 0 ? (
@@ -388,7 +387,7 @@ export function PlayerControlDock({
             </div>
           )}
 
-          {/* 子视图 3：内嵌添加至歌单 */}
+          {/* 添加至歌单 */}
           {subView === "playlist" && currentTrack && (
             <div className="dock-content absolute inset-0 flex flex-col gap-2">
               <form onSubmit={handleCreateSubmit} className="flex gap-1.5">

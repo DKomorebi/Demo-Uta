@@ -69,7 +69,7 @@ export function usePitchShift(
       if (!processor.current) setLoading(true);
       if (!pending.current) {
         pending.current = import("signalsmith-stretch").then(({ default: createStretch }) => {
-          // Load the processor as a same-origin script under the deployed CSP.
+          // 从同源地址加载处理器，以符合部署环境的内容安全策略。
           createStretch.moduleUrl = "/api/pitch-worklet";
           return createStretch(context);
         });
@@ -85,7 +85,7 @@ export function usePitchShift(
       if (cancelled) return;
       if (!Number.isFinite(latency) || latency <= 0) return fallback();
       window.clearTimeout(timeout);
-      // Keep the dry path intact until the worklet has acknowledged the change.
+      // 在 AudioWorklet 确认参数生效前保留原声通路，避免切换时静音。
       if (!latencyRef.current) {
         source.connect(node);
         node.connect(analyser);

@@ -36,7 +36,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const pitch = usePitchShift(sourceRef, analyserRef);
   const { resetPitch } = pitch;
-  // ==================== Web Audio API 实时频谱 ====================
+  // Web Audio 频谱分析
   const ensureAudioAnalyser = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -60,7 +60,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       freqDataRef.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
       sourceRef.current = src;
     } catch {
-      // 降级包络
+      // 频谱分析不可用时仍允许播放。
     }
   }, []);
 
@@ -150,6 +150,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const loadTrackAndPlay = useCallback(async (song: SongMeta) => {
     const audio = audioRef.current;
     if (!audio) return;
+    // 切歌时取消上一首的加载请求，防止迟到的响应覆盖当前音源。
     loadRef.current?.abort();
     const controller = new AbortController();
     loadRef.current = controller;
@@ -300,6 +301,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       if (!audio || audio.paused || audio.currentSrc !== audio.src) return;
       setIsPlaying(true);
       retrySource.current = null;
+      // 收到 playing 事件后才写入历史，避免记录加载失败的歌曲。
       if (pendingHistory.current) {
         onPlayed(pendingHistory.current);
         pendingHistory.current = null;

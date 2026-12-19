@@ -19,7 +19,7 @@ export function historyToSongMeta(
   };
 }
 
-/** 首页固定位置：播放历史优先，不足时以精选补位，按歌曲 id 去重。 */
+/** 按歌曲 ID 去重，优先展示播放历史，剩余位置由精选歌曲补齐。 */
 export function buildHomeSongs(
   historySongs: readonly SongMeta[],
   featuredSongs: readonly SongMeta[],

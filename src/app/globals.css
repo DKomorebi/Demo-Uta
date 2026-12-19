@@ -99,7 +99,7 @@ body {
   user-select: none;
 }
 
-/* 彻底杜绝 Chromium SVG 元素忽略 [hidden] 的问题，并隐藏 Next.js 开发悬浮角标 */
+/* 确保 SVG 遵循 hidden 属性，同时隐藏 Next.js 开发提示。 */
 [hidden],
 svg[hidden],
 nextjs-portal,
@@ -107,7 +107,7 @@ nextjs-portal,
   display: none !important;
 }
 
-/* 极简无边框轻透毛玻璃搜索指令舱（无拟态内高光与边框） */
+/* 首页搜索框 */
 .search-command-shell {
   --search-shell-fill: rgba(255, 255, 255, 0.085);
   position: relative;
@@ -136,7 +136,7 @@ nextjs-portal,
   opacity: 1;
 }
 
-/* 有歌曲播放时：首页搜索栏去阴影并淡化 */
+/* 播放时弱化首页搜索框。 */
 .search-command-shell.is-dimmed {
   --search-shell-fill: rgba(255, 255, 255, 0.055);
   box-shadow: none;
@@ -185,7 +185,7 @@ nextjs-portal,
   box-shadow: none;
 }
 
-/* 轻透现代液态玻璃面板（无拟态凸起厚边框与顶部光照） */
+/* 面板背景 */
 .thin-glass {
   background: rgba(20, 26, 38, 0.50);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -194,12 +194,12 @@ nextjs-portal,
   -webkit-backdrop-filter: blur(40px) saturate(180%);
 }
 
-/* 胶片微粒质感层 */
+/* 胶片颗粒 */
 .cinema-grain {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* 播放页连续垂直滚动歌词视口上下柔化羽化遮罩 */
+/* 淡化歌词视口上下边缘。 */
 .lyric-loading {
   position: absolute;
   inset-inline: 0;
@@ -249,14 +249,14 @@ nextjs-portal,
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
 }
 
-/* KTV 逐字连续扫光高亮 */
+/* 逐字高亮 */
 .kara-unit {
   display: inline-block;
   vertical-align: bottom;
   transition: transform 180ms var(--ease-cinema), filter 180ms var(--ease-cinema);
 }
 
-/* 英文单词保持整体不截断，词间保留自然间隔 */
+/* 英文单词内部不换行。 */
 .kara-unit.is-latin {
   white-space: nowrap;
 }
@@ -316,7 +316,7 @@ nextjs-portal,
   color: transparent;
 }
 
-/* 中文翻译：纯净无装饰样式，紧贴主歌词，仅在当前句展开 */
+/* 只有当前句展开译文。 */
 .reel-trans {
   margin-top: 8px;
   font-size: clamp(1.24rem, 1.78vw, 1.62rem);
@@ -355,7 +355,7 @@ nextjs-portal,
   }
 }
 
-/* 细滚动条样式 */
+/* 滚动条 */
 .subtle-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
@@ -378,7 +378,7 @@ nextjs-portal,
   display: none;
 }
 
-/* 首页左下角最小化旋转黑胶唱片动画 */
+/* 首页唱片旋转动画 */
 @keyframes spin-vinyl {
   from {
     transform: rotate(0deg);

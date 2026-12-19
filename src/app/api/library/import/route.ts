@@ -53,6 +53,7 @@ export async function POST(request:Request) {
       const additions = favorites.filter(s=>!existing.has(s.songId)).map(s=>({...s,userId}));
       if (additions.length) await tx.favorite.createMany({data:additions});
       for (const {remoteId,songs,...meta} of playlists) {
+        // 按设备来源和旧歌单 ID 识别重复导入，避免覆盖用户在云端的后续编辑。
         const identity = {userId, platform:"device",accountId:source,remoteId};
         const found = await tx.playlistOrigin.findUnique({where:{userId_platform_accountId_remoteId:identity}});
         if (found) continue;
@@ -62,6 +63,7 @@ export async function POST(request:Request) {
       }
       for (const row of history) {
         const where = {userId,songId:row.songId};
+        // 同一首歌只保留两端较新的播放记录。
         const previous = await tx.playHistory.findFirst({where,orderBy:{playedAt:"desc"}});
         if (previous && previous.playedAt >= row.playedAt) continue;
         await tx.playHistory.deleteMany({where});

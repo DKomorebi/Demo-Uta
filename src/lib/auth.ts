@@ -20,6 +20,7 @@ export async function verifyPassword(plain: string, hashed: string): Promise<boo
   return bcrypt.compare(plain, hashed);
 }
 
+// 用密码哈希派生会话版本，改密后旧令牌失效，令牌中也无需保存密码哈希。
 function sessionVersion(hash: string) {
   return createHmac("sha256", getSecretKey()).update("session:" + hash).digest("base64url");
 }
@@ -63,6 +64,7 @@ export async function getCurrentUser() {
     const userId = Number(payload.sub);
     if (!Number.isInteger(userId) || userId <= 0) return null;
 
+    // 其他标签页可能已切换账号。请求指定的用户必须与已验证的会话一致。
     const expected = (await headers()).get("x-uta-user");
     if (expected && expected !== String(userId)) return null;
     const user = await prisma.user.findUnique({

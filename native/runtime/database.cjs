@@ -55,6 +55,7 @@ async function connect() {
   exec("PRAGMA foreign_keys = ON");
   if (!fresh && UTA_HOSTED) migratePlaylistSync(db, exec);
 
+  // 单条查询和事务共用一个连接。事务持有队列位置直到提交或回滚，避免其他查询插入。
   let queue = Promise.resolve();
   async function acquire() {
     let unlock;

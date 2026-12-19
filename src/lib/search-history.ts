@@ -32,6 +32,6 @@ export function saveSearchHistory(history: string[]): void {
   try {
     window.localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(history.slice(0, MAX_SEARCH_HISTORY)));
   } catch {
-    // localStorage 不可用时静默降级
+    // 浏览器禁止访问本地存储时，搜索仍可继续。
   }
 }

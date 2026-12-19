@@ -196,7 +196,6 @@ export function CatalogModal({
         ref={sheetRef}
         className="thin-glass relative z-10 flex h-[min(84vh,820px)] w-full max-w-[920px] flex-col overflow-hidden rounded-[30px] opacity-0"
       >
-        {/* 顶栏 */}
         <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
           <div className="flex items-center gap-2">
             {target?.type === "album" && target.fromArtist && (
@@ -227,13 +226,12 @@ export function CatalogModal({
           </div>
         </div>
 
-        {/* 主内容区 */}
         <div className="subtle-scroll flex-1 overflow-y-auto px-6 py-6 md:px-8">
           {loading ? (
             <div className="flex h-full items-center justify-center text-sm text-white/55">加载中...</div>
           ) : target?.type === "artist" && artistData ? (
             <div className="flex flex-col gap-8">
-              {/* 歌手头部 */}
+              {/* 歌手信息 */}
               <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
                 <CoverImage
                   cover={artistData.artist.avatar} name={artistData.artist.name}
@@ -388,7 +386,7 @@ export function CatalogModal({
             </div>
           ) : target?.type === "album" && albumData ? (
             <div className="flex flex-col gap-7">
-              {/* 专辑头部 */}
+              {/* 专辑信息 */}
               <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
                 <CoverImage
                   cover={albumData.album.cover} name={albumData.album.name}
@@ -505,7 +503,7 @@ export function CatalogModal({
           )}
         </div>
 
-        {/* 底部快捷选择歌单浮条 */}
+        {/* 歌单选择栏 */}
         {pickerSong && (
           <div className="border-t border-white/10 bg-[#101624]/90 px-6 py-3 backdrop-blur-xl">
             <div className="flex flex-wrap items-center justify-between gap-2">

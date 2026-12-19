@@ -3,19 +3,19 @@ import fs from "node:fs";
 const require = createRequire(import.meta.url);
 const sharp = createRequire(require.resolve("next/package.json"))("sharp");
 
-// Next.js also uses this file directly as the tab icon.
+// Next.js 也直接使用此文件作为标签页图标。
 const svg = fs.readFileSync("src/app/icon.svg");
 fs.mkdirSync("build", { recursive: true });
 const render = size => sharp(svg).resize(size).png().toBuffer();
 
-// Keep the artwork inside the Android adaptive icon's central safe zone.
+// 主体图案需留在 Android 自适应图标的中央安全区内。
 const foreground = await render(260);
 await sharp(foreground).extend({
   top: 86, bottom: 86, left: 86, right: 86,
   background: { r: 0, g: 0, b: 0, alpha: 0 },
 }).png().toFile("build/icon-foreground.png");
 
-// PNG-compressed ICO entries for browser tabs, Windows taskbar and Explorer.
+// ICO 内嵌 PNG 图像，供浏览器标签页、Windows 任务栏和资源管理器使用。
 const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const images = await Promise.all(sizes.map(render));
 const header = Buffer.alloc(6 + sizes.length * 16);

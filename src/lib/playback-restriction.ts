@@ -46,7 +46,7 @@ function resolveEffectiveFee(fee?: number, detailFee?: number): number | undefin
   return undefined;
 }
 
-/** 合规检测网易云仅试听或不可播原因，区分 VIP 会员限制、付费专辑、无版权与会话失效 */
+/** 根据会话和曲目权限判断网易云歌曲只能试听或无法播放的原因。 */
 export function detectNeteaseRestriction(input: DetectNeteaseRestrictionInput): RestrictionDiagnosis {
   const { status, hasAccount = false, loggedIn, session, expectedUid } = input;
   const effectiveFee = resolveEffectiveFee(input.fee, input.detailFee);
@@ -76,7 +76,7 @@ export function detectNeteaseRestriction(input: DetectNeteaseRestrictionInput): 
     message,
   });
 
-  // 1. 已绑定账号但会话过期或账号不匹配，优先提示重新扫码绑定
+  // 优先提示重新绑定，避免将会话失效误判为缺少会员权限。
   if (session === "expired") {
     return build("session_expired", false, "网易云登录失效，请重新扫码绑定");
   }
@@ -84,7 +84,7 @@ export function detectNeteaseRestriction(input: DetectNeteaseRestrictionInput): 
     return build("session_expired", false, "网易云账号不匹配，请重新扫码绑定");
   }
 
-  // 2. 付费数字专辑（fee === 4），非普通会员限制
+  // 单独付费的数字专辑不能按普通会员限制处理。
   if (effectiveFee === 4) {
     return build(
       "paid_album",
@@ -95,7 +95,6 @@ export function detectNeteaseRestriction(input: DetectNeteaseRestrictionInput): 
     );
   }
 
-  // 3. 网易云 VIP 会员限制（fee === 1 或平台返回 cannotListenReason === 1）
   const isVipTrack = effectiveFee === 1 || input.cannotListenReason === 1 || Boolean(input.hintVipRestricted);
   if (isVipTrack) {
     if (!hasAccount) {
@@ -130,12 +129,10 @@ export function detectNeteaseRestriction(input: DetectNeteaseRestrictionInput): 
     );
   }
 
-  // 4. 免费曲目无可用音源或平台返回无版权状态码
   if (status === "unavailable" && (effectiveFee === 0 || input.code === -110 || input.code === 404)) {
     return build("no_copyright", false, "该曲目在网易云暂无版权或平台未提供音源");
   }
 
-  // 5. 其余异常与兜底提示
   if (hasAccount && session === "unknown") {
     return build("unknown", false, "暂时无法验证网易云登录，请稍后重试");
   }
@@ -149,7 +146,7 @@ export function detectNeteaseRestriction(input: DetectNeteaseRestrictionInput): 
   return build("unknown", false, "找不到对应音源");
 }
 
-/** 合规检测 QQ 音乐不可播或受限原因，基于 track_info.pay / action 与会话状态 */
+/** 结合 QQ 音乐的付费标记、播放权限和会话状态判断受限原因。 */
 export function detectQqRestriction(input: DetectQqRestrictionInput): RestrictionDiagnosis {
   const { pay, action, hasSession, loggedIn, status = "unavailable" } = input;
 
@@ -168,7 +165,7 @@ export function detectQqRestriction(input: DetectQqRestrictionInput): Restrictio
     message,
   });
 
-  // 1. 单独付费数字专辑（非月付会员曲目）
+  // 数字专辑需要单独付费，优先于会员限制判断。
   if (pay?.pay_album === 1 && pay.pay_month !== 1) {
     return build(
       "paid_album",
@@ -177,7 +174,6 @@ export function detectQqRestriction(input: DetectQqRestrictionInput): Restrictio
     );
   }
 
-  // 2. QQ 音乐 VIP / 绿钻会员限制
   if (pay?.pay_play === 1 || pay?.pay_month === 1) {
     if (!hasSession) {
       const actionTip = loggedIn === false ? "请登录并扫码绑定 QQ 音乐会员账号" : "请扫码绑定 QQ 音乐会员账号";
@@ -190,12 +186,10 @@ export function detectQqRestriction(input: DetectQqRestrictionInput): Restrictio
     );
   }
 
-  // 3. 免费曲目无 purl 或平台关闭播放开关 → 无版权 / 未提供音源
   if ((pay && pay.pay_play === 0 && pay.pay_month === 0) || action?.switch === 0) {
     return build("no_copyright", false, "该曲目在 QQ 音乐暂无版权或平台未提供音源");
   }
 
-  // 4. 缺失详情时的兜底
   if (!hasSession) {
     const actionTip = loggedIn === false ? "请登录并扫码绑定 QQ 音乐账号" : "请重新扫码绑定音乐账号";
     return build("auth_required", false, `QQ 音乐未提供可用音源，${actionTip}`);
@@ -203,7 +197,7 @@ export function detectQqRestriction(input: DetectQqRestrictionInput): Restrictio
   return build("unknown", false, "QQ 音乐未提供可用音源，请检查授权和播放权限");
 }
 
-/** 当路由层已知用户未登录时，细化 QQ 音乐受限提示文案 */
+/** 根据登录状态细化 QQ 音乐的受限提示。 */
 export function refineQqRestrictionForUser(
   restriction: PlaybackRestriction | undefined,
   message: string,

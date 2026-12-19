@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchNeteasePlaylist } from "@/lib/netease";
 import { fetchQqPlaylist } from "@/lib/qqmusic";
 
-/** 一键将用户已绑定音乐平台的歌单同步至 Prisma 本地歌单库（支持网易云与 QQ 音乐） */
+/** 将指定平台的歌单导入本地音乐库。传入 restoreId 时恢复已移除的歌单。 */
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
       if (!skipped) return NextResponse.json({ message: "待重新导入的歌单已变更" }, { status: 404 });
       const readPlaylist = platform === "qq" ? fetchQqPlaylist : fetchNeteasePlaylist;
       const playlist = await readPlaylist({ id: skipped.remoteId, name: skipped.name, cover: skipped.cover }, account.cookie);
+      // 重新导入必须拿到完整歌单，否则保留跳过记录，避免后续同步意外恢复部分曲目。
       if (playlist.incomplete) {
         return NextResponse.json({ message: "未完整读取原平台歌单，仍会跳过该歌单，请稍后重试" }, { status: 422 });
       }

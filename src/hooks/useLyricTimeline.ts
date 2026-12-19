@@ -18,7 +18,7 @@ export function useLyricTimeline(
   const lyricsReelRef = useRef<HTMLDivElement | null>(null);
   const reelLineRefs = useRef<Array<HTMLElement | null>>([]);
   const unitSpanRefs = useRef<Array<Array<HTMLSpanElement | null>>>([]);
-  // 播放页滚轮自由浏览歌词状态（3.5s 无操作自动回到当前歌词）
+  // 手动浏览停止 3.5 秒后恢复跟随播放。
   const manualBrowseRef = useRef<{ active: boolean; currentY: number; timer: number | null }>({
     active: false,
     currentY: 0,
@@ -41,7 +41,7 @@ export function useLyricTimeline(
     setIsBrowsingLyrics(false);
     return () => { if (browse.timer !== null) window.clearTimeout(browse.timer); };
   }, [preparedLyrics]);
-  // ==================== GSAP 连续垂直平滑滚动歌词与 Mora KTV 逐字扫光 ====================
+  // 歌词定位与逐字高亮
   const resetLineSweep = useCallback((lineIdx: number, fillPct: string) => {
     const units = unitSpanRefs.current[lineIdx];
     if (!units) return;
@@ -106,7 +106,7 @@ export function useLyricTimeline(
       const phone = window.matchMedia(phoneQuery).matches;
       const dur = animate && !reduceMotionRef.current ? 0.66 : 0;
 
-      // 若用户正在用滚轮自由浏览其他歌词，不强行抢回滚动位置
+      // 手动浏览期间只更新播放进度，不自动滚动到当前句。
       if (!manualBrowseRef.current.active) {
         scrollDurationRef.current = dur;
         if (prevIdx === nextIdx) {
@@ -189,7 +189,6 @@ export function useLyricTimeline(
       if (!wasActive) {
         setIsBrowsingLyrics(true);
         manualBrowseRef.current.currentY = Number(gsap.getProperty(reel, "y")) || 0;
-        // 展开所有歌词以便上下自由浏览
         lines.forEach((el, i) => {
           if (!el) return;
           const isCur = i === activeLyricIdxRef.current;
@@ -228,7 +227,7 @@ export function useLyricTimeline(
     const spans = unitSpanRefs.current[lineIdx];
     if (!item || !spans) return;
 
-    // 1. 若有官方 YRC 逐字精确时间戳，按每字真实起止时间驱动（句中停顿与长音零偏移）
+    // 有逐字时间戳时按实际起止时间高亮，保留字间停顿。
     if (item.hasWordTiming) {
       item.units.forEach((u, idx) => {
         const span = spans[idx];
@@ -269,7 +268,7 @@ export function useLyricTimeline(
       setProgressVisual(curSec);
       const lines = lyricsRef.current;
       if (!visible || !lines.length) return;
-      // Only compensate the audible lyrics. Seeking, progress and loops use media time.
+      // 仅对歌词高亮和换句补偿音频延迟，跳转、进度和循环仍使用媒体时间。
       const audio = audioRef.current;
       if (audio && !audio.paused && !forceJump && !isDraggingRef.current) {
         curSec = Math.max(0, curSec - latencyRef.current * audio.playbackRate);

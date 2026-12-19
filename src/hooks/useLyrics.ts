@@ -31,6 +31,7 @@ function useSource(id: string) {
 export function useLyrics(songId: string, lyricsId: string) {
   const original = useSource(songId);
   const alternate = useSource(lyricsId !== songId ? lyricsId : "");
+  // 先显示已返回的歌词，两个音源都就绪后再合并译文。
   const lines = useMemo(() => original && alternate
     ? reconcileLyrics(original.lines, alternate.lines)
     : (original ?? alternate)?.lines, [original, alternate]);

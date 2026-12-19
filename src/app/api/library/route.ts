@@ -11,6 +11,7 @@ export async function GET(request: Request) {
   if (!user) return Response.json({user:null}, {headers});
   const after = new URL(request.url).searchParams.get("after");
   if (after) await waitForChange(user.id, after, request.signal);
+  // 先取版本再读曲库，读取期间发生的更新会在下一次轮询时触发刷新。
   const version = libraryVersion(user.id);
   if (version === after) return new Response(null, {status:204, headers});
   const where = {userId:user.id};

@@ -39,6 +39,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+    // 本机启动链接只能使用一次，后续请求通过当前进程签发的 Cookie 识别。
     if (!hosted && !opened && url.pathname === "/open/" + ticket) {
       opened = true;
       res.writeHead(302, { Location: "/", "Set-Cookie": "uta_boot=" + ticket + "; Path=/; HttpOnly; SameSite=Strict" });
@@ -66,6 +67,7 @@ const server = http.createServer(async (req, res) => {
       const action = actions[req.method];
       if (!action) return fail(405);
       const controller = new AbortController();
+      // 客户端提前断开时中止上游请求，避免长轮询继续占用连接。
       res.once("close", () => { if (!res.writableFinished) controller.abort(); });
       const chunks = [];
       let size = 0;

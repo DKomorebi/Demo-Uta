@@ -37,6 +37,7 @@ export function makeFallbackCover(title = "詠歌"): string {
 
 const SMALL_KANA_RE = /[ゃゅょぁぃぅぇぉャュョァィゥェォ]/;
 
+// 没有逐字时间戳时，用相对权重分配演唱时长，标点和小假名只占部分拍长。
 export function countMoraWeight(kanaOrText: string): number {
   if (!kanaOrText) return 0.5;
   let weight = 0;
@@ -107,6 +108,7 @@ export function extractAlbumPalette(img: HTMLImageElement, cacheKey?: string): A
     ctx.drawImage(img, 0, 0, 48, 48);
     const px = ctx.getImageData(0, 0, 48, 48).data;
 
+    // 按色相分组，优先选取饱和度较高、亮度适中的颜色，减少黑白背景对配色的影响。
     const bins = Array.from({ length: 12 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
     for (let i = 0; i < px.length; i += 8) {
       const r = px[i], g = px[i + 1], b = px[i + 2];
@@ -124,6 +126,7 @@ export function extractAlbumPalette(img: HTMLImageElement, cacheKey?: string): A
     const top1 = bins[0].w > 0 ? bins[0] : { w: 1, r: 90, g: 150, b: 235 };
     const [h1, s1] = rgbToHsl(top1.r / top1.w, top1.g / top1.w, top1.b / top1.w);
 
+    // 色相首尾相接，按环上的较短距离筛选与主色有明显差异的第二种颜色。
     let top2 = null;
     for (let i = 1; i < bins.length; i++) {
       if (bins[i].w <= 0.1) continue;

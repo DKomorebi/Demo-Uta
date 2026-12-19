@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { loginNeteaseByCellphone, verifyNeteaseCookie } from "@/lib/netease";
 import { prisma } from "@/lib/prisma";
 
-/** 代替用户通过手机号+密码向网易云登录并自动提取 Cookie 存入本系统 */
+/** 通过手机号登录网易云，成功后将会话绑定到当前用户。 */
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录本系统账号" }, { status: 401 });

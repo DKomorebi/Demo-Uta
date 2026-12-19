@@ -21,7 +21,7 @@ function pruneExpiredSessions() {
   }
 }
 
-/** GET: 生成 QQ 音乐官方扫码二维码；带 ?sessionId= 时轮询状态并自动保存 Cookie 到 Prisma */
+/** 未传 sessionId 时生成 QQ 音乐二维码，传入时查询扫码状态并在授权后保存会话。 */
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });

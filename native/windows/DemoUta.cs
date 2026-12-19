@@ -96,6 +96,7 @@ class DemoUta : Form {
         web.Dispose();
         if (service != null) {
             if (!service.HasExited) {
+                // 关闭标准输入通知本机服务退出，超时后才强制结束进程。
                 service.StandardInput.Close();
                 if (!service.WaitForExit(1600)) service.Kill();
             }

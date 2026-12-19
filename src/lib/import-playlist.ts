@@ -21,6 +21,7 @@ export async function importPlaylist(
   const songs = [...new Map(rpl.songs.filter(s => s.id && s.name).map(s => [s.id, s])).values()];
   return prisma.$transaction(async tx => {
     const skipped = await tx.skippedPlaylist.findUnique({ where: key, select: { id: true } });
+    // 已移除的歌单只接受指定记录的恢复请求，普通同步不能将其重新导入。
     if (skipped?.id !== restoreId) return null;
 
     const { playlistId } = await tx.playlistOrigin.upsert({
@@ -55,6 +56,7 @@ export async function importPlaylist(
         await tx.playlistSong.update({ where:{id:row.id}, data:{...fields, platformPosition} });
       }
     }
+    // 仅在平台返回完整列表时清理缺失曲目，保留用户隐藏和手动添加的记录。
     if (!rpl.incomplete) {
       const missing = [...byId.values()].filter(song => song.platformPosition !== null);
       for (let i = 0; i < missing.length; i += 100) {
@@ -65,7 +67,7 @@ export async function importPlaylist(
         if (retain.length) await tx.playlistSong.updateMany({ where: { id: { in: retain } }, data: { platformPosition: null } });
       }
     }
-    // 未完成完整同步的旧歌单仍按添加时间展示，因此同批次倒序写入。
+    // 旧歌单在首次完整同步前按添加时间倒序展示，因此同批歌曲倒序写入。
     added.reverse();
     for (let i = 0; i < added.length; i += 100) {
       await tx.playlistSong.createMany({data:added.slice(i,i+100)});

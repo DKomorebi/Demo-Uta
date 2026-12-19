@@ -43,6 +43,7 @@ export function createCodeStore(now = Date.now) {
       sends.set(key, [...recent, time]);
       sends.set("*", [...all, time]);
       codes.set(key, challenge);
+      // 邮件可能延迟返回。投递失败时只撤销本次验证码，保留期间新签发的验证码。
       try {
         if (await deliver(code) === false && codes.get(key) === challenge) codes.delete(key);
         return true;

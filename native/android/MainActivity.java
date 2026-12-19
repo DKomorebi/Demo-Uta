@@ -99,6 +99,7 @@ public final class MainActivity extends Activity {
     }
 
     private String startRuntime(File home) throws Exception {
+        // Activity 重建时复用进程内的音乐服务，避免重复启动 Node 运行时。
         synchronized (MainActivity.class) {
             if (address != null) return address;
             System.loadLibrary("c++_shared");
@@ -120,6 +121,7 @@ public final class MainActivity extends Activity {
                 }
                 marker.createNewFile();
             }
+            // 每次启动使用独立的就绪文件，避免读取上次运行遗留的地址。
             final File ready = new File(home,"ready-" + UUID.randomUUID());
             final String script = new File(runtime,"server.cjs").getAbsolutePath();
             new Thread(null, () -> {
