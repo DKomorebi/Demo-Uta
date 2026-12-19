@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LyricLine, SongMeta, TrackPayload } from "@/types/music";
 import { usePitchShift } from "./usePitchShift";
+import { useVocalReduction } from "./useVocalReduction";
 import { practicePoint, type PracticeLoop } from "@/lib/lyric-timeline";
 
 export const DEFAULT_VOLUME = 0.75;
@@ -35,14 +36,16 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const freqDataRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
-  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
-  const pitch = usePitchShift(sourceRef, analyserRef);
+  const pitchInputRef = useRef<AudioNode | null>(null);
+  const vocalReduction = useVocalReduction();
+  const { connect: connectVocalReduction } = vocalReduction;
+  const pitch = usePitchShift(pitchInputRef, analyserRef);
   const { resetPitch } = pitch;
   // Web Audio 频谱分析
   const ensureAudioAnalyser = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (sourceRef.current) {
+    if (pitchInputRef.current) {
       if (audioCtxRef.current?.state === "suspended") audioCtxRef.current.resume().catch(() => {});
       return;
     }
@@ -54,17 +57,21 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
       analyser.fftSize = 1024;
       analyser.maxDecibels = -12;
       analyser.smoothingTimeConstant = 0.4;
-      const src = ctx.createMediaElementSource(audio);
-      src.connect(analyser);
+      // 固定变调入口，让人声处理器加载后可以独立切换上游。
+      const pitchInput = ctx.createGain();
+      pitchInput.connect(analyser);
       analyser.connect(ctx.destination);
+      const src = ctx.createMediaElementSource(audio);
+      src.connect(pitchInput);
       audioCtxRef.current = ctx;
       analyserRef.current = analyser;
       freqDataRef.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-      sourceRef.current = src;
+      pitchInputRef.current = pitchInput;
+      void connectVocalReduction(src, pitchInput);
     } catch {
-      // 频谱分析不可用时仍允许播放。
+      // 无法初始化 Web Audio 时保留媒体元素播放。
     }
-  }, []);
+  }, [connectVocalReduction]);
 
   useEffect(() => () => {
     loadRef.current?.abort();
@@ -352,7 +359,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     audioRef, audioEvents, currentTrack, lyricsId, isPlaying, ready, statusHint: statusHint || sourceHint, audioUnavailableMsg,
     durationRef, isDraggingRef, dragPreviewSecRef, bassRef, highRef, rate, setRate, volume, setVolume,
     getCurrentSec, seek, togglePlayPause, startPlayback, loadTrackAndPlay, repeatOnEnd,
-    loop, setLoop, pointA, markAB, pitch,
+    loop, setLoop, pointA, markAB, pitch, vocalReduction,
   };
 }
 

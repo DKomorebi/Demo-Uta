@@ -4,22 +4,23 @@ interface Props {
   label: string;
   value: number;
   min?: number;
+  disabled?: boolean;
   icon: ReactNode;
   action: string;
   onAction: () => void;
   onChange: (value: number) => void;
 }
 
-export function DockSlider({ label, value, min = 0, icon, action, onAction, onChange }: Props) {
+export function DockSlider({ label, value, min = 0, disabled, icon, action, onAction, onChange }: Props) {
   const progress = (value - min) / (1 - min);
   const display = min ? Number(value.toFixed(3)) + "×" : Math.round(value * 100) + "%";
   return <div className="dock-volume">
-    <button type="button" onClick={onAction} aria-label={action} title={action}
+    <button type="button" disabled={disabled} onClick={onAction} aria-label={action} title={action}
       className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:text-white">
       {icon}
     </button>
     <div className="volume-range">
-      <input type="range" min={min} max={1} step="any" value={value}
+      <input type="range" disabled={disabled} min={min} max={1} step="any" value={value}
         aria-label={label} aria-valuetext={display}
         onChange={event => {
           const range = event.currentTarget;
@@ -52,7 +53,7 @@ export function DockSlider({ label, value, min = 0, icon, action, onAction, onCh
           style={{ left: percent + "%", background: progress * 100 >= percent ? "rgba(0,0,0,.19)" : "rgba(255,255,255,.24)" }} />)}
       </span>
     </div>
-    <button type="button" onClick={onAction} title={action} aria-label={label + " " + display + "，" + action}
+    <button type="button" disabled={disabled} onClick={onAction} title={action} aria-label={label + " " + display + "，" + action}
       className="volume-value h-11">{display}</button>
   </div>;
 }

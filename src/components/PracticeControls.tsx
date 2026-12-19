@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { DockSlider } from "./DockSlider";
-import { Repeat2, ArrowLeftRight, X, Timer, Minus, Plus } from "lucide-react";
+import { Repeat2, ArrowLeftRight, X, Timer, MicVocal, Minus, Plus } from "lucide-react";
 import { lineIndexAt, lineLoop } from "@/lib/lyric-timeline";
 import { formatTime } from "@/lib/client-utils";
 import type { AudioPlayer } from "@/hooks/useAudioPlayer";
@@ -63,7 +63,7 @@ function PitchStep({ pitch, direction, ready }: {
 }
 
 export function PracticeControls({ player, lines, children }: PracticeProps & { children: ReactNode }) {
-  const { ready, rate, setRate, loop, setLoop, pointA, markAB } = player;
+  const { ready, rate, setRate, loop, setLoop, pointA, markAB, vocalReduction } = player;
   const { semitones, resetPitch, error } = player.pitch;
   const ab = loop?.kind === "ab";
   const single = loop?.kind === "line";
@@ -78,6 +78,15 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
       {children}
       <DockSlider label="播放倍速" value={rate} min={0.5} onChange={setRate}
         icon={<Timer size={18} />} action="恢复原速" onAction={() => setRate(1)} />
+      <DockSlider
+        label="人声保留量"
+        disabled={!vocalReduction.available}
+        value={vocalReduction.level}
+        onChange={vocalReduction.change}
+        icon={<MicVocal size={18} className={vocalReduction.level < 1 ? "text-[var(--accent-lit)]" : ""} />}
+        action={vocalReduction.level < 1 ? "恢复原声" : "弱化人声"}
+        onAction={vocalReduction.toggle}
+      />
       <div role="group" aria-label="调性" className="grid grid-cols-3 gap-2 text-white/85">
         <PitchStep pitch={player.pitch} direction={-1} ready={ready} />
         <button type="button" className="dock-action text-sm tabular-nums" data-active={semitones !== 0}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import type { StretchNode } from "signalsmith-stretch";
 
 export function usePitchShift(
-  sourceRef: RefObject<MediaElementAudioSourceNode | null>,
+  sourceRef: RefObject<AudioNode | null>,
   analyserRef: RefObject<AnalyserNode | null>,
 ) {
   const [semitones, setSemitones] = useState(0);
