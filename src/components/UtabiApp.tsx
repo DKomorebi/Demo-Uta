@@ -160,10 +160,18 @@ export function UtabiApp() {
   }, []);
 
   // ==================== Hero 伪 PS5 悬停壁纸双缓冲 ====================
-  const updateHeroHoverWallpaper = useCallback((rawCover?: string) => {
+  const updateHeroHoverWallpaper = useCallback(function loadWallpaper(rawCover?: string, fallbackCover?: string): void {
     if (background !== "immersive") return;
     const proxied = getProxiedCoverUrl(rawCover);
-    if (!proxied || proxied.startsWith("data:") || proxied === lastHeroHoverUrlRef.current) return;
+    if (!proxied || proxied.startsWith("data:")) {
+      if (fallbackCover === undefined) return;
+      if (fallbackCover) return loadWallpaper(fallbackCover, "");
+      lastHeroHoverUrlRef.current = "";
+      if (heroHoverARef.current) heroHoverARef.current.style.opacity = "0";
+      if (heroHoverBRef.current) heroHoverBRef.current.style.opacity = "0";
+      return;
+    }
+    if (proxied === lastHeroHoverUrlRef.current) return;
     lastHeroHoverUrlRef.current = proxied;
 
     const img = new Image();
@@ -181,16 +189,16 @@ export function UtabiApp() {
         gsap.fromTo(nextEl, { scale: 1.02 }, { scale: 1.0, duration: 1.2, ease: "power2.out", overwrite: "auto" });
       }
     };
+    img.onerror = () => {
+      if (lastHeroHoverUrlRef.current !== proxied) return;
+      lastHeroHoverUrlRef.current = "";
+      // 悬停预览失败时保留原壁纸，默认壁纸失败时继续回退。
+      if (fallbackCover !== undefined) {
+        loadWallpaper(getProxiedCoverUrl(fallbackCover) === proxied ? "" : fallbackCover, "");
+      }
+    };
     img.src = proxied;
   }, [background]);
-
-  useEffect(() => {
-    if (background !== "immersive") {
-      lastHeroHoverUrlRef.current = "";
-      return;
-    }
-    updateHeroHoverWallpaper(featuredSongs[0]?.cover);
-  }, [background, featuredSongs, updateHeroHoverWallpaper]);
 
   useEffect(() => {
     playModeRef.current = playMode;
@@ -318,6 +326,15 @@ export function UtabiApp() {
     [historySongs, featuredSongs],
   );
   const heroLeadId = displayHeroSongs[0]?.id ?? "";
+  const heroLeadCover = displayHeroSongs[0]?.cover ?? "";
+  const playbackCover = hasActivePlayback ? currentTrack?.cover : undefined;
+  useEffect(() => {
+    if (background !== "immersive") {
+      lastHeroHoverUrlRef.current = "";
+      return;
+    }
+    updateHeroHoverWallpaper(playbackCover, heroLeadCover);
+  }, [background, playbackCover, heroLeadCover, updateHeroHoverWallpaper]);
   const lastHeroLeadId = useRef("");
   useEffect(() => {
     setFocusedHeroIdx(0);
