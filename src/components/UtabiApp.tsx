@@ -128,7 +128,13 @@ export function UtabiApp() {
   const playlistRef = useRef<SongMeta[]>([]);
   const currentIndexRef = useRef(0);
 
-  const [albumCoverUrl, setAlbumCoverUrl] = useState("");
+  const [holdingHero, setHoldingHero] = useState(false);
+  const entryCoverRef = useRef<HTMLImageElement | null>(null);
+  const [leavingHero, setLeavingHero] = useState(false);
+  const releaseHero = useCallback(() => {
+    entryCoverRef.current = null;
+    setHoldingHero(false);
+  }, []);
   const { background, selectBackground, layerRef, showImmersive, pageVisible } = usePlayerBackground(reduceMotion);
   const [albumPalette, setAlbumPalette] = useState<AlbumPalette>(DEFAULT_PALETTE);
   const [toastPlaying, setToastPlaying] = useState(true);
@@ -160,7 +166,7 @@ export function UtabiApp() {
 
   // 先加载新封面，再交替切换两层壁纸，避免加载期间出现空白。
   const updateHeroHoverWallpaper = useCallback(function loadWallpaper(rawCover?: string, fallbackCover?: string): void {
-    if (background !== "immersive") return;
+    if (background !== "immersive" || (viewRef.current === "player" && fallbackCover === undefined)) return;
     const proxied = getProxiedCoverUrl(rawCover);
     if (!proxied || proxied.startsWith("data:")) {
       if (fallbackCover === undefined) return;
@@ -177,6 +183,10 @@ export function UtabiApp() {
     img.crossOrigin = "anonymous";
     img.onload = () => {
       if (lastHeroHoverUrlRef.current !== proxied) return;
+      if (viewRef.current === "player" && transitioningRef.current) {
+        lastHeroHoverUrlRef.current = "";
+        return;
+      }
       const nextEl = heroHoverSlotRef.current === "a" ? heroHoverBRef.current : heroHoverARef.current;
       const prevEl = heroHoverSlotRef.current === "a" ? heroHoverARef.current : heroHoverBRef.current;
       if (!nextEl || !prevEl) return;
@@ -285,14 +295,14 @@ export function UtabiApp() {
   const hasActivePlayback = Boolean(currentTrack && !audioUnavailable);
   const showProgress = view === "player" || hasActivePlayback;
 
+  const proxiedCover = getProxiedCoverUrl(currentTrack?.cover);
+  const albumCoverUrl = proxiedCover.startsWith("data:") ? "" : proxiedCover;
   useEffect(() => {
-    const url = getProxiedCoverUrl(currentTrack?.cover);
-    if (!url || url.startsWith("data:")) {
-      setAlbumCoverUrl("");
+    const url = albumCoverUrl;
+    if (!url) {
       setAlbumPalette(DEFAULT_PALETTE);
       return;
     }
-    setAlbumCoverUrl(url);
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => setAlbumPalette(extractAlbumPalette(img, url) ?? DEFAULT_PALETTE);
@@ -302,7 +312,7 @@ export function UtabiApp() {
       img.onload = null;
       img.onerror = null;
     };
-  }, [currentTrack?.cover]);
+  }, [albumCoverUrl]);
 
   useEffect(() => {
     if (albumPalette === DEFAULT_PALETTE) return;
@@ -332,8 +342,9 @@ export function UtabiApp() {
       lastHeroHoverUrlRef.current = "";
       return;
     }
+    if (leavingHero) return;
     updateHeroHoverWallpaper(playbackCover, heroLeadCover);
-  }, [background, playbackCover, heroLeadCover, updateHeroHoverWallpaper]);
+  }, [background, leavingHero, playbackCover, heroLeadCover, updateHeroHoverWallpaper]);
   const lastHeroLeadId = useRef("");
   useEffect(() => {
     setFocusedHeroIdx(0);
@@ -392,6 +403,12 @@ export function UtabiApp() {
     showPlayer(songMeta, sourceImgEl);
   });
 
+  useEffect(() => {
+    if (view !== "player" || holdingHero || reduceMotionRef.current) return;
+    const fade = gsap.to(heroBgRef.current, { autoAlpha: 0, duration: .62, delay: .08, ease: "power2.inOut" });
+    return () => { fade.kill(); };
+  }, [view, holdingHero]);
+
   const showPlayer = contextSafe((songMeta: SongMeta, sourceImgEl?: HTMLImageElement | null) => {
     if (viewRef.current === "player" || transitioningRef.current) return;
 
@@ -411,10 +428,19 @@ export function UtabiApp() {
     const tl = gsap.timeline({
       onComplete: () => {
         transitioningRef.current = false;
+        setLeavingHero(false);
         if (activeLyricIdxRef.current >= 0) scrollReelTo(activeLyricIdxRef.current, false);
       },
     });
 
+    const immersive = background === "immersive";
+    if (immersive) {
+      // Only the wallpaper waits for decoding. Never stall playback or navigation.
+      entryCoverRef.current = sourceImgEl ?? null;
+      setLeavingHero(true);
+      setHoldingHero(true);
+      tl.call(releaseHero, [], .32);
+    }
     if (sourceImgEl && flipGhostRef.current && flipGhostImgRef.current) {
       const rect = sourceImgEl.getBoundingClientRect();
       flipGhostImgRef.current.src = getProxiedCoverUrl(songMeta.cover) || makeFallbackCover(songMeta.name);
@@ -436,11 +462,11 @@ export function UtabiApp() {
         {
           x: window.innerWidth * 0.5 - (rect.left + rect.width * 0.5),
           y: window.innerHeight * 0.48 - (rect.top + rect.height * 0.5),
-          scale: 4.4,
+          scale: immersive ? 1.8 : 4.4,
           autoAlpha: 0,
-          filter: "blur(36px)",
-          duration: 0.8,
-          ease: "expo.inOut",
+          filter: immersive ? "blur(0px)" : "blur(36px)",
+          duration: immersive ? .48 : .8,
+          ease: immersive ? "power2.out" : "expo.inOut",
         },
         0
       );
@@ -459,7 +485,6 @@ export function UtabiApp() {
       },
       0
     )
-      .to(heroBgRef.current, { autoAlpha: 0, duration: 0.78, ease: "power2.inOut" }, 0.1)
       .set(playerStageRef.current, { y: 0, scale: 1, pointerEvents: "auto" }, 0.28)
       .fromTo(playerStageRef.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.48, ease: "power2.out" }, 0.28)
       .fromTo(
@@ -1015,6 +1040,9 @@ export function UtabiApp() {
         {showImmersive && (
           <FluidBackground
             coverUrl={albumCoverUrl}
+            entryCoverRef={entryCoverRef}
+            holdingHero={holdingHero}
+            onPrepared={releaseHero}
             palette={albumPalette}
             active={view === "player" && pageVisible && !reduceMotion}
             playing={isPlaying}
