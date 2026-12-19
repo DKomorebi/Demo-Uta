@@ -8,7 +8,7 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', '"Noto Sans JP"', "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)"],
       },
       transitionTimingFunction: {
         cinema: "cubic-bezier(0.22, 1, 0.36, 1)",

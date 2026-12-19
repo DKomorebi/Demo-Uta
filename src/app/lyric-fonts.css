@@ -3,19 +3,28 @@
 @import "@fontsource-variable/noto-sans-sc";
 @import "@fontsource-variable/noto-sans-kr";
 
+:root {
+  --font-latin: "Noto Sans Variable";
+  --font-ja: "Noto Sans JP Variable";
+  --font-zh: "Noto Sans SC Variable";
+  --font-ko: "Noto Sans KR Variable";
+  /* 未标注语言的中日共用汉字优先使用日文字形。 */
+  --font-sans: var(--font-latin), var(--font-ja), var(--font-zh), var(--font-ko), system-ui, sans-serif;
+}
+
 .lyric-text[lang="und-Latn"] {
-  font-family: "Noto Sans Variable", system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .lyric-text[lang="ja"],
 .lyric-text ruby[lang="ja"] {
-  font-family: "Noto Sans JP Variable", system-ui, sans-serif;
+  font-family: var(--font-ja), var(--font-latin), var(--font-zh), var(--font-ko), system-ui, sans-serif;
 }
 
 .lyric-text[lang="zh"] {
-  font-family: "Noto Sans SC Variable", system-ui, sans-serif;
+  font-family: var(--font-zh), var(--font-latin), var(--font-ja), var(--font-ko), system-ui, sans-serif;
 }
 
 .lyric-text[lang="ko"] {
-  font-family: "Noto Sans KR Variable", system-ui, sans-serif;
+  font-family: var(--font-ko), var(--font-latin), var(--font-ja), var(--font-zh), system-ui, sans-serif;
 }

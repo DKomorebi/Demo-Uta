@@ -93,7 +93,7 @@ body {
   overflow: hidden;
   background-color: #121724;
   color: #ffffff;
-  font-family: "Plus Jakarta Sans", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   user-select: none;
