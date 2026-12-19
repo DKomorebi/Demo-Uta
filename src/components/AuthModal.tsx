@@ -18,11 +18,16 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  // 退场完成后卸载表单，快速重开时也用新 key 清空非受控的密码和验证码。
+  const [formKey, setFormKey] = useState(0);
 
   useGSAP(
     () => {
       if (!backdropRef.current || !cardRef.current || !rootRef.current) return;
+      gsap.killTweensOf([backdropRef.current, cardRef.current]);
       if (open) {
+        resetForm();
+        setFormKey(key => key + 1);
         gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.25, ease: "power2.out" });
         gsap.fromTo(
           cardRef.current,
@@ -30,6 +35,8 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
           { scale: 1, y: 0, autoAlpha: 1, duration: 0.36, ease: "power3.out" }
         );
       } else {
+        pending.current?.abort();
+        pending.current = null;
         gsap.to(backdropRef.current, { autoAlpha: 0, duration: 0.2, ease: "power2.in" });
         gsap.to(cardRef.current, {
           scale: 0.94,
@@ -37,6 +44,10 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
           autoAlpha: 0,
           duration: 0.22,
           ease: "power2.in",
+          onComplete: () => {
+            setFormKey(0);
+            resetForm();
+          },
         });
       }
     },
@@ -68,16 +79,14 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
     return () => window.clearInterval(timer);
   }, [counting]);
 
-  useEffect(() => {
-    if (open) return;
-    pending.current?.abort();
+  function resetForm() {
     setBusy(null);
     setMode("login");
     setEmail("");
     setAccount("");
     setError("");
     setNotice("");
-  }, [open]);
+  }
 
   function switchMode(next: typeof mode) {
     if (busy) return;
@@ -149,7 +158,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
           <h2 id="auth-title" className="text-xl font-bold">{title}</h2>
           <button aria-label="关闭登录弹窗" className="rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white" onClick={onClose}><X size={18}/></button>
         </div>
-        {open && <form key={mode} onSubmit={submit} className="flex flex-col gap-3">
+        {formKey > 0 && <form key={`${formKey}-${mode}`} onSubmit={submit} className="flex flex-col gap-3">
           {login ? (
             <input className={input} required name="account" aria-label="用户名或邮箱" placeholder="用户名或邮箱"
               autoComplete="username" value={account} onChange={e => setAccount(e.target.value)} />
