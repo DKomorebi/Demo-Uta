@@ -193,17 +193,17 @@ nextjs-portal,
 }
 
 @media (min-width: 768px) {
-  [data-player-background="soft"] .phone-picks button {
-    box-shadow: 0 5px 12px -5px rgb(0 0 0 / 22%);
-    transition-property: transform, box-shadow;
+  [data-player-background="soft"] .hero-card-art {
+    box-shadow: 0 5px 14px -6px rgb(0 0 0 / 26%);
   }
 
-  [data-player-background="soft"] .phone-picks button[data-highlighted="true"] {
-    box-shadow: 0 8px 16px -6px rgb(0 0 0 / 30%);
+  [data-player-background="soft"] .hero-card.is-focused .hero-card-art {
+    box-shadow: 0 10px 22px -8px rgb(0 0 0 / 34%), 0 0 24px var(--accent-soft);
   }
 }
 
-[data-player-background="focus"] .phone-picks button,
+[data-player-background="focus"] .hero-card-art,
+[data-player-background="focus"] .hero-card.is-focused .hero-card-art,
 [data-player-background="focus"] .player-dock {
   box-shadow: none;
 }
@@ -240,6 +240,256 @@ nextjs-portal,
 /* 胶片颗粒 */
 .cinema-grain {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 首页歌曲焦点轨道 */
+.hero-rail {
+  position: relative;
+  width: 100%;
+}
+.hero-rail-viewport {
+  position: relative;
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 48px;
+  touch-action: pan-y pinch-zoom;
+}
+.hero-rail-viewport.is-overflowing {
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-size: 100% calc(100% + 96px);
+  -webkit-mask-size: 100% calc(100% + 96px);
+  mask-position: 0 -48px;
+  -webkit-mask-position: 0 -48px;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-clip: no-clip;
+  -webkit-mask-clip: no-clip;
+}
+.hero-rail-track {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  flex: 0 0 auto;
+  width: max-content;
+  margin-inline: auto;
+  gap: 20px;
+  padding: 22px 28px 10px;
+  will-change: transform;
+}
+.hero-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: clamp(100px, 8.2vw, 122px);
+  flex: none;
+  perspective: 900px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero-card-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 18px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  transform-origin: 50% 50%;
+  will-change: transform, filter;
+  transition: box-shadow 320ms var(--ease-cinema);
+}
+.hero-card.is-focused .hero-card-art {
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.2),
+    0 0 38px var(--accent-soft);
+}
+.hero-card:focus-visible .hero-card-art {
+  outline: 2px solid var(--accent-lit);
+  outline-offset: 4px;
+}
+.hero-card-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.hero-card-sheen {
+  position: absolute;
+  inset: -35%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(112deg, transparent 34%, rgba(255, 255, 255, 0.26) 47%, rgba(255, 226, 170, 0.18) 52%, transparent 66%);
+  transform: translateX(-55%);
+}
+.hero-card.is-focused .hero-card-sheen {
+  animation: hero-sheen 640ms var(--ease-cinema) both;
+}
+@keyframes hero-sheen {
+  0% { opacity: 0; transform: translateX(-55%); }
+  22% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateX(55%); }
+}
+.hero-card-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+}
+.hero-card-name,
+.hero-card-artist {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.86);
+  transition: color 260ms ease, opacity 280ms ease, transform 360ms var(--ease-cinema);
+}
+.hero-card-artist {
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.46);
+  transition: color 260ms ease, opacity 280ms ease, transform 360ms var(--ease-cinema);
+}
+.hero-card.is-focused .hero-card-name { color: #fff; }
+.hero-card.is-focused .hero-card-artist { color: rgba(255, 255, 255, 0.72); }
+/* 只显示聚焦卡片的文字，其余封面保留占位，与 PS5 主页一致。 */
+.hero-card:not(.is-focused) .hero-card-name,
+.hero-card:not(.is-focused) .hero-card-artist {
+  opacity: 0;
+  transform: translateY(-18px);
+  transition: color 160ms ease, opacity 120ms ease-in, transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition-delay: 0ms;
+}
+/* 退场与入场顺序相反：歌手先收起，歌名稍后收起，封面随焦点移走缩小。
+   歌名先上移，透明度延迟到位移过半后再淡出，让上移过程可见。 */
+.hero-card:not(.is-focused) .hero-card-name {
+  opacity: 0;
+  transform: translateY(-18px);
+  transition: color 160ms ease, opacity 160ms ease-in 60ms, transform 240ms cubic-bezier(0.4, 0, 0.2, 1) 30ms;
+  transition-delay: 0ms;
+}
+/* 只有聚焦卡片显示文字，因此它的文字区域可以比封面更宽，居中向两侧展开，减少省略。 */
+.hero-card.is-focused .hero-card-meta {
+  width: 260px;
+}
+/* 入场顺序：封面先放大，歌名稍后出现，歌手再跟上，形成拖尾式的层次。 */
+.hero-card.is-focused .hero-card-name {
+  transition-delay: 140ms;
+}
+.hero-card.is-focused .hero-card-artist {
+  transition-delay: 250ms;
+}
+
+/* 骨架屏 */
+.hero-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: clamp(100px, 8.2vw, 122px);
+  flex: none;
+  pointer-events: none;
+}
+.hero-skeleton-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 18px;
+}
+.hero-skeleton-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+}
+.hero-skeleton-line {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+}
+.hero-skeleton-line:first-child { width: 72%; height: 12px; }
+.hero-skeleton-line:last-child { width: 46%; }
+.hero-skeleton-art,
+.hero-skeleton-line {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+}
+.hero-skeleton-art::after,
+.hero-skeleton-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.13) 45%, transparent 70%);
+  transform: translateX(-100%);
+  animation: hero-shimmer 1.6s ease-in-out infinite;
+  animation-delay: var(--sk-delay, 0ms);
+}
+@keyframes hero-shimmer {
+  to { transform: translateX(100%); }
+}
+.hero-rail-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 190px;
+  padding: 24px 28px 36px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.55);
+}
+.hero-rail-empty button {
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.hero-rail-empty button:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-card-art, .hero-card-name, .hero-card-artist,
+  .hero-card:not(.is-focused) .hero-card-name, .hero-card:not(.is-focused) .hero-card-artist,
+  .hero-card.is-focused .hero-card-name, .hero-card.is-focused .hero-card-artist { transition: none; transition-delay: 0ms; }
+  .hero-card-sheen { display: none; }
+  .hero-skeleton-art::after,
+  .hero-skeleton-line::after {
+    animation: none;
+    opacity: 0.35;
+    transform: none;
+  }
 }
 
 /* 淡化歌词视口上下边缘。 */
@@ -441,23 +691,41 @@ nextjs-portal,
   animation-play-state: paused;
 }
 
-/* 外层控制律动，暂停时冻结当前高度，内层从该高度收成圆点。 */
+/* 三根竖条以中线为基准上下对称律动；只用 transform 缩放，避免逐帧改变 height 引起抖动。
+   暂停时由 --eq-amp 过渡到 0，振幅平滑收缩成中间的三个点。 */
+@property --eq-amp {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
 @keyframes eq-bounce {
-  0%, 100% { height: 3px; }
-  50% { height: var(--eq-peak); }
+  0%, 100% { transform: scaleY(0.18); }
+  50% { transform: scaleY(calc(0.18 + (var(--eq-scale) - 0.18) * var(--eq-amp))); }
+}
+
+.eq-indicator {
+  transition: --eq-amp 240ms ease-in-out;
+}
+
+.hero-card-eq {
+  transform-origin: 100% 100%;
+}
+
+.eq-indicator[data-playing="false"] {
+  --eq-amp: 0;
 }
 
 .eq-bar {
-  --eq-peak: 12px;
+  --eq-scale: 0.86;
   display: flex;
   align-items: center;
-  width: 2.5px;
-  height: var(--eq-peak);
-  animation: eq-bounce 850ms ease-in-out infinite;
+  width: 2px;
+  height: 14px;
 }
 
-.eq-bar:nth-child(2) { --eq-peak: 14px; animation-delay: -670ms; }
-.eq-bar:nth-child(3) { --eq-peak: 10px; animation-delay: -510ms; }
+.eq-bar:nth-child(2) { --eq-scale: 1; }
+.eq-bar:nth-child(3) { --eq-scale: 0.72; }
 
 .eq-bar::before {
   content: "";
@@ -465,20 +733,23 @@ nextjs-portal,
   height: 100%;
   border-radius: 999px;
   background-color: var(--accent-lit);
-  transition: height 240ms ease-in-out, opacity 240ms ease-in-out;
+  transform-origin: 50% 50%;
+  animation: eq-bounce 850ms ease-in-out infinite;
+  transition: opacity 240ms ease-in-out;
 }
 
-.eq-indicator[data-playing="false"] .eq-bar {
-  animation-play-state: paused;
-}
+.eq-bar:nth-child(2)::before { animation-delay: -670ms; }
+.eq-bar:nth-child(3)::before { animation-delay: -510ms; }
 
 .eq-indicator[data-playing="false"] .eq-bar::before {
-  height: 2.5px;
   opacity: 0.75;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .eq-bar { animation: none; }
+  .eq-bar::before {
+    animation: none;
+    transform: scaleY(calc(0.18 + (var(--eq-scale) - 0.18) * var(--eq-amp)));
+  }
   *,
   *::before,
   *::after {
@@ -750,18 +1021,85 @@ nextjs-portal,
   .search-results { height: max(140px, calc(100dvh - 235px - env(safe-area-inset-bottom))); }
   [aria-label="选歌首页"][data-search-open="true"] .phone-picks { visibility: hidden; }
   .phone-picks { width:100%; min-height: 0; flex: 1; }
-  .phone-picks [role="group"] {
-    flex-direction: column; gap: 4px; overflow: hidden auto; overscroll-behavior: contain;
-    padding: 0 0 16px; touch-action: pan-y pinch-zoom; mask-image: linear-gradient(black 96%, transparent);
+  .hero-picks-title { padding-left: 0; margin-bottom: 10px; }
+  .hero-rail { display: flex; flex: 1; min-height: 0; }
+  .hero-rail-viewport {
+    display: block;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y pinch-zoom;
+    mask-image: linear-gradient(black 96%, transparent);
+    -webkit-mask-image: linear-gradient(black 96%, transparent);
   }
-  .phone-picks button {
-    display: flex; align-items: center; gap: 14px; width: 100%; aspect-ratio: auto;
-    padding: 6px 10px 6px 6px; background: transparent; border-radius: 16px;
-    transform: none !important; box-shadow: none;
+  .hero-rail-viewport.is-overflowing {
+    mask-image: linear-gradient(black 96%, transparent);
+    -webkit-mask-image: linear-gradient(black 96%, transparent);
+    mask-size: auto;
+    -webkit-mask-size: auto;
+    mask-position: 0 0;
+    -webkit-mask-position: 0 0;
+    mask-repeat: repeat;
+    -webkit-mask-repeat: repeat;
+    mask-clip: border-box;
+    -webkit-mask-clip: border-box;
   }
-  .phone-picks button:active, .phone-picks button:has(.eq-indicator) { background: #ffffff14; }
-  .phone-picks button > img { width: 54px; height: 54px; border-radius: 12px; }
-  .phone-picks button > span.absolute { position: static; }
+  .hero-rail-track {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+    margin: 0;
+    padding: 0 0 16px;
+    transform: none !important;
+    will-change: auto;
+  }
+  .hero-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 6px 10px 6px 6px;
+    border-radius: 16px;
+    text-align: left;
+  }
+  .hero-card-art {
+    width: 54px;
+    height: 54px;
+    flex: 0 0 54px;
+    aspect-ratio: auto;
+    border-radius: 12px;
+    transform: none !important;
+    filter: none !important;
+    box-shadow: none !important;
+    transition: none;
+  }
+  .hero-card.is-focused .hero-card-art { box-shadow: none !important; }
+  .hero-card-sheen { display: none; }
+  .hero-card:focus-visible .hero-card-art { outline-offset: 2px; }
+  .hero-card-meta { flex: 1; height: auto; min-height: 32px; gap: 2px; text-align: left; }
+  .hero-card.is-focused .hero-card-meta { width: 100%; }
+  .hero-card-name { font-size: 15px; line-height: 1.35; }
+  .hero-card-artist { font-size: 12px; line-height: 1.35; color: rgba(255,255,255,.55); }
+  .hero-card.is-focused .hero-card-artist { color: rgba(255,255,255,.55); }
+  .hero-card:not(.is-focused) .hero-card-name,
+  .hero-card:not(.is-focused) .hero-card-artist { opacity: 1; transform: none; }
+  .hero-card:active, .hero-card:has(.eq-indicator) { background: #ffffff14; }
+  .hero-card .eq-indicator { transform: scale(.72); transform-origin: bottom right; bottom: 3px; right: 3px; }
+  .hero-skeleton {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 6px 10px 6px 6px;
+  }
+  .hero-skeleton-art { width: 54px; height: 54px; flex: 0 0 54px; aspect-ratio: auto; border-radius: 12px; }
+  .hero-skeleton-meta { flex: 1; align-items: flex-start; gap: 9px; height: auto; }
+  .hero-skeleton-line:first-child { width: 46%; }
+  .hero-skeleton-line:last-child { width: 32%; }
+  .hero-rail-empty { min-height: 160px; }
   [aria-label="沉浸播放舞台"] {
     padding: calc(18px + env(safe-area-inset-top)) 14px calc(var(--phone-bottom) + 48px);
   }
@@ -907,9 +1245,7 @@ nextjs-portal,
   main[aria-label="沉浸播放舞台"] { padding-top:8px; padding-bottom:90px }
   .dock-root .player-dock { position:relative; margin-bottom:0 }
   .phone-picks { align-items:stretch; width:100% }
-  .phone-picks [role=group] { justify-content:flex-start }
-  .phone-picks button > span.md\:hidden { display:flex }
-  .phone-picks button > span.absolute { display:none }
+  .phone-picks .hero-rail-track { align-items:stretch }
   .search-song .md\:hidden { display:inline }
   .search-song [title] { opacity:1 }
   .player-top-bar { max-width:100% }

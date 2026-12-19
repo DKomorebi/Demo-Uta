@@ -1,7 +1,6 @@
 "use client";
 
 import { phoneQuery } from "@/lib/mobile";
-import { CoverImage } from "./CoverImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -34,8 +33,10 @@ import type {
 } from "@/types/music";
 
 import { HomeActions } from "./HomeActions";
+import { HeroSongRail } from "./HeroSongRail";
 import { SongSearch } from "./SongSearch";
 import { LyricsView } from "./LyricsView";
+import { useHeroWallpaper } from "@/hooks/useHeroWallpaper";
 import { DEFAULT_VOLUME, useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useLibrary } from "@/hooks/useLibrary";
 import { useLyrics } from "@/hooks/useLyrics";
@@ -60,8 +61,6 @@ gsap.registerPlugin(useGSAP);
 export function UtabiApp() {
   const appRootRef = useRef<HTMLDivElement | null>(null);
   const heroBgRef = useRef<HTMLDivElement | null>(null);
-  const heroHoverARef = useRef<HTMLDivElement | null>(null);
-  const heroHoverBRef = useRef<HTMLDivElement | null>(null);
   const heroStageRef = useRef<HTMLElement | null>(null);
   const playerStageRef = useRef<HTMLElement | null>(null);
   const flipGhostRef = useRef<HTMLDivElement | null>(null);
@@ -101,11 +100,15 @@ export function UtabiApp() {
 
   // 首页歌曲与搜索状态
   const [featuredSongs, setFeaturedSongs] = useState<SongMeta[]>([]);
+  const [featuredStatus, setFeaturedStatus] = useState<"loading" | "ready" | "error">("loading");
   const [guestHistory, setGuestHistory] = useState<SongMeta[]>([]);
   const [focusedHeroIdx, setFocusedHeroIdx] = useState(0);
+  const focusedHeroIdxRef = useRef(0);
+  focusedHeroIdxRef.current = focusedHeroIdx;
+  const [railHoverCover, setRailHoverCover] = useState<string | null>(null);
+  const [searchHoverCover, setSearchHoverCover] = useState<string | null>(null);
   const [heroResultsOpen, setHeroResultsOpen] = useState(false);
   const heroSearchInputRef = useRef<HTMLInputElement | null>(null);
-  const heroCarouselRef = useRef<HTMLDivElement | null>(null);
 
 
   // 队列播放模式
@@ -137,9 +140,6 @@ export function UtabiApp() {
   const [dockOpen, setDockOpen] = useState(false);
   const closeDock = useCallback(() => setDockOpen(false), []);
 
-  const heroHoverSlotRef = useRef<"a" | "b">("a");
-  const lastHeroHoverUrlRef = useRef("");
-
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<LibraryTab>("favorites");
 
@@ -158,51 +158,6 @@ export function UtabiApp() {
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  // 先加载新封面，再交替切换两层壁纸，避免加载期间出现空白。
-  const updateHeroHoverWallpaper = useCallback(function loadWallpaper(rawCover?: string, fallbackCover?: string): void {
-    if (background !== "immersive" || (viewRef.current === "player" && fallbackCover === undefined)) return;
-    const proxied = getProxiedCoverUrl(rawCover);
-    if (!proxied || proxied.startsWith("data:")) {
-      if (fallbackCover === undefined) return;
-      if (fallbackCover) return loadWallpaper(fallbackCover, "");
-      lastHeroHoverUrlRef.current = "";
-      if (heroHoverARef.current) heroHoverARef.current.style.opacity = "0";
-      if (heroHoverBRef.current) heroHoverBRef.current.style.opacity = "0";
-      return;
-    }
-    if (proxied === lastHeroHoverUrlRef.current) return;
-    lastHeroHoverUrlRef.current = proxied;
-
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (lastHeroHoverUrlRef.current !== proxied) return;
-      if (viewRef.current === "player" && transitioningRef.current) {
-        lastHeroHoverUrlRef.current = "";
-        return;
-      }
-      const nextEl = heroHoverSlotRef.current === "a" ? heroHoverBRef.current : heroHoverARef.current;
-      const prevEl = heroHoverSlotRef.current === "a" ? heroHoverARef.current : heroHoverBRef.current;
-      if (!nextEl || !prevEl) return;
-      nextEl.style.backgroundImage = `url("${proxied}")`;
-      nextEl.style.opacity = "0.74";
-      prevEl.style.opacity = "0";
-      heroHoverSlotRef.current = heroHoverSlotRef.current === "a" ? "b" : "a";
-      if (!reduceMotionRef.current) {
-        gsap.fromTo(nextEl, { scale: 1.02 }, { scale: 1.0, duration: 1.2, ease: "power2.out", overwrite: "auto" });
-      }
-    };
-    img.onerror = () => {
-      if (lastHeroHoverUrlRef.current !== proxied) return;
-      lastHeroHoverUrlRef.current = "";
-      // 悬停预览失败时保留原壁纸，默认壁纸失败时继续回退。
-      if (fallbackCover !== undefined) {
-        loadWallpaper(getProxiedCoverUrl(fallbackCover) === proxied ? "" : fallbackCover, "");
-      }
-    };
-    img.src = proxied;
-  }, [background]);
-
   useEffect(() => {
     playModeRef.current = playMode;
   }, [playMode]);
@@ -212,13 +167,22 @@ export function UtabiApp() {
     featuredRequest.current?.abort();
     const controller = new AbortController();
     featuredRequest.current = controller;
+    setFeaturedStatus("loading");
     fetch("/api/featured", { cache: "no-store", signal: controller.signal })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("featured request failed");
+        return r.json();
+      })
       .then((d) => {
+        if (controller.signal.aborted) return;
         const items = (d.items || []) as SongMeta[];
         setFeaturedSongs(items);
+        setFeaturedStatus("ready");
       })
-      .catch(() => {});
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setFeaturedStatus("error");
+      });
   }, []);
 
 
@@ -296,25 +260,6 @@ export function UtabiApp() {
   const proxiedCover = getProxiedCoverUrl(currentTrack?.cover);
   const albumCoverUrl = proxiedCover.startsWith("data:") ? "" : proxiedCover;
   useEffect(() => {
-    // 沉浸模式由 FluidBackground 在封面解码完成时同步更新配色。
-    if (showImmersive) return;
-    const url = albumCoverUrl;
-    if (!url) {
-      setAlbumPalette(DEFAULT_PALETTE);
-      return;
-    }
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => setAlbumPalette(extractAlbumPalette(img, url) ?? DEFAULT_PALETTE);
-    img.onerror = () => setAlbumPalette(DEFAULT_PALETTE);
-    img.src = url;
-    return () => {
-      img.onload = null;
-      img.onerror = null;
-    };
-  }, [albumCoverUrl, showImmersive]);
-
-  useEffect(() => {
     if (albumPalette === DEFAULT_PALETTE) return;
     const style = document.documentElement.style;
     const rgb = albumPalette.accent.join(", ");
@@ -337,43 +282,101 @@ export function UtabiApp() {
   const heroLeadId = displayHeroSongs[0]?.id ?? "";
   const heroLeadCover = displayHeroSongs[0]?.cover ?? "";
   const playbackCover = hasActivePlayback ? currentTrack?.cover : undefined;
+  const heroHoverCover = searchHoverCover || railHoverCover;
+  // 柔和模式首页取色跟随悬停/聚焦的封面；无悬停时为当前聚焦卡（默认播放曲或首曲），再回退播放封面。
+  const softHeroFocusCover = background === "soft" && view === "hero"
+    ? heroHoverCover || displayHeroSongs[focusedHeroIdx]?.cover || ""
+    : "";
+  const softHeroFocusProxied = softHeroFocusCover ? getProxiedCoverUrl(softHeroFocusCover) : "";
+  const paletteCoverUrl = !softHeroFocusProxied.startsWith("data:") && softHeroFocusProxied
+    ? softHeroFocusProxied
+    : albumCoverUrl;
+
   useEffect(() => {
-    if (background !== "immersive") {
-      lastHeroHoverUrlRef.current = "";
+    // 沉浸模式由 FluidBackground 在封面解码完成时同步更新配色。
+    if (showImmersive) return;
+    const url = paletteCoverUrl;
+    if (!url) {
+      setAlbumPalette(DEFAULT_PALETTE);
       return;
     }
-    if (leavingHero) return;
-    updateHeroHoverWallpaper(playbackCover, heroLeadCover);
-  }, [background, leavingHero, playbackCover, heroLeadCover, updateHeroHoverWallpaper]);
-  const lastHeroLeadId = useRef("");
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => setAlbumPalette(extractAlbumPalette(img, url) ?? DEFAULT_PALETTE);
+    img.onerror = () => setAlbumPalette(DEFAULT_PALETTE);
+    img.src = url;
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+    };
+  }, [paletteCoverUrl, showImmersive]);
+
+  const { aRef: heroHoverARef, bRef: heroHoverBRef } = useHeroWallpaper({
+    enabled: background === "immersive" && !leavingHero,
+    // 悬停预览只在首页生效，播放页内保持默认壁纸就绪，返回首页时不会看到旧封面切换。
+    previewCover: view === "hero" ? heroHoverCover || undefined : undefined,
+    targetCover: playbackCover,
+    fallbackCover: heroLeadCover,
+    reduceMotion,
+  });
+
   useEffect(() => {
     setFocusedHeroIdx(0);
+    setRailHoverCover(null);
   }, [heroLeadId]);
 
-  // 仅在首曲变化时，将原有封面向右移动。
-  useGSAP(
-    () => {
-      const previousLeadId = lastHeroLeadId.current;
-      lastHeroLeadId.current = heroLeadId;
-      if (!previousLeadId || previousLeadId === heroLeadId) return;
-      if (window.matchMedia(phoneQuery).matches || !heroCarouselRef.current || reduceMotionRef.current) return;
-      const cards = Array.from(heroCarouselRef.current.children) as HTMLElement[];
-      if (!cards.length) return;
-      gsap.fromTo(
-        cards[0],
-        { scale: 0.86, autoAlpha: 0.4, x: -24 },
-        { scale: 1.12, autoAlpha: 1, x: 0, duration: 0.56, ease: "power3.out", clearProps: "x,opacity", overwrite: "auto" }
-      );
-      if (cards.length > 1) {
-        gsap.fromTo(
-          cards.slice(1),
-          { x: -28 },
-          { x: 0, duration: 0.5, stagger: 0.03, ease: "power3.out", clearProps: "x", overwrite: "auto" }
-        );
-      }
-    },
-    { dependencies: [heroLeadId], scope: appRootRef }
-  );
+  useEffect(() => {
+    if (focusedHeroIdxRef.current > Math.max(0, displayHeroSongs.length - 1)) {
+      setFocusedHeroIdx(Math.max(0, displayHeroSongs.length - 1));
+    }
+  }, [displayHeroSongs.length]);
+
+  useEffect(() => {
+    if (!heroResultsOpen) setSearchHoverCover(null);
+  }, [heroResultsOpen]);
+
+  useEffect(() => {
+    // 切到播放页时清空悬停状态；返回首页时把焦点落回当前播放曲目，衔接舞台淡入。
+    if (view === "player") {
+      setRailHoverCover(null);
+      setSearchHoverCover(null);
+      return;
+    }
+    const playingIdx = currentTrack && hasActivePlayback
+      ? displayHeroSongs.findIndex((song) => song.id === currentTrack.id)
+      : -1;
+    setFocusedHeroIdx(playingIdx >= 0 ? playingIdx : 0);
+    setRailHoverCover(null);
+    setSearchHoverCover(null);
+    // 只在视图切换时复位，避免播放进度更新打断悬停/键盘焦点。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  const updateHeroHoverWallpaper = useCallback((cover: string) => {
+    setSearchHoverCover(cover || null);
+  }, []);
+
+  const handleHeroFocusChange = useCallback((index: number) => {
+    setFocusedHeroIdx(index);
+    const song = displayHeroSongs[index];
+    setRailHoverCover(song?.cover || null);
+  }, [displayHeroSongs]);
+
+  // 提前解码首页封面，悬停切换壁纸时不需要等待图片加载。
+  useEffect(() => {
+    if (view !== "hero") return;
+    const seen = new Set<string>();
+    for (const song of displayHeroSongs) {
+      const url = getProxiedCoverUrl(song.cover);
+      if (!url || url.startsWith("data:") || seen.has(url)) continue;
+      seen.add(url);
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
+      img.src = url;
+      if (typeof img.decode === "function") void img.decode().catch(() => {});
+    }
+  }, [displayHeroSongs, view]);
 
   const setProgressVisual = useCallback((sec: number) => {
     const total = durationRef.current > 0 ? durationRef.current : 1;
@@ -500,6 +503,13 @@ export function UtabiApp() {
         0.36
       );
   });
+
+  const handleHeroActivate = useCallback((
+    song: SongMeta, idx: number, img: HTMLImageElement | null, isNowPlaying: boolean,
+  ) => {
+    if (isNowPlaying) showPlayer(song, img);
+    else transitionToPlayer(song, displayHeroSongs, idx, img);
+  }, [displayHeroSongs, showPlayer, transitionToPlayer]);
 
   const transitionBackToHero = contextSafe(() => {
     if (viewRef.current === "hero" || transitioningRef.current) return;
@@ -634,6 +644,11 @@ export function UtabiApp() {
     onPointerMove(e: React.PointerEvent<HTMLElement>) {
       const state = swipe.current;
       if (e.pointerId !== state.id) return;
+      // 横向滑动由轨道消费并在轨道内阻止冒泡；指针已抬起时清理残留手势状态。
+      if (!state.axis && e.buttons === 0) {
+        state.id = -1;
+        return;
+      }
       const dx = Math.abs(e.clientX - state.x);
       const dy = e.clientY - state.y;
       if (!state.axis) {
@@ -966,6 +981,19 @@ export function UtabiApp() {
         setDockOpen(false);
         return;
       }
+      if (viewRef.current === "hero" && !heroResultsOpen && !dockOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        const target = e.target as Element | null;
+        if (!target?.closest?.("[data-stop-stage-click], input, textarea, select, [contenteditable='true']")) {
+          const cards = appRootRef.current?.querySelectorAll<HTMLButtonElement>(".hero-rail-viewport .hero-card");
+          if (cards?.length) {
+            e.preventDefault();
+            const current = Math.max(0, Math.min(cards.length - 1, focusedHeroIdxRef.current));
+            const next = Math.max(0, Math.min(cards.length - 1, current + (e.key === "ArrowRight" ? 1 : -1)));
+            cards[next]?.focus({ preventScroll: true });
+          }
+          return;
+        }
+      }
       if (viewRef.current === "player") {
         if (e.code === "Space") {
           e.preventDefault();
@@ -988,7 +1016,7 @@ export function UtabiApp() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, getCurrentSec, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
+  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, getCurrentSec, heroResultsOpen, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
 
   const handleToggleFavorite = async (song: SongMeta) => {
     if (!user) { setDockOpen(false); setAuthModalOpen(true); return; }
@@ -1065,13 +1093,15 @@ export function UtabiApp() {
             <>
               <div
                 ref={heroHoverARef}
-                className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
-                style={{ filter: "blur(6px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
+                data-hero-wallpaper="a"
+                className="absolute inset-0 bg-cover bg-[center_26%] opacity-0"
+                style={{ filter: "blur(6px) saturate(122%) brightness(0.76)" }}
               />
               <div
                 ref={heroHoverBRef}
-                className="absolute inset-0 bg-cover bg-[center_26%] opacity-0 transition-opacity duration-[680ms] ease-cinema"
-                style={{ filter: "blur(4px) saturate(122%) brightness(0.76)", transform: "scale(1)" }}
+                data-hero-wallpaper="b"
+                className="absolute inset-0 bg-cover bg-[center_26%] opacity-0"
+                style={{ filter: "blur(4px) saturate(122%) brightness(0.76)" }}
               />
               <div
                 className="absolute inset-0"
@@ -1116,72 +1146,23 @@ export function UtabiApp() {
 
         {/* 首页歌曲列表 */}
         <div className="hero-anim-in phone-picks flex w-full max-w-[1280px] flex-col items-center">
-          <h2 className="mb-3 self-start text-base font-semibold tracking-wide text-white/85 md:hidden">
+          <h2 className="hero-picks-title mb-3 self-start text-base font-semibold tracking-wide text-white/85 md:hidden">
             {historySongs.length ? "最近播放" : "精选歌曲"}
           </h2>
-          <div
-            ref={heroCarouselRef}
-            className="no-scrollbar flex w-full items-center justify-start gap-4 overflow-x-auto px-6 py-6 md:justify-center md:gap-5"
-            role="group"
-            aria-label="最近播放与精选推荐"
-          >
-            {displayHeroSongs.map((song, idx) => {
-              const isNowPlayingCard = hasActivePlayback && idx === 0 && currentTrack?.id === song.id;
-              const isFocused = isNowPlayingCard || idx === focusedHeroIdx;
-              return (
-                <button
-                  key={song.id}
-                  type="button"
-                  onMouseEnter={() => {
-                    setFocusedHeroIdx(idx);
-                    if (song.cover) updateHeroHoverWallpaper(song.cover);
-                  }}
-                  onFocus={() => {
-                    setFocusedHeroIdx(idx);
-                    if (song.cover) updateHeroHoverWallpaper(song.cover);
-                  }}
-                  onClick={(ev) => {
-                    const img = ev.currentTarget.querySelector("img");
-                    if (isNowPlayingCard) {
-                      showPlayer(song, img);
-                    } else {
-                      transitionToPlayer(song, displayHeroSongs, idx, img);
-                    }
-                  }}
-                  aria-label={isNowPlayingCard ? `返回播放：${song.name}` : song.name}
-                  data-highlighted={isFocused}
-                  className={`relative aspect-square w-[94px] shrink-0 overflow-hidden rounded-[18px] bg-white/5 transition-transform duration-300 ease-cinema md:w-[clamp(96px,8.2vw,118px)] ${
-                    isNowPlayingCard
-                      ? "-translate-y-2 scale-[1.14]"
-                      : isFocused
-                      ? "-translate-y-1.5 scale-[1.10] shadow-[0_24px_54px_rgba(0,0,0,0.58)]"
-                      : "scale-[0.96] shadow-[0_16px_36px_rgba(0,0,0,0.4)]"
-                  }`}
-                >
-                  <CoverImage
-                    cover={song.cover} name={song.name}
-                    alt={song.name}
-                    className="block h-full w-full object-cover"
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-1 text-left md:hidden">
-                    <span className="truncate text-[15px] font-semibold">{song.name}</span>
-                    <span className="truncate text-xs text-white/55">{song.artists}</span>
-                  </span>
-                  {isNowPlayingCard && (
-                    <span
-                      aria-hidden="true"
-                      data-playing={isPlaying}
-                      className="eq-indicator pointer-events-none absolute bottom-2 right-2 flex size-6 shrink-0 items-center justify-center gap-[2.5px] rounded-full bg-black/55 backdrop-blur-md"
-                    >
-                      <span className="eq-bar" />
-                      <span className="eq-bar" />
-                      <span className="eq-bar" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <HeroSongRail
+            songs={displayHeroSongs}
+            focusedIdx={focusedHeroIdx}
+            active={view === "hero"}
+            reduceMotion={reduceMotion}
+            loading={featuredStatus === "loading"}
+            skeletonCount={featuredStatus === "loading" ? Math.max(0, HOME_SONG_SLOTS - displayHeroSongs.length) : 0}
+            error={featuredStatus === "error"}
+            nowPlayingId={hasActivePlayback ? currentTrack?.id : undefined}
+            isPlaying={isPlaying}
+            onFocusChange={handleHeroFocusChange}
+            onActivate={handleHeroActivate}
+            onRetry={loadFeaturedSongs}
+          />
         </div>
       </section>
 

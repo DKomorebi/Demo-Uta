@@ -448,6 +448,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
       {heroResultsOpen && (
         <div className="search-results thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex h-[min(54dvh,460px)] flex-col gap-2 overflow-hidden rounded-[26px] p-3"
           data-stop-stage-click style={{ touchAction: "pan-y pinch-zoom" }}
+          onMouseLeave={() => updateHeroHoverWallpaper("")}
           onPointerDown={e => {
             if (!e.isPrimary || e.button !== 0) return;
             gesture.current = { id:e.pointerId, x:e.clientX, y:e.clientY, moved:false };
@@ -511,6 +512,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                             key={ar.id}
                             type="button"
                             onMouseEnter={() => ar.avatar && updateHeroHoverWallpaper(ar.avatar)}
+                            onMouseLeave={() => updateHeroHoverWallpaper("")}
                             onClick={() => {
                               rememberCurrentSearch();
                               if (!pageOpen) setHeroResultsOpen(false);
@@ -542,6 +544,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                             key={al.id}
                             type="button"
                             onMouseEnter={() => al.cover && updateHeroHoverWallpaper(al.cover)}
+                            onMouseLeave={() => updateHeroHoverWallpaper("")}
                             onClick={() => {
                               rememberCurrentSearch();
                               if (!pageOpen) setHeroResultsOpen(false);
@@ -577,6 +580,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                     <div
                       key={item.id}
                       onMouseEnter={() => item.cover && updateHeroHoverWallpaper(item.cover)}
+                      onMouseLeave={() => updateHeroHoverWallpaper("")}
                       className="search-song group flex w-full items-center gap-2 rounded-2xl px-2 py-1.5 text-white/90 transition hover:bg-white/10 hover:text-white"
                     >
                       <button
