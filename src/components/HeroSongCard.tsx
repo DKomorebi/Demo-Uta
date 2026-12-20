@@ -7,13 +7,12 @@ interface HeroSongCardProps {
   isFocused: boolean;
   isNowPlaying: boolean;
   isPlaying: boolean;
-  onHover: (index: number) => void;
   onFocus: (index: number) => void;
   onActivate: (song: SongMeta, index: number, img: HTMLImageElement | null, isNowPlaying: boolean) => void;
 }
 
 export function HeroSongCard({
-  song, index, isFocused, isNowPlaying, isPlaying, onHover, onFocus, onActivate,
+  song, index, isFocused, isNowPlaying, isPlaying, onFocus, onActivate,
 }: HeroSongCardProps) {
   return (
     <button
@@ -21,7 +20,9 @@ export function HeroSongCard({
       tabIndex={isFocused ? 0 : -1}
       data-highlighted={isFocused}
       aria-label={isNowPlaying ? `返回播放：${song.name}` : `${song.name}${song.artists ? ` — ${song.artists}` : ""}`}
-      onMouseEnter={() => onHover(index)}
+      onPointerEnter={event => {
+        if (event.pointerType === "mouse") onFocus(index);
+      }}
       onFocus={() => onFocus(index)}
       onClick={(event) => {
         const img = event.currentTarget.querySelector("img");

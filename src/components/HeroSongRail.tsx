@@ -6,18 +6,15 @@ import { phoneQuery } from "@/lib/mobile";
 import type { SongMeta } from "@/types/music";
 import { HeroSongCard } from "./HeroSongCard";
 
-const HOVER_INTENT_MS = 64;
-const FOCUS_SPRING_OMEGA = 14;
-// 焦点卡放大后，每张卡按自身到焦点的距离单向让位：距离越近推得越多，且随距离单调变化，不会先收后推。
 const RAIL_PUSH_RATIO = 0.16;
 const RAIL_PUSH_FALLOFF = 0.35;
 
-function focusShifts(count: number, value: number, width: number): number[] {
-  const push = width * RAIL_PUSH_RATIO;
-  return Array.from({ length: count }, (_, i) => {
-    const d = i - value;
-    return Math.sign(d) * push * (1 - Math.exp(-Math.abs(d) / RAIL_PUSH_FALLOFF));
-  });
+function cardPose(index: number, focus: number) {
+  const distance = index - focus;
+  return {
+    weight: Math.exp(-2.4 * distance * distance),
+    shift: Math.sign(distance) * RAIL_PUSH_RATIO * (1 - Math.exp(-Math.abs(distance) / RAIL_PUSH_FALLOFF)),
+  };
 }
 
 interface HeroSongRailProps {
@@ -46,15 +43,12 @@ export function HeroSongRail({
   const visualFocusRef = useRef(focusedIdx);
   const tiltRef = useRef({ index: -1, x: 0, y: 0 });
   const tiltTweenRef = useRef<gsap.core.Tween | null>(null);
-  const springTargetRef = useRef(focusedIdx);
-  const springVelRef = useRef(0);
-  const springTickRef = useRef<((time: number, deltaMs: number) => void) | null>(null);
-  const hoverTimerRef = useRef<number | null>(null);
+  const posesRef = useRef<ReturnType<typeof cardPose>[]>([]);
   const wheelUntilRef = useRef(0);
   const dragRef = useRef<{ id: number; x: number; y: number; axis: "x" | "y" | null } | null>(null);
   const lastDragAtRef = useRef(0);
 
-  // 始终读取最新的 props，避免延迟触发的 hover 回调使用过期闭包。
+  // 稳定的交互回调通过 ref 读取最新焦点。
   const focusedIdxRef = useRef(focusedIdx);
   const onFocusChangeRef = useRef(onFocusChange);
   const reduceMotionRef = useRef(reduceMotion);
@@ -76,8 +70,7 @@ export function HeroSongRail({
   }, []);
 
   // 由连续的焦点值推导每张卡的缩放/明暗和轨道位移，产生整排联动的焦点动效。
-  const applyVisuals = useCallback((value: number) => {
-    visualFocusRef.current = value;
+  const applyVisuals = useCallback(() => {
     const track = trackRef.current;
     const viewport = viewportRef.current;
     if (!track || !viewport) return;
@@ -103,28 +96,28 @@ export function HeroSongRail({
     }
 
     const reduced = reduceMotionRef.current;
-    const shifts = reduced ? cards.map(() => 0) : focusShifts(cards.length, value, cards[0]?.offsetWidth ?? 0);
+    const width = reduced ? 0 : cards[0]?.offsetWidth ?? 0;
     for (let i = 0; i < cards.length; i += 1) {
       const card = cards[i];
       const art = card.querySelector<HTMLElement>(".hero-card-art, .hero-skeleton-art");
       if (!art) continue;
-      const distance = Math.abs(i - value);
-      const weight = Math.exp(-2.4 * distance * distance);
+      const pose = posesRef.current[i] ?? cardPose(i, visualFocusRef.current);
+      const weight = pose.weight;
+      const shift = pose.shift * width;
       const brightness = 0.70 + 0.30 * weight;
       const saturation = 0.88 + 0.12 * weight;
       const eq = card.querySelector<HTMLElement>(".hero-card-eq");
       if (eq) eq.style.transform = reduced ? "" : `scale(${(1 / (0.94 + 0.30 * weight)).toFixed(4)})`;
       const meta = card.querySelector<HTMLElement>(".hero-card-meta");
-      if (meta) meta.style.transform = `translate3d(${(shifts[i] ?? 0).toFixed(2)}px, 0, 0)`;
+      if (meta) meta.style.transform = `translate3d(${shift.toFixed(2)}px, 0, 0)`;
       if (reduced) {
         art.style.transform = "none";
       } else {
         const scale = 0.94 + 0.30 * weight;
         const lift = -4 * weight;
         const tilt = tiltRef.current;
-        const tiltX = i === tilt.index ? -tilt.y * 9 * weight : 0;
-        const tiltY = i === tilt.index ? tilt.x * 12 * weight : 0;
-        const shift = shifts[i] ?? 0;
+        const tiltX = i === tilt.index ? -tilt.y * 9 : 0;
+        const tiltY = i === tilt.index ? tilt.x * 12 : 0;
         art.style.transform = `translate3d(${shift.toFixed(2)}px, ${lift.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
       }
       art.style.filter = `brightness(${brightness.toFixed(3)}) saturate(${saturation.toFixed(3)})`;
@@ -139,7 +132,7 @@ export function HeroSongRail({
       const centers = centersRef.current;
       if (centers.length) {
         const maxIdx = centers.length - 1;
-        const clamped = Math.max(0, Math.min(maxIdx, value));
+        const clamped = Math.max(0, Math.min(maxIdx, visualFocusRef.current));
         const lo = Math.floor(clamped);
         const hi = Math.min(maxIdx, lo + 1);
         const center = centers[lo] + (centers[hi] - centers[lo]) * (clamped - lo);
@@ -152,7 +145,7 @@ export function HeroSongRail({
 
   useLayoutEffect(() => {
     measure();
-    applyVisuals(visualFocusRef.current);
+    applyVisuals();
   }, [measure, applyVisuals, songs, skeletonCount]);
 
   useEffect(() => {
@@ -161,7 +154,7 @@ export function HeroSongRail({
     if (!viewport || !track) return;
     const refresh = () => {
       measure();
-      applyVisuals(visualFocusRef.current);
+      applyVisuals();
     };
     const observer = new ResizeObserver(refresh);
     observer.observe(viewport);
@@ -176,79 +169,46 @@ export function HeroSongRail({
     };
   }, [measure, applyVisuals, songs, skeletonCount]);
 
-  // 焦点用临界阻尼弹簧跟随：连续切换时速度保持连续，不会因重新起算而回弹或抖动。
-  const stopFocusSpring = useCallback(() => {
-    if (springTickRef.current) {
-      gsap.ticker.remove(springTickRef.current);
-      springTickRef.current = null;
-    }
-    springVelRef.current = 0;
-  }, []);
-
-  useEffect(() => {
-    const maxIdx = Math.max(0, songs.length - 1);
-    const target = Math.max(0, Math.min(focusedIdx, maxIdx));
-    const phone = window.matchMedia(phoneQuery).matches;
-    if (!active || reduceMotion || phone) {
-      stopFocusSpring();
-      applyVisuals(target);
+  useLayoutEffect(() => {
+    const target = Math.max(0, Math.min(focusedIdx, songs.length - 1));
+    const end = cardsRef.current.map((_, index) => cardPose(index, target));
+    const start = posesRef.current;
+    if (!active || reduceMotion || window.matchMedia(phoneQuery).matches || start.length !== end.length) {
+      posesRef.current = end;
+      visualFocusRef.current = target;
+      applyVisuals();
       return;
     }
-    springTargetRef.current = target;
-    if (!springTickRef.current) {
-      const step = (_time: number, deltaMs: number) => {
-        const dt = Math.min(deltaMs, 50) / 1000;
-        const goal = springTargetRef.current;
-        const x = visualFocusRef.current;
-        const v = springVelRef.current;
-        const accel = FOCUS_SPRING_OMEGA * FOCUS_SPRING_OMEGA * (goal - x) - 2 * FOCUS_SPRING_OMEGA * v;
-        const nextV = v + accel * dt;
-        const nextX = x + nextV * dt;
-        if (Math.abs(goal - nextX) < 0.0005 && Math.abs(nextV) < 0.0005) {
-          stopFocusSpring();
-          applyVisuals(goal);
-          return;
-        }
-        springVelRef.current = nextV;
-        applyVisuals(nextX);
-      };
-      springTickRef.current = step;
-      gsap.ticker.add(step);
-    }
-  }, [focusedIdx, active, reduceMotion, songs.length, applyVisuals, stopFocusSpring]);
 
-  const clearHoverTimer = useCallback(() => {
-    if (hoverTimerRef.current !== null) {
-      window.clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = null;
-    }
-  }, []);
+    // 直接插值每张封面的缩放权重和让位距离，只有溢出轨道的滚动需要连续索引。
+    const from = visualFocusRef.current;
+    const progress = { value: 0 };
+    const tween = gsap.to(progress, {
+      value: 1,
+      duration: 0.24,
+      ease: "power3.out",
+      onUpdate: () => {
+        const t = progress.value;
+        visualFocusRef.current = from + (target - from) * t;
+        posesRef.current = end.map((pose, index) => ({
+          weight: start[index].weight + (pose.weight - start[index].weight) * t,
+          shift: start[index].shift + (pose.shift - start[index].shift) * t,
+        }));
+        applyVisuals();
+      },
+    });
+    return () => { tween.kill(); };
+  }, [focusedIdx, active, reduceMotion, songs.length, skeletonCount, applyVisuals]);
 
   useEffect(() => () => {
-    if (hoverTimerRef.current !== null) window.clearTimeout(hoverTimerRef.current);
-    stopFocusSpring();
     tiltTweenRef.current?.kill();
-  }, [stopFocusSpring]);
-
-  const handleHover = useCallback((index: number) => {
-    clearHoverTimer();
-    if (reduceMotionRef.current) {
-      if (index !== focusedIdxRef.current) onFocusChangeRef.current(index);
-      return;
-    }
-    hoverTimerRef.current = window.setTimeout(() => {
-      hoverTimerRef.current = null;
-      if (index !== focusedIdxRef.current) onFocusChangeRef.current(index);
-    }, HOVER_INTENT_MS);
-  }, [clearHoverTimer]);
+  }, []);
 
   const handleFocus = useCallback((index: number) => {
-    clearHoverTimer();
     if (index !== focusedIdxRef.current) onFocusChangeRef.current(index);
-  }, [clearHoverTimer]);
+  }, []);
 
-  // 离开轨道时保留最后聚焦的封面，只取消尚未触发的悬停切换。
-  // 倾斜回正时用缓动过渡，避免指针离开时突然变平。
+  // 离开轨道时保留聚焦的封面，仅让倾斜角度回正。
   const settleTilt = useCallback(() => {
     const tilt = tiltRef.current;
     if (tilt.index === -1) return;
@@ -258,24 +218,20 @@ export function HeroSongRail({
     tiltTweenRef.current = gsap.to(state, {
       x: 0,
       y: 0,
-      duration: 0.6,
+      duration: 0.28,
       ease: "power3.out",
       onUpdate: () => {
         tiltRef.current = { index, x: state.x, y: state.y };
-        applyVisuals(visualFocusRef.current);
+        applyVisuals();
       },
       onComplete: () => {
         tiltTweenRef.current = null;
         tiltRef.current = { index: -1, x: 0, y: 0 };
-        applyVisuals(visualFocusRef.current);
+        applyVisuals();
       },
     });
   }, [applyVisuals]);
 
-  const handleLeave = useCallback(() => {
-    clearHoverTimer();
-    settleTilt();
-  }, [clearHoverTimer, settleTilt]);
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if (!songs.length) return;
@@ -292,9 +248,8 @@ export function HeroSongRail({
   const handleActivate = useCallback((song: SongMeta, index: number, img: HTMLImageElement | null, isNowPlaying: boolean) => {
     // 横向滑动结束后浏览器仍可能派发 click，忽略这次误触。
     if (performance.now() - lastDragAtRef.current < 280) return;
-    clearHoverTimer();
     onActivate(song, index, img, isNowPlaying);
-  }, [clearHoverTimer, onActivate]);
+  }, [onActivate]);
 
   // 平板等非手机宽度的粗指针设备没有键盘/横向滚轮，用左右滑动切换焦点卡片兜底。
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -306,9 +261,8 @@ export function HeroSongRail({
   const updateTilt = (event: React.PointerEvent<HTMLDivElement>) => {
     const card = (event.target as HTMLElement).closest<HTMLElement>(".hero-card");
     const index = card ? cardsRef.current.indexOf(card as HTMLElement) : -1;
-    const focused = index >= 0 && index === Math.round(visualFocusRef.current) && !reduceMotionRef.current;
     let next = { index: -1, x: 0, y: 0 };
-    if (focused && card) {
+    if (card && index >= 0 && !reduceMotionRef.current) {
       const rect = card.getBoundingClientRect();
       const x = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1));
       const y = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1));
@@ -323,7 +277,7 @@ export function HeroSongRail({
     const prev = tiltRef.current;
     if (prev.index === next.index && prev.x === next.x && prev.y === next.y) return;
     tiltRef.current = next;
-    applyVisuals(visualFocusRef.current);
+    applyVisuals();
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -382,10 +336,10 @@ export function HeroSongRail({
         role="group"
         aria-label="最近播放与精选推荐"
         aria-busy={showSkeletons}
-        onMouseLeave={handleLeave}
+        onMouseLeave={settleTilt}
         onBlur={(event) => {
           if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-          handleLeave();
+          settleTilt();
         }}
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
@@ -402,7 +356,6 @@ export function HeroSongRail({
               isFocused={idx === activeIdx}
               isNowPlaying={Boolean(nowPlayingId && nowPlayingId === song.id)}
               isPlaying={isPlaying}
-              onHover={handleHover}
               onFocus={handleFocus}
               onActivate={handleActivate}
             />

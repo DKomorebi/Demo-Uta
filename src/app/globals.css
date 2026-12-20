@@ -308,7 +308,7 @@ nextjs-portal,
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
   transform-origin: 50% 50%;
   will-change: transform, filter;
-  transition: box-shadow 320ms var(--ease-cinema);
+  transition: box-shadow 180ms var(--ease-cinema);
 }
 .hero-card.is-focused .hero-card-art {
   box-shadow:
@@ -398,10 +398,10 @@ nextjs-portal,
 }
 /* 入场顺序：封面先放大，歌名稍后出现，歌手再跟上，形成拖尾式的层次。 */
 .hero-card.is-focused .hero-card-name {
-  transition-delay: 140ms;
+  transition-delay: 60ms;
 }
 .hero-card.is-focused .hero-card-artist {
-  transition-delay: 250ms;
+  transition-delay: 120ms;
 }
 
 /* 骨架屏 */
