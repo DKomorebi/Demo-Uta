@@ -90,7 +90,8 @@ async function changeSongVisibility(
   const { id } = await context.params;
   const playlistId = Number(id);
   const songId = (request.nextUrl.searchParams.get("songId") || "").trim();
-  if (!Number.isInteger(playlistId) || !songId) {
+  const restoreAll = restore && request.nextUrl.searchParams.get("restoreAll") === "true";
+  if (!Number.isInteger(playlistId) || (restoreAll ? request.nextUrl.searchParams.has("songId") : !songId)) {
     return NextResponse.json({ message: "无效的歌单或歌曲" }, { status: 400 });
   }
 
@@ -100,6 +101,13 @@ async function changeSongVisibility(
       select: { origin: { select: { platform: true, orderSynced: true } } },
     });
     if (!playlist) return null;
+    if (restoreAll) {
+      const { count } = await tx.playlistSong.updateMany({
+        where: { playlistId, hidden: true },
+        data: { hidden: false },
+      });
+      return { message: `已恢复 ${count} 首歌曲` };
+    }
     const song = await tx.playlistSong.findUnique({ where: { playlistId_songId: { playlistId, songId } } });
     if (!song) return restore ? null : { hidden: false };
     const fromPlatform = playlist.origin?.platform === "netease" || playlist.origin?.platform === "qq";

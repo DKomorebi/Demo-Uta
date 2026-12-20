@@ -299,7 +299,7 @@ export function PlatformSyncModal({
                   aria-busy={restoringId === playlist.id}
                   aria-label={`重新导入「${playlist.name}」`}
                   onClick={() => handleSyncPlaylists(playlist.platform === "qq" ? "qq" : "netease", playlist.id)}
-                  className="min-h-10 shrink-0 rounded-full bg-white/15 px-3 text-xs disabled:opacity-50">
+                  className="min-h-8 shrink-0 rounded-full bg-white/15 px-3 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50 [@media(pointer:coarse)]:min-h-10">
                   {restoringId === playlist.id ? "导入中…" : "重新导入"}
                 </button>
               </div>

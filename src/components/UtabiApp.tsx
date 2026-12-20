@@ -14,7 +14,7 @@ import { FluidBackground } from "./FluidBackground";
 import { SoftBackground } from "./SoftBackground";
 import { HomeIntro } from "./HomeIntro";
 import { usePlayerBackground } from "@/hooks/usePlayerBackground";
-import { LibraryDrawer, type LibraryTab } from "./LibraryDrawer";
+import { LibraryDrawer } from "./LibraryDrawer";
 import { PlatformSyncModal } from "./PlatformSyncModal";
 import { TrackNavigation } from "./TrackNavigation";
 import { PlayerTopBar } from "./PlayerTopBar";
@@ -142,7 +142,6 @@ export function UtabiApp() {
   const closeDock = useCallback(() => setDockOpen(false), []);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<LibraryTab>("favorites");
 
   useEffect(() => {
     playlistRef.current = playlist;
@@ -216,8 +215,7 @@ export function UtabiApp() {
 
   const library = useLibrary();
   const { user, favorites, playlists, history, platformAccounts, favoriteIds,
-    refreshUserLibrary, handleDeletePlaylist, handleAddTrackToPlaylist,
-    handleRemoveSongFromPlaylist } = library;
+    refreshUserLibrary, handleAddTrackToPlaylist } = library;
   useEffect(() => { setGuestHistory([]); }, [user?.id]);
   const featuredKey = JSON.stringify([user?.id, favorites.slice(0,8).map(f=>f.songId),
     playlists.slice(0,6).map(p=>[p.id,p.songs.slice(0,8).map(s=>s.songId)])]);
@@ -627,7 +625,7 @@ export function UtabiApp() {
   const handleAccount = useCallback(() => {
     setDockOpen(false);
     if (!user) setAuthModalOpen(true);
-    else { setDrawerTab("favorites"); setDrawerOpen(true); }
+    else setDrawerOpen(true);
   }, [user]);
 
   // 首页手势超过阈值后锁定方向，避免把滑动识别为点击。
@@ -947,6 +945,7 @@ export function UtabiApp() {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (drawerOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tag === "BUTTON" && e.code === "Space")) {
         if (e.key === "Escape") {
@@ -971,10 +970,6 @@ export function UtabiApp() {
       }
       if (syncModalOpen) {
         if (e.key === "Escape") setSyncModalOpen(false);
-        return;
-      }
-      if (drawerOpen) {
-        if (e.key === "Escape") setDrawerOpen(false);
         return;
       }
       if (dockOpen && e.key === "Escape") {
@@ -1345,26 +1340,15 @@ export function UtabiApp() {
       <LibraryDrawer
         sync={library}
         open={drawerOpen}
-        initialTab={drawerTab}
-        user={user}
-        favorites={favorites}
-        playlists={playlists}
-        history={history}
-        platformAccounts={platformAccounts}
+        isPlaying={isPlaying}
         currentTrack={currentTrack}
         onClose={() => setDrawerOpen(false)}
-        onOpenAuth={() => setAuthModalOpen(true)}
         onOpenSyncModal={() => {
           setDrawerOpen(false);
           setSyncModalOpen(true);
         }}
         onLogout={handleLogout}
         onPlaySong={(song, queue, idx) => transitionToPlayer(song, queue, idx, null)}
-        onToggleFavorite={handleToggleFavorite}
-        onDeletePlaylist={handleDeletePlaylist}
-        onCreatePlaylist={async name => Boolean(await library.createPlaylist(name))}
-        onAddTrackToPlaylist={handleAddTrackToPlaylist}
-        onRemoveSongFromPlaylist={handleRemoveSongFromPlaylist}
         onClearHistory={handleClearHistory}
       />
 
