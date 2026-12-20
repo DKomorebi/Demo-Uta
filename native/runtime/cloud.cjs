@@ -55,7 +55,7 @@ exports.cloud = async function cloud(request, local) {
   if (url.pathname === "/api/auth/logout") {
     return Response.json({ok:true}, {headers:{"Set-Cookie":cookieHeader("")}});
   }
-  if (!token && ["/api/auth/me","/api/library"].includes(url.pathname)) return Response.json({user:null});
+  if (!token && request.method === "GET" && ["/api/auth/me","/api/library"].includes(url.pathname)) return Response.json({user:null});
   try {
     const response = url.pathname === "/api/library/import"
       ? await mergeLocal(request, token, owner)
@@ -65,7 +65,8 @@ exports.cloud = async function cloud(request, local) {
       return local();
     }
     const headers = new Headers({"Content-Type":"application/json; charset=utf-8"});
-    if (/^\/api\/auth\/(login|register)$/.test(url.pathname) && response.ok) {
+    const updatingAccount = request.method === "PATCH" && ["/api/auth/me", "/api/auth/password"].includes(url.pathname);
+    if ((updatingAccount || /^\/api\/auth\/(login|register)$/.test(url.pathname)) && response.ok) {
       const jwt = response.headers.get("set-cookie")?.match(/^utabi_session=([A-Za-z0-9_.-]+);/)?.[1];
       if (!jwt) throw new Error("Missing session");
       headers.set("Set-Cookie",cookieHeader(jwt));

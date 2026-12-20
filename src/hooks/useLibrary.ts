@@ -105,6 +105,8 @@ export function useLibrary() {
   }
 
   async function write(path: string, data?: object, action?: string, method = data ? "POST" : "DELETE"): Promise<WriteResult> {
+    // 账号编辑弹窗自行展示错误，不覆盖曲库同步提示。
+    const reportToLibrary = action !== "account";
     const owner = library.user?.id;
     if (!owner || owner !== current.current.user?.id) {
       return { ok: false, message: "登录状态已变更，请重新打开曲库" };
@@ -128,11 +130,11 @@ export function useLibrary() {
       if (!res.ok) {
         if (res.status === 401 || res.status === 404 || res.status === 409) void refreshUserLibrary();
         const message = result?.message || "未能保存，请重试";
-        setWarning(message);
+        if (reportToLibrary) setWarning(message);
         return { ok: false, message };
       }
       if (!result) throw new Error("Missing library response");
-      setWarning("");
+      if (reportToLibrary) setWarning("");
       if (action) await refreshUserLibrary();
       else if (!online) void refreshUserLibrary();
       if (epoch.current !== generation) return { ok: false, message: "登录状态已变更，请重新打开曲库" };
@@ -140,7 +142,7 @@ export function useLibrary() {
     } catch {
       const message = "操作结果未确认，请联网后刷新曲库再试";
       if (epoch.current === generation) {
-        setWarning(message);
+        if (reportToLibrary) setWarning(message);
         void refreshUserLibrary();
       }
       return { ok: false, message };
@@ -196,6 +198,15 @@ export function useLibrary() {
       return write("favorites", fields(song), action);
     },
     async createPlaylist(name:string) { return (await save("playlists",{name}))?.item?.id; },
+    async updateAccount(change: { username: string } | { currentPassword: string; newPassword: string; confirmPassword: string }) {
+      const path = "username" in change ? "auth/me" : "auth/password";
+      // 避免旧会话的长轮询在新 Cookie 写入前返回未登录状态。
+      stop();
+      const result = await write(path, change, "account", "PATCH");
+      if (!result.ok) void refreshUserLibrary();
+      else if (path === "auth/password") sessions.current?.postMessage("changed");
+      return result;
+    },
     async handleDeletePlaylist(id:number) { return write("playlists/" + id, undefined, "playlist:" + id); },
     async handleAddTrackToPlaylist(id:number,song:SongMeta) { return Boolean(await save("playlists/"+id+"/songs",fields(song))); },
     async handleRemoveSongFromPlaylist(id:number,songId:string) {

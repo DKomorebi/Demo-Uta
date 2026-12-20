@@ -54,7 +54,11 @@ export async function clearSessionCookie(): Promise<void> {
   });
 }
 
-export async function getCurrentUser() {
+export function validUsername(name: string) {
+  return name.length >= 2 && name.length <= 24 && !name.includes("@");
+}
+
+export async function getSessionUser() {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -72,8 +76,15 @@ export async function getCurrentUser() {
       select: { id: true, username: true, email: true, createdAt: true, passwordHash: true },
     });
     if (!user || payload.version !== sessionVersion(user.passwordHash)) return null;
-    return { id: user.id, username: user.username, email: user.email, createdAt: user.createdAt };
+    return user;
   } catch {
     return null;
   }
+}
+
+export async function getCurrentUser() {
+  const user = await getSessionUser();
+  if (!user) return null;
+  const { id, username, email, createdAt } = user;
+  return { id, username, email, createdAt };
 }
