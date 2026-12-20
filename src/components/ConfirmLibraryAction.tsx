@@ -81,11 +81,11 @@ export function ConfirmLibraryAction({
       {busy && <p role="status" className="mt-3 text-sm text-white/75">正在处理…</p>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button ref={cancelRef} type="button" aria-disabled={busy} onClick={cancel}
-          className="min-h-11 rounded-xl bg-white/10 px-4 text-sm hover:bg-white/15 aria-disabled:opacity-50">
+          className="min-h-9 rounded-lg bg-white/10 px-4 text-sm hover:bg-white/15 aria-disabled:opacity-50 [@media(pointer:coarse)]:min-h-11">
           取消
         </button>
         <button type="button" aria-disabled={busy} onClick={() => void submit()}
-          className="min-h-11 rounded-xl bg-rose-700 px-4 text-sm font-semibold hover:bg-rose-600 aria-disabled:opacity-50">
+          className="min-h-9 rounded-lg bg-rose-700 px-4 text-sm font-semibold hover:bg-rose-600 aria-disabled:opacity-50 [@media(pointer:coarse)]:min-h-11">
           {actionLabel}
         </button>
       </div>

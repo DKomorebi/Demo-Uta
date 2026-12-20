@@ -201,6 +201,9 @@ export function useLibrary() {
     async handleRemoveSongFromPlaylist(id:number,songId:string) {
       return write("playlists/" + id + "/songs?songId=" + encodeURIComponent(songId), undefined, `playlist-song:${id}:${songId}`);
     },
+    async restoreAllPlaylistSongs(id: number) {
+      return write(`playlists/${id}/songs?restoreAll=true`, undefined, `restore-all:${id}`, "PATCH");
+    },
     async restorePlaylistSong(id: number, songId: string) {
       return write("playlists/" + id + "/songs?songId=" + encodeURIComponent(songId), undefined, `playlist-song:${id}:${songId}`, "PATCH");
     },
