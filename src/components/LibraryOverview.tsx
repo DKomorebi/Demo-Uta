@@ -36,7 +36,7 @@ export function PlaylistCover({ playlist }: { playlist: PlaylistRecord }) {
   );
 }
 
-function Avatar({ user }: { user: UserProfile }) {
+export function Avatar({ user }: { user: UserProfile }) {
   const userId = user.id;
   const [avatar, setAvatar] = useState<{ userId: number; url: string }>();
   useEffect(() => {
@@ -69,7 +69,7 @@ export function LibraryProfile({ user, sync }: Pick<OverviewProps, "user" | "syn
           <h2 className="truncate text-xl font-bold" title={user.username}>{user.username}</h2>
           <LibrarySyncStatus sync={sync} />
         </div>
-        <p className="truncate text-xs text-white/50">{user.email}</p>
+        {user.username !== user.email && <p className="truncate text-xs text-white/50">{user.email}</p>}
       </div>
     </header>
   );

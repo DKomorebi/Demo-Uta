@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { ChevronLeft, Ellipsis, LogOut, Trash2, X } from "lucide-react";
+import { ChevronLeft, Ellipsis, Settings, Trash2, X } from "lucide-react";
+import { AccountSettings } from "./AccountSettings";
 import type { LibraryActionResult, useLibrary } from "@/hooks/useLibrary";
 import type { PlaylistRecord, SongMeta } from "@/types/music";
 import { ConfirmLibraryAction } from "./ConfirmLibraryAction";
@@ -25,7 +26,7 @@ interface LibraryDrawerProps {
   onClearHistory: () => Promise<LibraryActionResult>;
 }
 
-type Page = "overview" | "favorites" | "history" | number;
+type Page = "overview" | "account" | "favorites" | "history" | number;
 
 type Confirmation = { userId: number; trigger: HTMLButtonElement } & (
   { type: "history" } | { type: "playlist"; playlist: PlaylistRecord }
@@ -126,7 +127,7 @@ export function LibraryDrawer({
     onPlaySong(song, queue, index);
   }
 
-  const showMenu = overview || !!playlist || (page === "history" && sync.history.length > 0);
+  const showMenu = !!playlist || (page === "history" && sync.history.length > 0);
 
   return (
     <>
@@ -157,7 +158,14 @@ export function LibraryDrawer({
                 <ChevronLeft size={21} />
               </button>
             )}
-            {!showMenu && <div aria-hidden="true" className="size-10" />}
+            {!showMenu && (
+              <button className={`library-icon ${overview ? "" : "invisible"}`} aria-label="账号设置" title="账号设置" onClick={event => {
+                originRef.current = event.currentTarget;
+                setPage("account");
+              }}>
+                <Settings size={18} />
+              </button>
+            )}
             {showMenu && (
               <div className="relative" onBlur={event => {
                 if (!event.currentTarget.contains(event.relatedTarget)) setMenu(false);
@@ -166,20 +174,21 @@ export function LibraryDrawer({
                   <Ellipsis size={20} />
                 </button>
                 {menu && (
-                  <button className="absolute right-0 top-full flex w-max items-center gap-2 rounded-xl border border-white/10 bg-[#262832] px-4 py-3 text-sm hover:brightness-110"
-                    disabled={!overview && sync.pendingActions.has(playlist ? "playlist:" + playlist.id : "clear-history")}
-                    onClick={() => {
-                      setMenu(false);
-                      if (overview) return onLogout();
-                      if (!user || !menuRef.current) return;
-                      const trigger = menuRef.current;
-                      setConfirmation(playlist
-                        ? { type: "playlist", playlist, userId: user.id, trigger }
-                        : { type: "history", userId: user.id, trigger });
-                    }}>
-                    {overview ? <LogOut size={15} /> : <Trash2 size={15} />}
-                    {overview ? "退出登录" : playlist ? "删除歌单" : "清空历史"}
-                  </button>
+                  <div className="playlist-popup absolute right-0 top-full w-max rounded-xl border border-white/10 bg-[#262832] p-1 text-sm">
+                    <button
+                      disabled={sync.pendingActions.has(playlist ? "playlist:" + playlist.id : "clear-history")}
+                      onClick={() => {
+                        setMenu(false);
+                        if (!user || !menuRef.current) return;
+                        const trigger = menuRef.current;
+                        setConfirmation(playlist
+                          ? { type: "playlist", playlist, userId: user.id, trigger }
+                          : { type: "history", userId: user.id, trigger });
+                      }}>
+                      <Trash2 size={15} />
+                      {playlist ? "删除歌单" : "清空历史"}
+                    </button>
+                  </div>
                 )}
               </div>
             )}
@@ -200,8 +209,12 @@ export function LibraryDrawer({
           </div>
           {!overview && (
             <div ref={detailRef} tabIndex={-1} className="subtle-scroll flex-1 overflow-y-auto overscroll-contain outline-none">
-              <LibraryDetail selection={selection} sync={sync} currentTrack={currentTrack} isPlaying={isPlaying}
-                showToast={showToast} onPlaySong={playFromLibrary} />
+              {selection === "account" ? (
+                user && <AccountSettings key={user.id} user={user} sync={sync} showToast={showToast} onLogout={onLogout} />
+              ) : (
+                <LibraryDetail selection={selection} sync={sync} currentTrack={currentTrack} isPlaying={isPlaying}
+                  showToast={showToast} onPlaySong={playFromLibrary} />
+              )}
             </div>
           )}
           {feedbackMsg && (

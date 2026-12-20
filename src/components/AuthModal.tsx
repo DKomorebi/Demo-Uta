@@ -163,8 +163,8 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
             <input className={input} required name="account" aria-label="用户名或邮箱" placeholder="用户名或邮箱"
               autoComplete="username" value={account} onChange={e => setAccount(e.target.value)} />
           ) : <>
-            {!reset && <input className={input} required minLength={2} maxLength={24} name="username"
-              aria-label="用户名" placeholder="用户名" autoComplete="username" />}
+            {!reset && <input className={input} minLength={2} maxLength={24} name="username"
+              aria-label="用户名（选填，默认使用邮箱）" placeholder="用户名（选填，默认使用邮箱）" autoComplete="username" />}
             <input ref={emailRef} className={input} type="email" required name="email" autoComplete="email"
               aria-label="邮箱" placeholder="邮箱" value={email} readOnly={!!busy}
               onChange={e => { setEmail(e.target.value); setNotice(""); }} />
