@@ -164,7 +164,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
 
             {(section === 0 || section === 1) && <>
             <div className="flex flex-col gap-0.5">
-              {heroResults.slice(0, section === 0 ? 5 : 8).map((item, idx) => (
+              {heroResults.slice(0, section === 0 ? 8 : 12).map((item, idx) => (
                 <div
                   key={item.id}
                   onMouseEnter={() => item.cover && updateHeroHoverWallpaper(item.cover)}
