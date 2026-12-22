@@ -17,6 +17,7 @@ interface Props extends SearchActions {
   suggestions: SongMeta[];
   onHome: boolean;
   hasActivePlayback: boolean;
+  onBlankClick: () => void;
   updateHeroHoverWallpaper: (cover: string) => void;
   detail: boolean;
   setDetail: (open: boolean) => void;
@@ -26,7 +27,7 @@ interface Props extends SearchActions {
 }
 
 export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResultsOpen, onHome, suggestions,
-  hasActivePlayback, updateHeroHoverWallpaper, detail, setDetail, blocked, closeLayer, scope, ...actions }: Props) {
+  hasActivePlayback, onBlankClick, updateHeroHoverWallpaper, detail, setDetail, blocked, closeLayer, scope, ...actions }: Props) {
   const [section, setSection] = useState(0);
   const [source, setSource] = useState<SearchSource>("all");
   const [heroQuery, setHeroQuery] = useState("");
@@ -183,6 +184,12 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
     <div ref={host} data-search-page={pageOpen} data-search-visible={onHome}
       data-has-playback={hasActivePlayback} data-stop-stage-click
       className="search-host hero-anim-in relative z-20 flex w-full max-w-[640px] flex-col items-center"
+      onClick={event => {
+        if (!detail || heroResultsOpen || showHistoryPanel) return;
+        const target = event.target as Element;
+        if (target.closest("button,a,input,textarea,select,form,[role='slider'],.search-results,.search-history,.search-track,.search-catalog")) return;
+        onBlankClick();
+      }}
       onKeyDown={e => {
         if (e.nativeEvent.isComposing) { e.stopPropagation(); return; }
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

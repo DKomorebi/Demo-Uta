@@ -684,10 +684,20 @@ export function UtabiApp() {
     },
   };
 
+  const handleBlankPlaybackClick = useCallback(() => {
+    if (transitioningRef.current || drawerOpen || authModalOpen || syncModalOpen || catalogTarget) return;
+    if (dockOpen) {
+      setDockOpen(false);
+      return;
+    }
+    if (!hasActivePlayback) return;
+    togglePlayPause();
+  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, hasActivePlayback, syncModalOpen, togglePlayPause]);
+
   const handleHeroClick = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("button,a,input,textarea,select,form,[role='slider'],[data-stop-stage-click]")) return;
-    if (transitioningRef.current || drawerOpen || authModalOpen || syncModalOpen || catalogTarget || heroResultsOpen || searchDetail) return;
+    if (transitioningRef.current || drawerOpen || authModalOpen || syncModalOpen || catalogTarget || heroResultsOpen) return;
     if (dockOpen) {
       setDockOpen(false);
       return;
@@ -1147,7 +1157,7 @@ export function UtabiApp() {
             else transitionBackToHero();
           }}
           favoriteIds={favoriteIds} toggleFavorite={handleToggleFavorite} currentId={currentTrack?.id} playing={isPlaying}
-          setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback}
+          setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback} onBlankClick={handleBlankPlaybackClick}
           updateHeroHoverWallpaper={updateHeroHoverWallpaper} setCatalogTarget={setCatalogTarget}
           transitionToPlayer={transitionToPlayer} handleEnqueueSong={handleEnqueueSong}
         />
