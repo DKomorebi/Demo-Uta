@@ -2,7 +2,7 @@ import { libraryChanged } from "@/lib/library-updates";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { checkQqQrStatus, createQqQrSession } from "@/lib/qqmusic";
+import { checkQqQrStatus, checkQqSession, createQqQrSession } from "@/lib/qqmusic";
 import { prisma } from "@/lib/prisma";
 
 interface QrSessionEntry {
@@ -62,6 +62,11 @@ export async function GET(request: NextRequest) {
 
     if (status.code === 803 && status.cookie) {
       qrStore.delete(sessionId);
+      const state = await checkQqSession(status.cookie);
+      if (state !== "valid") {
+        const message = state === "invalid" ? "QQ 音乐登录校验未通过，请重新扫码" : "暂时无法验证 QQ 音乐登录，请稍后重试";
+        return NextResponse.json({ code: 804, message });
+      }
       const saved = await prisma.platformAccount.upsert({
         where: { userId_platform: { userId: user.id, platform: "qq" } },
         update: {

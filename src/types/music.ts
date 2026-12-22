@@ -100,6 +100,7 @@ export interface PlaybackRestriction {
   status: "preview" | "unavailable";
   fee?: number;
   accountVip?: boolean | null;
+  upstreamCode?: number;
 }
 
 export interface AudioResolution {

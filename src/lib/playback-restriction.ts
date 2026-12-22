@@ -22,6 +22,9 @@ export interface DetectNeteaseRestrictionInput {
 }
 
 export interface DetectQqRestrictionInput {
+  sessionState?: "valid" | "invalid" | "unknown";
+  requestFailed?: boolean;
+  upstreamCode?: number;
   pay?: {
     pay_play?: number;
     pay_month?: number;
@@ -159,11 +162,23 @@ export function detectQqRestriction(input: DetectQqRestrictionInput): Restrictio
       reason,
       isVipRestricted,
       platform: "qq",
+      upstreamCode: input.upstreamCode,
       status,
       accountVip: null,
     },
     message,
   });
+
+  if (input.sessionState === "invalid") {
+    return build("session_expired", false, "QQ 音乐登录校验未通过，请在「音源与账号同步」中重新扫码绑定");
+  }
+  if (input.sessionState === "unknown") {
+    return build("unknown", false, "暂时无法验证 QQ 音乐登录，请稍后重试");
+  }
+  if (input.requestFailed || (hasSession && input.upstreamCode)) {
+    const code = input.upstreamCode ? `（错误码 ${input.upstreamCode}）` : "";
+    return build("unknown", false, `QQ 音乐未返回播放地址${code}，请稍后重试`);
+  }
 
   // 数字专辑需要单独付费，优先于会员限制判断。
   if (pay?.pay_album === 1 && pay.pay_month !== 1) {
