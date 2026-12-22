@@ -4,6 +4,7 @@ export interface ArtistMeta {
   id: string;
   name: string;
   alias?: string;
+  aliases?: string[];
   avatar: string;
   avatarProxy?: string;
   albumSize?: number;

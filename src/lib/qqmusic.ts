@@ -223,8 +223,8 @@ export async function searchQq(
 ): Promise<QqSearchBatch> {
   const parts: QqSearchPart[] = [];
   if (limits.songs > 0) parts.push({ key: "songs", searchType: 0, limit: limits.songs });
-  if (page === 1 && limits.artists > 0) parts.push({ key: "artists", searchType: 1, limit: limits.artists });
-  if (page === 1 && limits.albums > 0) parts.push({ key: "albums", searchType: 2, limit: limits.albums });
+  if (limits.artists > 0) parts.push({ key: "artists", searchType: 1, limit: limits.artists });
+  if (limits.albums > 0) parts.push({ key: "albums", searchType: 2, limit: limits.albums });
   if (parts.length === 0) return { songs: [], artists: [], albums: [], failed: [] };
 
   let results: Record<string, QqPartResponse>;

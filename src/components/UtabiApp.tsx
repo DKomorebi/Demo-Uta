@@ -109,6 +109,7 @@ export function UtabiApp() {
   const [railHoverCover, setRailHoverCover] = useState<string | null>(null);
   const [searchHoverCover, setSearchHoverCover] = useState<string | null>(null);
   const [heroResultsOpen, setHeroResultsOpen] = useState(false);
+  const [searchDetail, setSearchDetail] = useState(false);
   const heroSearchInputRef = useRef<HTMLInputElement | null>(null);
 
 
@@ -634,7 +635,7 @@ export function UtabiApp() {
       if (!e.isPrimary || e.button !== 0) return;
       swipe.current = { id: -1, x: e.clientX, y: e.clientY, axis: "", dragged: false };
       if (transitioningRef.current || dockOpen || drawerOpen || authModalOpen || syncModalOpen || catalogTarget ||
-        heroResultsOpen ||
+        heroResultsOpen || searchDetail ||
         (e.target as Element).closest("[data-stop-stage-click],input,textarea") ||
         (window.matchMedia(phoneQuery).matches && (e.target as Element).closest(".phone-picks [role=group]"))) return;
       swipe.current.id = e.pointerId;
@@ -686,7 +687,7 @@ export function UtabiApp() {
   const handleHeroClick = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("button,a,input,textarea,select,form,[role='slider'],[data-stop-stage-click]")) return;
-    if (transitioningRef.current || drawerOpen || authModalOpen || syncModalOpen || catalogTarget || heroResultsOpen) return;
+    if (transitioningRef.current || drawerOpen || authModalOpen || syncModalOpen || catalogTarget || heroResultsOpen || searchDetail) return;
     if (dockOpen) {
       setDockOpen(false);
       return;
@@ -976,7 +977,7 @@ export function UtabiApp() {
         setDockOpen(false);
         return;
       }
-      if (viewRef.current === "hero" && !heroResultsOpen && !dockOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      if (viewRef.current === "hero" && !searchDetail && !heroResultsOpen && !dockOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         const target = e.target as Element | null;
         if (!target?.closest?.("[data-stop-stage-click], input, textarea, select, [contenteditable='true']")) {
           const cards = appRootRef.current?.querySelectorAll<HTMLButtonElement>(".hero-rail-viewport .hero-card");
@@ -1011,7 +1012,7 @@ export function UtabiApp() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, getCurrentSec, heroResultsOpen, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
+  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, getCurrentSec, heroResultsOpen, searchDetail, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
 
   const handleToggleFavorite = async (song: SongMeta) => {
     if (!user) { setDockOpen(false); setAuthModalOpen(true); return; }
@@ -1129,12 +1130,23 @@ export function UtabiApp() {
         data-search-open={heroResultsOpen}
         {...stageGestures}
         onClick={handleHeroClick}
-        style={{ touchAction: heroResultsOpen ? "auto" : "pan-x pinch-zoom" }}
+        style={{ touchAction: heroResultsOpen || searchDetail ? "auto" : "pan-x pinch-zoom" }}
         className="fixed inset-0 z-10 flex flex-col items-center justify-between px-5 pb-[14vh] pt-[24vh] md:px-14"
         aria-label="选歌首页"
       >
         <h1 className="phone-title md:hidden">Demo-Uta</h1>
         <SongSearch suggestions={displayHeroSongs} onHome={view === "hero"} heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
+          detail={searchDetail} setDetail={setSearchDetail} scope={bindingKey || String(user?.id ?? "guest")}
+          blocked={Boolean(catalogTarget || drawerOpen || dockOpen || authModalOpen || syncModalOpen)}
+          closeLayer={() => {
+            if (authModalOpen) setAuthModalOpen(false);
+            else if (syncModalOpen) setSyncModalOpen(false);
+            else if (drawerOpen) setDrawerOpen(false);
+            else if (catalogTarget) setCatalogTarget(null);
+            else if (dockOpen) setDockOpen(false);
+            else transitionBackToHero();
+          }}
+          favoriteIds={favoriteIds} toggleFavorite={handleToggleFavorite} currentId={currentTrack?.id} playing={isPlaying}
           setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback}
           updateHeroHoverWallpaper={updateHeroHoverWallpaper} setCatalogTarget={setCatalogTarget}
           transitionToPlayer={transitionToPlayer} handleEnqueueSong={handleEnqueueSong}
