@@ -59,8 +59,8 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
   const artistGroup = overview?.artistGroup;
   const albumGroup = overview?.albumGroup;
   const hasMatches = Boolean(artistGroup?.matches.length || albumGroup?.matches.length);
-  const artists = artistGroup?.remaining ?? results.data.artists;
-  const albums = albumGroup?.remaining ?? results.data.albums;
+  const artists = artistGroup ? [...artistGroup.matches, ...artistGroup.remaining] : results.data.artists;
+  const albums = albumGroup ? [...albumGroup.matches, ...albumGroup.remaining] : results.data.albums;
   const empty = !items.length && !artists.length && !albums.length && !hasMatches;
   const [albumError, setAlbumError] = useState("");
   const albumRequest = useRef<AbortController | null>(null);
