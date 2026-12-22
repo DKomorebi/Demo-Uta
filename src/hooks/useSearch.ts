@@ -19,7 +19,7 @@ function merge<T extends { id: string }>(old: T[], next: T[]) {
 }
 
 export function useSearch(keyword: string, source: SearchSource, type: SearchType, scope: string) {
-  const query = new URLSearchParams({ keyword, source, type, limit: type === "all" ? "8" : "20" }).toString();
+  const query = new URLSearchParams({ keyword, source, type, limit: type === "all" ? "16" : "20" }).toString();
   const key = scope + ":" + query;
   const cache = useRef(new Map<string, { expires: number; data: SearchResults }>());
   const request = useRef<AbortController | null>(null);
