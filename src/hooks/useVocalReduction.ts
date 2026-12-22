@@ -1,6 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import { inVocalWindow, vocalWindows, type PreparedLyricLine } from "@/lib/lyric-timeline";
 
+// true：按歌词保护前奏和间奏；false：全曲按人声保留量处理。
+const USE_LYRIC_VOCAL_WINDOWS = false;
+
 export function useVocalReduction() {
   const [level, setLevel] = useState(1);
   const [available, setAvailable] = useState(false);
@@ -10,6 +13,7 @@ export function useVocalReduction() {
   const singing = useRef(true);
 
   const syncPosition = useCallback((seconds: number) => {
+    if (!USE_LYRIC_VOCAL_WINDOWS) return;
     const active = inVocalWindow(windows.current, seconds);
     if (singing.current === active) return;
     singing.current = active;
@@ -17,6 +21,7 @@ export function useVocalReduction() {
   }, []);
 
   const setVocalLines = useCallback((lines: PreparedLyricLine[], seconds: number) => {
+    if (!USE_LYRIC_VOCAL_WINDOWS) return;
     windows.current = vocalWindows(lines);
     syncPosition(seconds);
   }, [syncPosition]);
