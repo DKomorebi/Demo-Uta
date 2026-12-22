@@ -34,7 +34,7 @@ export function SearchSourceMenu({ source, change, detail }: {
         className="source-trigger flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs text-white/80 hover:bg-white/10"
         onClick={() => setOpen(!open)}>
         <SongSourceIcon source={source} className="size-[18px]" />
-        {detail && <span className="hidden md:inline">{SOURCE_META[source].label}</span>}
+        {/* {detail && <span className="hidden md:inline">{SOURCE_META[source].label}</span>} */}
         <ChevronDown size={13} />
       </button>
       {open && (

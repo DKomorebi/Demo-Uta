@@ -1454,6 +1454,9 @@ nextjs-portal,
   max-width: none;
   padding-top: 28px;
 }
+.search-host[data-detail][data-search-page=false][data-has-playback=true] {
+  padding-bottom: 94px;
+}
 [aria-label="选歌首页"]:has(.search-host[data-detail]) { justify-content: flex-end; }
 .search-host[data-detail][data-search-page=false]::before {
   content: "";
@@ -1513,7 +1516,11 @@ nextjs-portal,
   height: 2px;
   background: var(--accent-lit, white);
 }
-.search-detail-list { padding: 24px 8px 130px 0; }
+.search-detail-list { padding: 24px 8px 120px 0; }
+.search-host[data-detail][data-has-playback=true] .search-detail-list {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent 100%);
+}
 .search-track {
   display: grid;
   grid-template-columns: 32px minmax(0, 2fr) repeat(2, minmax(0, 1fr)) 44px;

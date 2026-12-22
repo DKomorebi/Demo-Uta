@@ -180,7 +180,8 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
 
   const showHistoryPanel = (pageOpen || searchFocused) && !draft && !heroResultsOpen && history.length > 0;
   return (
-    <div ref={host} data-search-page={pageOpen} data-search-visible={onHome} data-stop-stage-click
+    <div ref={host} data-search-page={pageOpen} data-search-visible={onHome}
+      data-has-playback={hasActivePlayback} data-stop-stage-click
       className="search-host hero-anim-in relative z-20 flex w-full max-w-[640px] flex-col items-center"
       onKeyDown={e => {
         if (e.nativeEvent.isComposing) { e.stopPropagation(); return; }
