@@ -1484,6 +1484,7 @@ nextjs-portal,
   height: 40px;
   border-radius: 50%;
 }
+.search-back { position: absolute; }
 .search-back:hover { background: #ffffff12; }
 [data-detail][data-search-page=false] :is(.search-results, .search-history) {
   top: 98px;
