@@ -502,6 +502,17 @@ function musicCookie({uin,key}: {uin:string;key:string}) {
   return formatCookieMap({ uin, qqmusic_uin:uin, qm_keyst:key, qqmusic_key:key });
 }
 
+class QqRpcError extends Error {
+  readonly code: number;
+  readonly fileResult?: number;
+
+  constructor(code: number, fileResult?: number) {
+    super("QQ 音乐请求失败");
+    this.code = code;
+    this.fileResult = fileResult;
+  }
+}
+
 async function musicRpc<T>(module: string, method: string, param: object, cookie?: string, timeout = 5000, signal?: AbortSignal) {
   const session = musicSession(cookie);
   const comm = module === "music.search.SearchCgiService" ? { ct:11, cv:0, uin:session?.uin || "0", format:"json" } : session ? {
@@ -516,11 +527,30 @@ async function musicRpc<T>(module: string, method: string, param: object, cookie
   });
   const result = await response.json() as { code?:number; req_0?:{ code?:number; subcode?:number; data?:T } };
   const reply = result.req_0;
-  if (!response.ok || result.code || reply?.code || reply?.subcode || !reply?.data) throw Error("QQ 音乐请求失败");
+  if (!response.ok) throw Error("QQ 音乐请求失败");
+  if (result.code || reply?.code || reply?.subcode || !reply?.data) {
+    const file = (reply?.data as PlaybackReply | undefined)?.midurlinfo?.[0];
+    throw new QqRpcError(result.code || reply?.code || reply?.subcode || 0, file?.result);
+  }
   return reply.data;
 }
 
-type PlaybackReply = { midurlinfo?: { songmid?: string; purl?: string }[]; sip?: string[] };
+type PlaybackReply = { midurlinfo?: { songmid?: string; purl?: string; result?: number }[]; sip?: string[] };
+
+// 授权状态只由登录接口确认，播放接口的 104003 本身不能证明会员或登录状态。
+export async function checkQqSession(cookie: string, signal?: AbortSignal) {
+  if (!musicSession(cookie)) return "invalid";
+  try {
+    const data = await musicRpc<{ code?: number }>(
+      "music.UserInfo.userInfoServer", "GetLoginUserInfo", {}, cookie, 2500, signal
+    );
+    if (!data.code) return "valid";
+    return [1000, 104400, 104401].includes(data.code) ? "invalid" : "unknown";
+  } catch (error) {
+    if (error instanceof QqRpcError && [1000, 104400, 104401].includes(error.code)) return "invalid";
+    return "unknown";
+  }
+}
 
 export function findQqEdition(track: Pick<SongMeta, "id" | "name" | "artists" | "duration">, cookie: string, signal: AbortSignal) {
   return findEdition(track,
@@ -542,6 +572,8 @@ type QqTrackDetailInfo = {
 export async function resolveQqAudioUrl(songMid: string, userCookie?: string, signal?: AbortSignal): Promise<AudioResolution> {
   let catalog: AudioResolution["catalog"];
   let track: QqTrackDetailInfo | undefined;
+  let upstreamCode: number | undefined;
+  let requestFailed = false;
   try {
     const detail = await musicRpc<{ track_info?: QqTrackDetailInfo }>(
       "music.pf_song_detail_svr", "get_song_detail_yqq", { song_type:0, song_mid:songMid, song_id:"0" }, userCookie, 3000, signal
@@ -558,13 +590,20 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string, si
     const urls = new Set<string>();
     // 先请求带媒体编号的标准 MP3，平台未提供时再请求默认格式。
     for (const explicit of [true, false]) {
+      if (signal?.aborted) break;
       const data = await musicRpc<PlaybackReply>(
         session ? "music.vkey.GetVkey" : "vkey.GetVkeyServer",
         session ? "UrlGetVkey" : "CgiGetVkey",
         { ...common, ...(session ? {ctx:0} : {loginflag:1, platform:"20"}), ...(explicit ? {filename} : {}) },
         userCookie, 5000, signal
-      ).catch(() => null);
-      const purl = data?.midurlinfo?.find(entry => entry.purl && (!entry.songmid || entry.songmid === songMid))?.purl;
+      ).catch(error => {
+        requestFailed = true;
+        if (error instanceof QqRpcError) upstreamCode ||= error.fileResult || error.code;
+        return null;
+      });
+      const entries = data?.midurlinfo?.filter(item => !item.songmid || item.songmid === songMid);
+      upstreamCode ||= entries?.find(item => item.result)?.result;
+      const purl = entries?.find(item => item.purl)?.purl;
       const sip = data?.sip;
       if (!purl) continue;
       for (const server of sip?.length ? sip : ["https://dl.stream.qqmusic.qq.com/"]) {
@@ -589,12 +628,17 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string, si
       };
     }
   } catch {
-    // 查询失败时使用默认提示。
+    requestFailed = true;
   }
+  const hasSession = Boolean(musicSession(userCookie));
+  const sessionState = userCookie ? await checkQqSession(userCookie, signal) : undefined;
   const diagnosed = detectQqRestriction({
     pay: track?.pay,
     action: track?.action,
-    hasSession: Boolean(musicSession(userCookie)),
+    hasSession,
+    sessionState,
+    requestFailed,
+    upstreamCode,
     status: "unavailable",
   });
   return {
