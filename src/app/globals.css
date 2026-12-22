@@ -1275,6 +1275,7 @@ nextjs-portal,
   .phone-controls {
     padding: 6px 6vw calc(14px + env(safe-area-inset-bottom));
     background: linear-gradient(transparent, #080b184a);
+    touch-action: none;
   }
   .phone-controls button { display: grid; place-items: center; width: 46px; height: 50px; color: #ffffffda; }
   .phone-controls button:active { transform: scale(.9); }
