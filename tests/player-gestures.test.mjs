@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   isDownSwipe,
   isHorizontalSwipe,
+  isUpSwipe,
   lockAxis,
   playerZoneAt,
   pointInRect,
@@ -41,6 +42,11 @@ test("方向锁定与横滑/下滑阈值", () => {
   assert.equal(isDownSwipe(70, 10), true);
   assert.equal(isDownSwipe(-70, 10), false);
   assert.equal(isDownSwipe(70, 80), false);
+  assert.equal(isUpSwipe(-72, 0), true);
+  assert.equal(isUpSwipe(-80, 60), true);
+  assert.equal(isUpSwipe(-80, 70), false);
+  assert.equal(isUpSwipe(-60, 0), false);
+  assert.equal(isUpSwipe(80, 0), false);
 });
 
 test("上下滑动音量按起点计算并限制在 0 到 1", () => {

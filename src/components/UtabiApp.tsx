@@ -49,6 +49,7 @@ import {
   HOLD_RING_DELAY_MS,
   isDownSwipe,
   isHorizontalSwipe,
+  isUpSwipe,
   lockAxis,
   LONG_PRESS_MS,
   playerZoneAt,
@@ -67,6 +68,7 @@ export function UtabiApp() {
   const flipGhostRef = useRef<HTMLDivElement | null>(null);
   const flipGhostImgRef = useRef<HTMLImageElement | null>(null);
   const metaGroupRef = useRef<HTMLElement | null>(null);
+  const footerRef = useRef<HTMLElement | null>(null);
 
   const playbackToastRef = useRef<HTMLDivElement | null>(null);
   const progressHitRef = useRef<HTMLDivElement | null>(null);
@@ -85,6 +87,8 @@ export function UtabiApp() {
 
   const lyricTouch = useRef<number | null>(null);
   const swipe = useRef({ id: -1, x: 0, y: 0, axis: "", dragged: false });
+  const barSwipe = useRef({ id: -1, x: 0, y: 0, axis: "", dragged: false });
+  const openPlayerFromSwipeRef = useRef<() => void>(() => {});
   const playerSwipe = useRef({
     id: -1, x: 0, y: 0, axis: "" as "" | "x" | "y", dragged: false,
     zone: "none" as PlayerGestureZone, startVolume: DEFAULT_VOLUME, lastVolume: DEFAULT_VOLUME, armed: false,
@@ -109,6 +113,7 @@ export function UtabiApp() {
   const [railHoverCover, setRailHoverCover] = useState<string | null>(null);
   const [searchHoverCover, setSearchHoverCover] = useState<string | null>(null);
   const [heroResultsOpen, setHeroResultsOpen] = useState(false);
+  const [searchDetail, setSearchDetail] = useState(false);
   const heroSearchInputRef = useRef<HTMLInputElement | null>(null);
 
 
@@ -628,13 +633,21 @@ export function UtabiApp() {
     else setDrawerOpen(true);
   }, [user]);
 
+  // 上滑统一从当前歌曲或待播队列进入播放页。
+  const openPlayerFromSwipe = () => {
+    if (currentTrack && !audioUnavailable) showPlayer(currentTrack);
+    else if (currentTrack) transitionToPlayer(currentTrack, dockQueue, currentIndexRef.current);
+    else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
+  };
+  openPlayerFromSwipeRef.current = openPlayerFromSwipe;
+
   // 首页手势超过阈值后锁定方向，避免把滑动识别为点击。
   const stageGestures = {
     onPointerDown(e: React.PointerEvent<HTMLElement>) {
       if (!e.isPrimary || e.button !== 0) return;
       swipe.current = { id: -1, x: e.clientX, y: e.clientY, axis: "", dragged: false };
       if (transitioningRef.current || dockOpen || drawerOpen || authModalOpen || syncModalOpen || catalogTarget ||
-        heroResultsOpen ||
+        heroResultsOpen || searchDetail ||
         (e.target as Element).closest("[data-stop-stage-click],input,textarea") ||
         (window.matchMedia(phoneQuery).matches && (e.target as Element).closest(".phone-picks [role=group]"))) return;
       swipe.current.id = e.pointerId;
@@ -662,12 +675,9 @@ export function UtabiApp() {
       state.id = -1;
       const dx = e.clientX - state.x;
       const dy = e.clientY - state.y;
-      const vertical = Math.abs(dy) > Math.abs(dx) * 1.25;
-      if (vertical && dy <= -72 && state.axis !== "x") {
+      if (state.axis !== "x" && isUpSwipe(dy, dx)) {
         state.dragged = true;
-        if (currentTrack && !audioUnavailable) showPlayer(currentTrack);
-        else if (currentTrack) transitionToPlayer(currentTrack, dockQueue, currentIndexRef.current);
-        else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
+        openPlayerFromSwipe();
       }
     },
     onPointerCancel(e: React.PointerEvent<HTMLElement>) {
@@ -682,6 +692,81 @@ export function UtabiApp() {
       }
     },
   };
+
+  // 底部播放栏上滑同样进入播放页；歌曲详情页只开放这一处上滑入口。
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      const state = barSwipe.current;
+      state.id = -1;
+      state.x = e.clientX;
+      state.y = e.clientY;
+      state.axis = "";
+      state.dragged = false;
+      if (viewRef.current !== "hero" || transitioningRef.current || dockOpen || drawerOpen ||
+        authModalOpen || syncModalOpen || catalogTarget || heroResultsOpen) return;
+      const footer = footerRef.current;
+      if (!footer) return;
+      const controls = footer.querySelector<HTMLElement>(".phone-controls");
+      const rects = [footer.getBoundingClientRect(), ...(controls ? [controls.getBoundingClientRect()] : [])];
+      const inBar = rects.some(rect => rect.width > 0 && rect.height > 0 &&
+        e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom);
+      if (!inBar) return;
+      if (!searchDetail && !footer.contains(e.target as Node)) return;
+      state.id = e.pointerId;
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      const state = barSwipe.current;
+      if (e.pointerId !== state.id) return;
+      if (!state.axis && e.buttons === 0) {
+        state.id = -1;
+        return;
+      }
+      const dx = e.clientX - state.x;
+      const dy = e.clientY - state.y;
+      if (!state.axis) {
+        const axis = lockAxis(dx, dy, 12);
+        if (!axis) return;
+        state.axis = axis;
+        state.dragged = true;
+      }
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      const state = barSwipe.current;
+      if (e.pointerId !== state.id) return;
+      state.id = -1;
+      const dx = e.clientX - state.x;
+      const dy = e.clientY - state.y;
+      if (state.axis !== "x" && isUpSwipe(dy, dx)) {
+        state.dragged = true;
+        openPlayerFromSwipeRef.current();
+      }
+    };
+    const onPointerCancel = (e: PointerEvent) => {
+      if (e.pointerId !== barSwipe.current.id) return;
+      barSwipe.current.id = -1;
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointermove", onPointerMove, true);
+    window.addEventListener("pointerup", onPointerUp, true);
+    window.addEventListener("pointercancel", onPointerCancel, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("pointermove", onPointerMove, true);
+      window.removeEventListener("pointerup", onPointerUp, true);
+      window.removeEventListener("pointercancel", onPointerCancel, true);
+    };
+  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, heroResultsOpen, searchDetail, syncModalOpen]);
+
+  const handleBlankPlaybackClick = useCallback(() => {
+    if (transitioningRef.current || drawerOpen || authModalOpen || syncModalOpen || catalogTarget) return;
+    if (dockOpen) {
+      setDockOpen(false);
+      return;
+    }
+    if (!hasActivePlayback) return;
+    togglePlayPause();
+  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, hasActivePlayback, syncModalOpen, togglePlayPause]);
 
   const handleHeroClick = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
@@ -976,7 +1061,7 @@ export function UtabiApp() {
         setDockOpen(false);
         return;
       }
-      if (viewRef.current === "hero" && !heroResultsOpen && !dockOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      if (viewRef.current === "hero" && !searchDetail && !heroResultsOpen && !dockOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         const target = e.target as Element | null;
         if (!target?.closest?.("[data-stop-stage-click], input, textarea, select, [contenteditable='true']")) {
           const cards = appRootRef.current?.querySelectorAll<HTMLButtonElement>(".hero-rail-viewport .hero-card");
@@ -1011,7 +1096,7 @@ export function UtabiApp() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, getCurrentSec, heroResultsOpen, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
+  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, getCurrentSec, heroResultsOpen, searchDetail, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
 
   const handleToggleFavorite = async (song: SongMeta) => {
     if (!user) { setDockOpen(false); setAuthModalOpen(true); return; }
@@ -1129,13 +1214,24 @@ export function UtabiApp() {
         data-search-open={heroResultsOpen}
         {...stageGestures}
         onClick={handleHeroClick}
-        style={{ touchAction: heroResultsOpen ? "auto" : "pan-x pinch-zoom" }}
+        style={{ touchAction: heroResultsOpen || searchDetail ? "auto" : "pan-x pinch-zoom" }}
         className="fixed inset-0 z-10 flex flex-col items-center justify-between px-5 pb-[14vh] pt-[24vh] md:px-14"
         aria-label="选歌首页"
       >
         <h1 className="phone-title md:hidden">Demo-Uta</h1>
         <SongSearch suggestions={displayHeroSongs} onHome={view === "hero"} heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
-          setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback}
+          detail={searchDetail} setDetail={setSearchDetail} scope={bindingKey || String(user?.id ?? "guest")}
+          blocked={Boolean(catalogTarget || drawerOpen || dockOpen || authModalOpen || syncModalOpen)}
+          closeLayer={() => {
+            if (authModalOpen) setAuthModalOpen(false);
+            else if (syncModalOpen) setSyncModalOpen(false);
+            else if (drawerOpen) setDrawerOpen(false);
+            else if (catalogTarget) setCatalogTarget(null);
+            else if (dockOpen) setDockOpen(false);
+            else transitionBackToHero();
+          }}
+          favoriteIds={favoriteIds} toggleFavorite={handleToggleFavorite} currentId={currentTrack?.id} playing={isPlaying}
+          setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback} onBlankClick={handleBlankPlaybackClick}
           updateHeroHoverWallpaper={updateHeroHoverWallpaper} setCatalogTarget={setCatalogTarget}
           transitionToPlayer={transitionToPlayer} handleEnqueueSong={handleEnqueueSong}
         />
@@ -1209,8 +1305,18 @@ export function UtabiApp() {
 
       {/* 未选歌时保留控制入口，隐藏空时间和进度条。 */}
       <footer
+        ref={footerRef}
         data-view={view}
         data-stop-stage-click
+        onClickCapture={(e) => {
+          const state = barSwipe.current;
+          if (!state.dragged) return;
+          state.dragged = false;
+          if (e.detail > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
         className="progress-footer pointer-events-none fixed inset-x-0 bottom-0 z-[35] flex flex-col gap-3 px-6 pb-6 pt-2 md:px-16 md:pb-8"
       >
         <div className="flex min-w-0 items-center gap-1 text-sm text-white/45">

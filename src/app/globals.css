@@ -1275,6 +1275,7 @@ nextjs-portal,
   .phone-controls {
     padding: 6px 6vw calc(14px + env(safe-area-inset-bottom));
     background: linear-gradient(transparent, #080b184a);
+    touch-action: none;
   }
   .phone-controls button { display: grid; place-items: center; width: 46px; height: 50px; color: #ffffffda; }
   .phone-controls button:active { transform: scale(.9); }
@@ -1306,7 +1307,7 @@ nextjs-portal,
     padding:0; gap:0; touch-action:auto !important;
     background:linear-gradient(155deg,#182234f7,#0d111dfc 74%);
   }
-  [data-player-background]:has([data-search-page=true]) > .account-action,
+  [data-player-background]:has([data-search-page=true][data-search-visible=true]) > .account-action,
   [aria-label="选歌首页"]:has([data-search-page=true]) :is(.phone-title,.phone-picks) { display:none }
   [data-search-page=true] {
     flex:1; min-height:0; max-width:none;
@@ -1321,7 +1322,8 @@ nextjs-portal,
   [data-search-page=true] .search-command-shell > svg { display:none }
   [data-search-page=true] .search-command-shell :is(input, .search-label, .search-submit) { transition:none }
   [data-search-page=true] input { font-size:16px }
-  [data-search-page=true] form button { width:42px; height:42px }
+  [data-search-page=true] form > button { width:42px; height:42px }
+  [data-search-page=true] .source-trigger { height:42px; padding-inline:4px }
   [data-search-page=true] :is(.search-history,.search-results) {
     position:static; margin-top:10px; flex:1; min-height:0; width:100%; height:auto;
     background:none; backdrop-filter:none; box-shadow:none; border:0; border-radius:0; padding:0;
@@ -1391,7 +1393,7 @@ nextjs-portal,
 }
 @media (max-width:767px) and (max-height:560px), (pointer:coarse) and (max-width:960px) and (max-height:500px) {
   [data-search-page=true] { padding-bottom:10px }
-  body:has([data-search-page=true]) .progress-footer { display:none }
+  body:has([data-search-page=true][data-search-visible=true]) .progress-footer { display:none }
 }
 
 @media (pointer:coarse) and (min-width:768px) and (max-width:960px) and (max-height:500px) {
@@ -1439,4 +1441,126 @@ nextjs-portal,
   .phone-controls { padding-inline:8px }
   .phone-controls .phone-song { gap:6px }
   .phone-controls .phone-song img { width:32px; height:32px }
+}
+
+/* 首页预览与搜索详情共用输入框，平台菜单始终在预览上层。 */
+.search-host .search-command-shell { z-index: 4; }
+.search-host :is(.search-results, .search-history) { z-index: 3; }
+
+.search-host[data-detail][data-search-page=false] {
+  position: absolute;
+  inset: 0;
+  margin-inline: auto;
+  width: min(1200px, 100% - 176px);
+  max-width: none;
+  padding-top: 28px;
+}
+.search-host[data-detail][data-search-page=false][data-has-playback=true] {
+  padding-bottom: 94px;
+}
+[aria-label="选歌首页"]:has(.search-host[data-detail]) { justify-content: flex-end; }
+.search-host[data-detail][data-search-page=false]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #08091066;
+}
+[data-player-background=focus] .search-host[data-detail]::before { background: transparent; }
+.search-host[data-search-page=false] .search-command-shell.is-expanded {
+  width: min(640px, 100%);
+}
+[data-detail][data-search-page=false] .search-command-shell {
+  align-self: flex-start;
+  flex: none;
+}
+[data-detail][data-search-page=false] .search-back {
+  position: absolute;
+  left: -54px;
+  top: 36px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.search-back { position: absolute; }
+.search-back:hover { background: #ffffff12; }
+[data-detail][data-search-page=false] :is(.search-results, .search-history) {
+  top: 98px;
+  width: min(640px, 100%);
+  max-height: calc(100dvh - 120px);
+}
+.search-detail-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.search-detail-tabs {
+  padding-top: 14px;
+  border-bottom: 1px solid #ffffff1a;
+}
+.search-detail-tabs button {
+  position: relative;
+  padding: 16px 2px;
+  color: #ffffff90;
+  font-weight: 600;
+  transition: color 180ms ease;
+}
+.search-detail-tabs button:is(:hover, [aria-pressed=true]) { color: white; }
+.search-detail-tabs button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--accent-lit, white);
+}
+.search-detail-list { padding: 24px 8px 120px 0; }
+.search-host[data-detail][data-has-playback=true] .search-detail-list {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent 100%);
+}
+.search-track {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 2fr) repeat(2, minmax(0, 1fr)) 44px;
+  gap: clamp(8px, 1.6vw, 24px);
+  align-items: center;
+  padding-inline: 8px;
+}
+.search-columns { padding-bottom: 10px; }
+.search-catalog {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 28px 20px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .search-action { transition: opacity 160ms ease; }
+  .group:not(:hover, :focus-within) > .search-action,
+  .search-track:not(:hover, :focus-within) .search-action { opacity: 0; }
+}
+@media (max-width: 1050px) {
+  .search-catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 767px), (pointer: coarse) and (max-width: 960px) and (max-height: 500px) {
+  [data-search-page=true] .search-detail-body[inert] { display: none; }
+  .search-matches > :nth-child(n + 3) { display: none; }
+  .search-detail-list { padding: 16px 0 calc(84px + env(safe-area-inset-bottom)); }
+  .search-detail-tabs { justify-content: space-around; gap: 0; padding-top: 4px; }
+  .search-detail-tabs button { font-size: 14px; padding-block: 12px; }
+  .search-catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
+}
+@media (max-width: 767px) {
+  .search-track { grid-template-columns: minmax(0, 1fr) 36px; padding: 0; }
+  .search-index, .search-columns { display: none; }
+  .search-action .library-icon { width: 32px; }
+}
+@keyframes search-arrive {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .search-detail-body, [data-detail] .search-back { animation: search-arrive 320ms ease-out both; }
+  [data-search-page=false] .search-detail-body, [data-search-page=false] .search-back { animation-delay: 260ms; }
 }

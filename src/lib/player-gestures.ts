@@ -42,3 +42,7 @@ export function isHorizontalSwipe(dx: number, dy: number) {
 export function isDownSwipe(dy: number, dx: number, threshold = 56) {
   return dy >= threshold && dy > Math.abs(dx) * 1.25;
 }
+
+export function isUpSwipe(dy: number, dx: number, threshold = 72) {
+  return dy <= -threshold && Math.abs(dy) > Math.abs(dx) * 1.25;
+}

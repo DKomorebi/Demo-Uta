@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { providers } from "@/lib/providers";
 import { searchQq } from "@/lib/qqmusic";
-import { parseSearchOptions, splitSearchLimit } from "@/lib/search-utils";
+import { parseSearchOptions, searchTypes, splitSearchLimit, MAX_SEARCH_PAGE } from "@/lib/search-utils";
 
 const CACHE_TTL = 60_000;
 const MAX_CACHE_ENTRIES = 100;
@@ -32,6 +32,15 @@ function fulfilled<T>(result: PromiseSettledResult<T>): T | never[] {
   return result.status === "fulfilled" ? result.value : [];
 }
 
+function alternate<T>(left: T[], right: T[]) {
+  const rows: T[] = [];
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    if (i < left.length) rows.push(left[i]);
+    if (i < right.length) rows.push(right[i]);
+  }
+  return rows;
+}
+
 export async function GET(request: NextRequest) {
   const { keyword, page, limit, source } = parseSearchOptions(request.nextUrl.searchParams);
 
@@ -44,86 +53,52 @@ export async function GET(request: NextRequest) {
     where: { userId_platform: { userId:user.id, platform:"qq" } }, select: {cookie:true, updatedAt:true},
   });
   const scope = account ? user!.id + "-" + account.updatedAt.getTime() : "public";
-  const cacheKey = `${scope}:${source}:${page}:${limit}:${keyword.toLowerCase()}`;
+  const type = searchTypes.find(key => key === request.nextUrl.searchParams.get("type"));
+  const cacheKey = `${type ?? "legacy"}:${scope}:${source}:${page}:${limit}:${keyword.toLowerCase()}`;
   const cached = getCached(cacheKey);
   if (cached) return NextResponse.json(cached);
 
-  const artistLimit = Math.min(3, limit);
-  const albumLimit = Math.min(4, limit);
-
+  // 旧客户端未指定分类，保留其单曲配额。分类分页使用固定步长，避免换页时重复或漏项。
+  const combined = source === "all";
+  const split = type ? { netease: Math.ceil(limit / 2), qq: Math.floor(limit / 2) } : splitSearchLimit(limit);
+  function limits(platform: "netease" | "qq") {
+    const size = combined ? split[platform] : source === platform ? limit : 0;
+    const overview = size && (!type || type === "all") && page === 1;
+    return {
+      songs: !type || type === "all" || type === "song" ? size : 0,
+      artists: type === "artist" ? size : overview ? Math.min(limit, type ? 6 : 3) : 0,
+      albums: type === "album" ? size : overview ? Math.min(limit, type ? 6 : 4) : 0,
+    };
+  }
+  const ne = limits("netease");
+  const qq = limits("qq");
+  const qqCount = Object.values(qq).filter(Boolean).length;
   try {
-    if (source === "qq") {
-      const qq = await searchQq(keyword, page, { songs: limit, artists: artistLimit, albums: albumLimit }, request.signal, account?.cookie);
-      const items = qq.songs;
-      const payload = {
-        code: 0,
-        items,
-        artists: qq.artists,
-        albums: qq.albums,
-        keyword,
-        hasMore: items.length >= limit,
-        partial: qq.failed.length > 0,
-      };
-      if (qq.failed.length === 0) setCached(cacheKey, payload);
-      return NextResponse.json(payload);
-    }
-
-    if (source === "netease") {
-      const [neResult, artistsResult, albumsResult] = await Promise.allSettled([
-        providers.netease.search(keyword, page, limit),
-        page === 1 ? searchArtists(keyword, artistLimit) : Promise.resolve([]),
-        page === 1 ? searchAlbums(keyword, albumLimit) : Promise.resolve([]),
-      ]);
-      if (neResult.status === "rejected" && artistsResult.status === "rejected" && albumsResult.status === "rejected") {
-        throw new Error("网易云搜索不可用");
-      }
-      const items = fulfilled(neResult);
-      const payload = {
-        code: 0,
-        items,
-        artists: fulfilled(artistsResult),
-        albums: fulfilled(albumsResult),
-        keyword,
-        hasMore: items.length >= limit,
-        partial: [neResult, artistsResult, albumsResult].some((r) => r.status === "rejected"),
-      };
-      if ([neResult, artistsResult, albumsResult].every((r) => r.status === "fulfilled")) {
-        setCached(cacheKey, payload);
-      }
-      return NextResponse.json(payload);
-    }
-
-    // 歌手和专辑只在首页查询，单个平台失败时仍可返回其他结果。
-    const split = splitSearchLimit(limit);
-    const qqLimits = {
-      songs: split.qq,
-      artists: page === 1 ? artistLimit : 0,
-      albums: page === 1 ? albumLimit : 0,
-    };
-    const results = await Promise.allSettled([
-      page === 1 ? searchArtists(keyword, artistLimit) : Promise.resolve([]),
-      page === 1 ? searchAlbums(keyword, albumLimit) : Promise.resolve([]),
-      split.netease > 0 ? providers.netease.search(keyword, page, split.netease) : Promise.resolve([]),
-      searchQq(keyword, page, qqLimits, request.signal, account?.cookie),
+    const [songs, artists, albums, batch] = await Promise.allSettled([
+      ne.songs ? providers.netease.search(keyword, page, ne.songs) : Promise.resolve([]),
+      ne.artists ? searchArtists(keyword, ne.artists, page) : Promise.resolve([]),
+      ne.albums ? searchAlbums(keyword, ne.albums, page) : Promise.resolve([]),
+      qqCount ? searchQq(keyword, page, qq, request.signal, account?.cookie) : Promise.resolve(null),
     ]);
-    if (results.every((r) => r.status === "rejected")) {
-      throw new Error("全部音源搜索不可用");
-    }
-    const [neArtistsResult, neAlbumsResult, neResult, qqResult] = results;
-    const qq = qqResult.status === "fulfilled" ? qqResult.value : null;
-    const items = [...fulfilled(neResult), ...(qq?.songs ?? [])];
+    const music = batch.status === "fulfilled" ? batch.value : null;
+    const failed = [songs, artists, albums].filter(row => row.status === "rejected").length
+      + (music?.failed.length ?? qqCount);
+    if (failed === Object.values(ne).filter(Boolean).length + qqCount) throw new Error("搜索不可用");
+
+    const left = { songs: fulfilled(songs), artists: fulfilled(artists), albums: fulfilled(albums) };
+    const category = type === "album" ? "albums" : type === "artist" ? "artists" : "songs";
+    const more = (ne[category] > 0 && left[category].length >= ne[category])
+      || (qq[category] > 0 && (music?.[category].length ?? 0) >= qq[category]);
+    const merge = <T>(a: T[], b: T[] = []) => type ? alternate(a, b) : a.concat(b);
     const payload = {
-      code: 0,
-      artists: [...fulfilled(neArtistsResult), ...(qq?.artists ?? [])],
-      albums: [...fulfilled(neAlbumsResult), ...(qq?.albums ?? [])],
-      items,
-      keyword,
-      hasMore: items.length >= limit,
-      partial: results.some((r) => r.status === "rejected") || Boolean(qq?.failed.length),
+      code: 0, keyword,
+      items: merge(left.songs, music?.songs),
+      artists: merge(left.artists, music?.artists),
+      albums: merge(left.albums, music?.albums),
+      hasMore: more && page < MAX_SEARCH_PAGE && type !== "all",
+      partial: failed > 0,
     };
-    if (results.every((r) => r.status === "fulfilled") && qq?.failed.length === 0) {
-      setCached(cacheKey, payload);
-    }
+    if (!failed) setCached(cacheKey, payload);
     return NextResponse.json(payload);
   } catch (err) {
     if (request.signal.aborted) {
