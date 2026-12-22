@@ -143,7 +143,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
           <div className="grid gap-2 md:gap-3">
             {[artistGroup, albumGroup].map(group => group?.matches.length ? (
               <div key={group === artistGroup ? "artists" : "albums"}
-                className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 md:gap-3 min-[1080px]:grid-cols-4">
+                className="search-matches grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 md:gap-3 min-[1080px]:grid-cols-4">
                 {group.matches.map(item => catalog(item, true))}
               </div>
             ) : null)}

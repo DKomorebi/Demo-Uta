@@ -1544,6 +1544,7 @@ nextjs-portal,
 }
 @media (max-width: 767px), (pointer: coarse) and (max-width: 960px) and (max-height: 500px) {
   [data-search-page=true] .search-detail-body[inert] { display: none; }
+  .search-matches > :nth-child(n + 3) { display: none; }
   .search-detail-list { padding: 16px 0 calc(84px + env(safe-area-inset-bottom)); }
   .search-detail-tabs { justify-content: space-around; gap: 0; padding-top: 4px; }
   .search-detail-tabs button { font-size: 14px; padding-block: 12px; }
