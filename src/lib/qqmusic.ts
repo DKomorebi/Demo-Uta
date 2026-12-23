@@ -27,7 +27,42 @@ function extractQqUin(cookie: string): string {
   return m?.[1] || "0";
 }
 
-async function fallbackSongs(keyword: string, limit: number, page: number, cookie?: string, signal?: AbortSignal): Promise<SongMeta[]> {
+// 公开联想接口不带用户凭据，只提供首屏。批量补全封面、时长和歌手编号。
+async function suggestedSongs(keyword: string, limit: number, catalog: QqSearchBody, signal?: AbortSignal) {
+  const params = new URLSearchParams({ key: keyword, format: "json", platform: "yqq.json" });
+  const response = await fetch("https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?" + params, {
+    headers: QQ_HEADERS, cache: "no-store", redirect: "error",
+    signal: AbortSignal.any([AbortSignal.timeout(2500), ...(signal ? [signal] : [])]),
+  });
+  if (!response.ok) return [];
+  type Suggestion = { mid: string; name: string; singer?: string; pic?: string };
+  type Group = { itemlist?: Suggestion[] };
+  const data = await response.json() as { data?: { song?: Group; singer?: Group; album?: Group } };
+  const valid = (row: Suggestion) => row.name && row.mid && /^[a-z0-9]+$/i.test(row.mid);
+  catalog.singer = { list: data.data?.singer?.itemlist?.filter(valid).map(row => ({
+    singerMID: row.mid, singerName: row.name, singerPic: row.pic,
+  })) };
+  catalog.album = { list: data.data?.album?.itemlist?.filter(valid).map(row => ({
+    albumMID: row.mid, albumName: row.name, singerName: row.singer,
+  })) };
+  const rows = (data.data?.song?.itemlist ?? []).filter(valid).slice(0, Math.min(limit, 8));
+  if (!rows.length) return [];
+  const requests = Object.fromEntries(rows.map(({mid}, i) => ["req_" + i, {
+    module: "music.pf_song_detail_svr", method: "get_song_detail_yqq",
+    param: { song_type: 0, song_mid: mid, song_id: "0" },
+  }]));
+  const details = await qqMusicPost({ comm: { ct: 24, cv: 0 }, ...requests },
+    AbortSignal.any([AbortSignal.timeout(1800), ...(signal ? [signal] : [])])).catch(() => null);
+  signal?.throwIfAborted();
+  return rows.map((row, i) => {
+    const track = details?.["req_" + i]?.data?.track_info;
+    return parseQqSong(track?.mid === row.mid ? track : {
+      mid: row.mid, name: row.name, singer: [{ name: row.singer }],
+    });
+  });
+}
+
+async function fallbackSongs(keyword: string, limit: number, page: number, catalog: QqSearchBody, cookie?: string, signal?: AbortSignal): Promise<SongMeta[]> {
   try {
     // QQ 桌面搜索按固定页长请求，前端的聚合搜索只显示其中一部分。
     const size = 20;
@@ -48,6 +83,11 @@ async function fallbackSongs(keyword: string, limit: number, page: number, cooki
     // 桌面搜索可能拒绝匿名请求，继续尝试 QQ 的公开网页搜索。
   }
   signal?.throwIfAborted();
+  if (page === 1) {
+    const suggestions = await suggestedSongs(keyword, limit, catalog, signal).catch(() => []);
+    signal?.throwIfAborted();
+    if (suggestions.length) return suggestions;
+  }
   const params = new URLSearchParams({
     w:keyword, format:"json", p:String(page), n:String(limit), platform:"yqq.json",
   });
@@ -166,7 +206,7 @@ async function qqSearchParts(
 }
 
 function parseQqSongs(body?: QqSearchBody): SongMeta[] {
-  return (body?.song?.list || []).filter((s) => Boolean(s.mid)).map(parseQqSong);
+  return qqSongs(body?.song?.list || []);
 }
 
 function parseQqArtists(body?: QqSearchBody): ArtistMeta[] {
@@ -238,14 +278,16 @@ export async function searchQq(
   const songs: SongMeta[] = [];
   const artists: ArtistMeta[] = [];
   const albums: AlbumMeta[] = [];
+  const catalog: QqSearchBody = {};
   const songRes = results.songs;
   if (songRes) {
     if (songRes.code === 0) songs.push(...parseQqSongs(songRes.body));
     if (!songs.length) {
       try {
-        songs.push(...await fallbackSongs(keyword, limits.songs, page, cookie, signal));
+        songs.push(...await fallbackSongs(keyword, limits.songs, page, catalog, cookie, signal));
       } catch (error) {
-        if (signal?.aborted || !Object.values(results).some(r => r.code === 0)) throw error;
+        if (signal?.aborted || (!Object.values(results).some(r => r.code === 0) &&
+          !catalog.singer?.list?.length && !catalog.album?.list?.length)) throw error;
         if (songRes.code !== 0) failed.push("songs");
       }
     }
@@ -260,6 +302,8 @@ export async function searchQq(
     if (albumRes.code === 0) albums.push(...parseQqAlbums(albumRes.body));
     else failed.push("albums");
   }
+  if (!artists.length && results.artists) artists.push(...parseQqArtists(catalog).slice(0, limits.artists));
+  if (!albums.length && results.albums) albums.push(...parseQqAlbums(catalog).slice(0, limits.albums));
   return { songs, artists, albums, failed };
 }
 
@@ -280,11 +324,12 @@ export async function searchQqAlbums(keyword: string, limit = 4, page = 1): Prom
   return parseQqAlbums(res.albums?.body);
 }
 
-function qqMusicPost(payload: Record<string, unknown>) {
+function qqMusicPost(payload: Record<string, unknown>, signal?: AbortSignal) {
   return fetch(QQ_MUSICU_URL, {
     method: "POST",
     headers: { ...QQ_HEADERS, "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    signal,
     cache: "no-store",
   }).then((resp) => {
     if (!resp.ok) throw new Error(`QQ 接口请求失败: ${resp.status}`);
@@ -502,9 +547,11 @@ function musicCookie({uin,key}: {uin:string;key:string}) {
   return formatCookieMap({ uin, qqmusic_uin:uin, qm_keyst:key, qqmusic_key:key });
 }
 
+class QqPlaybackError extends Error {}
+
 async function musicRpc<T>(module: string, method: string, param: object, cookie?: string, timeout = 5000, signal?: AbortSignal) {
   const session = musicSession(cookie);
-  const comm = module === "music.search.SearchCgiService" ? { ct:11, cv:0, uin:session?.uin || "0", format:"json" } : session ? {
+  const comm = module === "music.search.SearchCgiService" ? { ct:19, cv:1859, uin:session?.uin || "0", format:"json" } : session ? {
     ct: 11, cv: 14090008, v: 14090008, chid: "10003505", tmeAppID: "qqmusic",
     qq: session.uin, authst: session.key, tmeLoginType: 2,
   } : { ct: 24, cv: 0 };
@@ -514,8 +561,12 @@ async function musicRpc<T>(module: string, method: string, param: object, cookie
     method: "POST", headers, body: JSON.stringify({ comm, req_0: { module, method, param } }),
     cache: "no-store", redirect: "error", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
   });
-  const result = await response.json() as { code?:number; req_0?:{ code?:number; subcode?:number; data?:T } };
+  const result = await response.json() as { code?:number; req_0?:{ code?:number; subcode?:number; data?:T & { retcode?: number } } };
   const reply = result.req_0;
+  if ((method === "UrlGetVkey" || method === "CgiGetVkey") &&
+      (reply?.code === 104009 || Number(reply?.data?.retcode) === 104009)) {
+    throw new QqPlaybackError();
+  }
   if (!response.ok || result.code || reply?.code || reply?.subcode || !reply?.data) throw Error("QQ 音乐请求失败");
   return reply.data;
 }
@@ -556,6 +607,7 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string, si
     const common = { guid, songmid:[songMid], songtype:[0], uin:session?.uin || "0" };
     const filename = ["M500" + songMid + media + ".mp3"];
     const urls = new Set<string>();
+    let playbackError: QqPlaybackError | undefined;
     // 先请求带媒体编号的标准 MP3，平台未提供时再请求默认格式。
     for (const explicit of [true, false]) {
       const data = await musicRpc<PlaybackReply>(
@@ -563,7 +615,10 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string, si
         session ? "UrlGetVkey" : "CgiGetVkey",
         { ...common, ...(session ? {ctx:0} : {loginflag:1, platform:"20"}), ...(explicit ? {filename} : {}) },
         userCookie, 5000, signal
-      ).catch(() => null);
+      ).catch(error => {
+        if (error instanceof QqPlaybackError) playbackError = error;
+        return null;
+      });
       const purl = data?.midurlinfo?.find(entry => entry.purl && (!entry.songmid || entry.songmid === songMid))?.purl;
       const sip = data?.sip;
       if (!purl) continue;
@@ -576,6 +631,7 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string, si
       }
       if (urls.size) break;
     }
+    if (!urls.size && playbackError) throw playbackError;
     const [fullUrl, backup] = urls;
     if (fullUrl) {
       return {
@@ -588,8 +644,15 @@ export async function resolveQqAudioUrl(songMid: string, userCookie?: string, si
         message: "QQ 音乐直连音源",
       };
     }
-  } catch {
-    // 查询失败时使用默认提示。
+  } catch (error) {
+    if (error instanceof QqPlaybackError) {
+      return {
+        playable: false, catalog, audioUrl: "", rawCdnUrl: "", isFallback: false,
+        restriction: { platform: "qq", status: "unavailable", reason: "provider_error",
+          isVipRestricted: false, accountVip: null },
+        message: "QQ 音乐播放接口未返回音源（104009），请稍后重试",
+      };
+    }
   }
   const diagnosed = detectQqRestriction({
     pay: track?.pay,

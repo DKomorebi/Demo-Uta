@@ -638,7 +638,7 @@ export async function checkNeteaseSession(cookie: string, signal = AbortSignal.t
     return {
       uid: String(uid),
       nickname: data.profile?.nickname || `网易云用户_${uid}`,
-      vipType: Number(data.profile?.vipType ?? data.account?.vipType ?? 0),
+      vipType: data.profile?.vipType ?? data.account?.vipType,
     };
   } catch {
     return "unknown" as const;

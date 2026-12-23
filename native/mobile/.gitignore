@@ -1,0 +1,4 @@
+.gradle/
+.kotlin/
+local.properties
+src/main/res/drawable-nodpi/

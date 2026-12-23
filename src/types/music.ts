@@ -90,6 +90,7 @@ export type PlaybackRestrictionReason =
   | "paid_album"
   | "no_copyright"
   | "auth_required"
+  | "provider_error"
   | "session_expired"
   | "unknown";
 

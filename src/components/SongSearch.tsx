@@ -1,3 +1,5 @@
+import { SourceFilter, sourceNames } from "./SourceFilter";
+import type { SearchSource } from "@/lib/search-utils";
 import { phoneQuery } from "@/lib/mobile";
 import { CoverImage } from "./CoverImage";
 import { SongSourceIcon } from "./SongSourceIcon";
@@ -7,6 +9,10 @@ import { formatTime } from "@/lib/client-utils";
 import { addSearchHistory, loadSearchHistory, removeSearchHistory, saveSearchHistory } from "@/lib/search-history";
 import type { AlbumMeta, ArtistMeta, SongMeta } from "@/types/music";
 import type { CatalogTarget } from "./CatalogModal";
+
+function sourceLabel(row: { id: string; source?: "netease" | "qq" }) {
+  return sourceNames[row.source ?? (row.id.startsWith("qq:") ? "qq" : "netease")];
+}
 
 const sections = ["综合", "单曲", "歌手", "专辑"];
 
@@ -25,6 +31,8 @@ interface Props {
 
 export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResultsOpen,
   onHome, suggestions, hasActivePlayback, updateHeroHoverWallpaper, setCatalogTarget, transitionToPlayer, handleEnqueueSong }: Props) {
+  const [source, setSource] = useState<SearchSource>("all");
+  const lastQuery = useRef("");
   const [section, setSection] = useState(0);
   const gesture = useRef({ id: -1, x: 0, y: 0, moved: false });
   const wheelUntil = useRef(0);
@@ -122,8 +130,9 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
     if (!kw) return;
     if (saveHistory) rememberKeyword(kw);
     if (!append && targetPage === 1) {
-      setSection(0);
-      const hit = resultCacheRef.current.get(kw);
+      if (lastQuery.current !== kw) setSection(0);
+      lastQuery.current = kw;
+      const hit = resultCacheRef.current.get(source + ":" + kw);
       if (hit) {
         request.current?.abort();
         request.current = null;
@@ -163,7 +172,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
     }
     try {
       const resp = await fetch(
-        `/api/search?keyword=${encodeURIComponent(kw)}&page=${targetPage}&limit=18`,
+        `/api/search?keyword=${encodeURIComponent(kw)}&page=${targetPage}&limit=18&source=${source}`,
         { signal: controller.signal }
       );
       if (!resp.ok) throw new Error("搜索失败");
@@ -203,7 +212,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
             const oldest = cache.keys().next().value;
             if (oldest !== undefined) cache.delete(oldest);
           }
-          cache.set(kw, { items, artists, albums, hasMore });
+          cache.set(source + ":" + kw, { items, artists, albums, hasMore });
         }
       }
     } catch {
@@ -224,7 +233,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
         setLoadingMore(false);
       }
     }
-  }, [rememberKeyword, setHeroResultsOpen]);
+  }, [rememberKeyword, setHeroResultsOpen, source]);
 
   useEffect(() => {
     const kw = heroQuery.trim();
@@ -492,7 +501,12 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
             <button type="button" aria-label="关闭结果" className="grid h-9 w-9 place-items-center rounded-full text-white/60 hover:bg-white/10"
               onClick={() => setHeroResultsOpen(false)}><X size={16} /></button>
           </div>
-          <div key={section} style={{ touchAction: "pan-y pinch-zoom" }} className="dock-content subtle-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 pb-1">
+          <SourceFilter value={source} onChange={next => {
+            request.current?.abort();
+            setSearchedKeyword("");
+            setSource(next);
+          }} />
+          <div key={source + section} style={{ touchAction: "pan-y pinch-zoom" }} className="dock-content subtle-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 pb-1">
             {heroSearching ? (
               <div role="status" className="px-3 py-4 text-center text-sm text-white/55">
                 <span className="max-md:sr-only">正在搜索…</span>
@@ -530,7 +544,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                                 <SongSourceIcon source={ar.source} className="h-[12px] w-[12px]" />
                                 <span className="truncate">{ar.name}</span>
                               </div>
-                              <div className="text-[10px] text-white/50">歌手</div>
+                              <div className="text-[10px] text-white/60">{sourceLabel(ar)} · 歌手</div>
                             </div>
                           </button>
                         ))}
@@ -564,7 +578,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                               </div>
                               <div className="flex items-center gap-1 truncate text-[10px] text-white/50">
                                 <Disc3 className="h-2.5 w-2.5 shrink-0" />
-                                <span className="truncate">{al.artistName || "专辑"}</span>
+                                <span className="truncate">{sourceLabel(al)} · {al.artistName || "专辑"}</span>
                               </div>
                             </div>
                           </button>
@@ -605,7 +619,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                             </span>
                           </div>
                           <div className="truncate text-xs text-white/60">
-                            {item.artists}{item.album && item.album !== item.name && <span className="md:hidden"> · {item.album}</span>}
+                            {source === "all" && sourceLabel(item) + " · "}{item.artists}{item.album && item.album !== item.name && <span className="md:hidden"> · {item.album}</span>}
                           </div>
                         </div>
                       </button>

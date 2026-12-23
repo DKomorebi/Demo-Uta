@@ -62,7 +62,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       key.platform === "netease" && !standard ? getSongDetail(key.id, AbortSignal.timeout(3500)).catch(() => null) : null,
     ]);
     const track = detail || fallback;
-    if (!standard && (!audio.playable || audio.previewSeconds) && track.name && track.artists) {
+    // QQ 接口报错时保留原平台提示，避免换源掩盖故障。
+    if (!standard && audio.restriction?.reason !== "provider_error" &&
+        (!audio.playable || audio.previewSeconds) && track.name && track.artists) {
       const stop = new AbortController();
       const signal = AbortSignal.any([request.signal, stop.signal, AbortSignal.timeout(5000)]);
       const qqCookie = cookie("qq");
@@ -74,12 +76,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       // 有完整音源就停止其他查询，慢平台不阻塞播放。
       const complete = await Promise.any(candidates.map(async task => {
         const match = await task;
-        if (!match || match.audio.previewSeconds) throw new Error("No full recording");
+        if (!match?.audio.playable || match.audio.previewSeconds) throw new Error("No full recording");
         return match;
       })).catch(() => null);
       stop.abort();
-      // 找不到完整版时优先保留原曲试听，原曲不可播才考虑网易云的其他版本。
-      const alt = complete ?? (!audio.playable ? await netease : null);
+      // 跨平台只接受完整版，不能用网易云试听覆盖 QQ 的错误原因。
+      const alt = complete ?? (key.platform === "netease" && !audio.playable ? await netease : null);
       if (alt) {
         const altPlatform = alt.song.source === "qq" ? "qq" : "netease";
         const platformLabel = altPlatform === "qq" ? "QQ 音乐" : "网易云";
@@ -88,7 +90,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           : { ...alt.audio, message: "播放" + platformLabel + "版本 · " + (alt.song.album || alt.song.name) };
         return Response.json({
           // 曲库仍按原曲 ID 记录，歌词另取实际播放版本的时间轴。
-          track: detail || { ...alt.song, id }, lyricsId: alt.song.id,
+          track, lyricsId: alt.song.id,
           audio: { ...resolvedAlt, isFallback: true },
         });
       }

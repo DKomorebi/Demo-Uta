@@ -118,7 +118,8 @@ export async function GET(request: NextRequest) {
       albums: [...fulfilled(neAlbumsResult), ...(qq?.albums ?? [])],
       items,
       keyword,
-      hasMore: items.length >= limit,
+      hasMore: (split.netease > 0 && fulfilled(neResult).length >= split.netease) ||
+        (split.qq > 0 && (qq?.songs.length ?? 0) >= split.qq),
       partial: results.some((r) => r.status === "rejected") || Boolean(qq?.failed.length),
     };
     if (results.every((r) => r.status === "fulfilled") && qq?.failed.length === 0) {

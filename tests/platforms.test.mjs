@@ -114,3 +114,62 @@ test("QQ 批量搜索保留授权和歌手结果，歌曲失败时补用备用�
   assert.equal(calls.length,2);
   assert.ok(calls.every(([id,header])=>id==="123" && header.includes("qm_keyst=fixture")));
 });
+
+test("QQ 搜索异常时首屏用公开联想并批量补全曲目，不转发账号信息", async t => {
+  const { searchQq } = await import("../src/lib/qqmusic.ts");
+  let suggestions = 0;
+  t.mock.method(global, "fetch", async (url, opts) => {
+    if (url.includes("smartbox_new")) {
+      suggestions++;
+      assert.equal(opts.headers.Cookie, undefined);
+      return Response.json({ data: { song: { itemlist: [
+        { mid: "one", name: "老人と海", singer: "ヨルシカ" },
+        { mid: "two", name: "B", singer: "C" },
+      ] } } });
+    }
+    if (url.includes("client_search_cp")) return Response.json({data:{song:{list:[]}}});
+    const b = JSON.parse(opts.body);
+    if (b.req_0?.method !== "get_song_detail_yqq") return Response.json({
+      req_1:{code:2001},req_0:{code:2001}
+    });
+    assert.equal(opts.headers.Cookie, undefined);
+    assert.equal(b.req_1.param.song_mid, "two");
+    return Response.json({req_0:{data:{track_info:{mid:"one",name:"老人と海",interval:255,album:{mid:"album"}}}},
+      req_1:{data:{track_info:{mid:"wrong"}}}});
+  });
+  const limits = {songs:6,artists:0,albums:0};
+  const result = await searchQq("老人と海",1,limits,undefined,cookie);
+  assert.deepEqual(result.songs.map(s=>s.id),["qq:one","qq:two"]);
+  assert.equal(result.songs[0].duration,255000);
+  assert.match(result.songs[0].cover,/album.jpg/);
+  assert.equal(result.songs[1].artists,"C");
+  await searchQq("老人と海",2,limits,undefined,cookie);
+  assert.equal(suggestions,1);
+});
+
+test("QQ 指定格式失败后仍尝试平台默认格式，使用原曲完整播放地址", async t => {
+  t.mock.method(global, "fetch", async (_, opts) => {
+    const { req_0: req } = JSON.parse(opts.body);
+    if (req.method === "get_song_detail_yqq") return Response.json({req_0:{data:{track_info:{mid:"song"}}}});
+    if (req.param.filename) return Response.json({req_0:{code:104009}});
+    return Response.json({req_0:{code:0,data:{sip:[],midurlinfo:[{songmid:"song",purl:"C400song.m4a"}]}}});
+  });
+  const a = await resolveQqAudioUrl("song", cookie);
+  assert.equal(a.playable, true);
+  assert.equal(a.isFallback, false);
+  assert.equal(a.rawCdnUrl,"https://dl.stream.qqmusic.qq.com/C400song.m4a");
+});
+
+test("QQ 备用搜索同时保留歌手和专辑的平台与详情编号", async t => {
+  const { searchQq } = await import("../src/lib/qqmusic.ts");
+  t.mock.method(global, "fetch", async url => url.includes("smartbox_new")
+    ? Response.json({ data: {
+        singer: { itemlist: [{mid:"artist",name:"LiSA"}] },
+        album: { itemlist: [{mid:"album",name:"紅蓮華",singer:"LiSA"}] }
+      } })
+    : Response.json({code:2001}));
+  const data = await searchQq("LiSA", 1, {songs:6,artists:3,albums:3});
+  assert.equal(data.artists[0].id, "qq:artist");
+  assert.equal(data.albums[0].id, "qq:album");
+  assert.equal(data.albums[0].artistName, "LiSA");
+});

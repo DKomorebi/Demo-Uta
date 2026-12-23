@@ -1,5 +1,7 @@
 "use client";
 
+import { SourceFilter, sourceNames } from "./SourceFilter";
+import type { SearchSource } from "@/lib/search-utils";
 import { CoverImage } from "./CoverImage";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
@@ -57,6 +59,35 @@ export function CatalogModal({
   const [albumData, setAlbumData] = useState<AlbumDetailPayload | null>(null);
   const [pickerSong, setPickerSong] = useState<SongMeta | null>(null);
   const [toast, setToast] = useState("");
+
+  const origin = target?.id.startsWith("qq:") ? "qq" : "netease";
+  const [alternate, setAlternate] = useState<CatalogTarget>(null);
+  const choosing = target !== null && alternate === target;
+  const other = origin === "qq" ? "netease" : "qq";
+  const [matches, setMatches] = useState<{ id: string; name: string; artistName?: string; alias?: string }[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const keyword = target?.name || (target?.type === "artist" ? artistData?.artist.name : albumData?.album.name);
+  useEffect(() => {
+    if (!choosing || !keyword) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ keyword, source: other, limit: "6" });
+    fetch("/api/search?" + params, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then(data => {
+        if (!controller.signal.aborted) setMatches(data[target.type === "artist" ? "artists" : "albums"] ?? []);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [choosing, keyword, target, other]);
+
+  const switchSource = (source: SearchSource) => {
+    setMatches(null);
+    setFailed(false);
+    setAlternate(source === origin ? null : target);
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -130,6 +161,7 @@ export function CatalogModal({
   }
 
   useEffect(() => {
+    setAlternate(null);
     if (!target) return;
     setExpanded(false);
     setAlbumStatus("idle");
@@ -226,8 +258,24 @@ export function CatalogModal({
           </div>
         </div>
 
-        <div className="subtle-scroll flex-1 overflow-y-auto px-6 py-6 md:px-8">
-          {loading ? (
+        {target && keyword && <div className="pt-3">
+          <SourceFilter value={choosing ? other : origin} includeAll={false} onChange={switchSource} />
+        </div>}
+        <div key={target?.id + String(choosing)} className="subtle-scroll flex-1 overflow-y-auto px-6 py-6 md:px-8">
+          {choosing ? (
+            <div className="mx-auto max-w-lg space-y-2 text-sm text-white/65">
+              <p role="status" className="py-2 text-center">
+                {failed ? "音源暂不可用" : !matches ? "搜索中…" : matches.length ? sourceNames[other] + " · " + keyword : "未找到匹配结果"}
+              </p>
+              {matches?.map(row => (
+                <button type="button" key={row.id} className="flex w-full flex-col rounded-2xl bg-white/5 px-4 py-3 text-left transition hover:bg-white/10"
+                  onClick={() => onNavigate({ type: target.type, id: row.id, name: row.name })}>
+                  <span className="font-semibold text-white">{row.name}</span>
+                  {row.artistName || row.alias}
+                </button>
+              ))}
+            </div>
+          ) : loading ? (
             <div className="flex h-full items-center justify-center text-sm text-white/55">加载中...</div>
           ) : target?.type === "artist" && artistData ? (
             <div className="flex flex-col gap-8">

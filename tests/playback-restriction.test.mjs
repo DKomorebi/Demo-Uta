@@ -33,7 +33,7 @@ test("网易云 fee === 1 在未绑定与非 VIP 场景下均判为 vip_required
   assert.equal(nonVip.restriction.reason, "vip_required");
   assert.equal(nonVip.restriction.isVipRestricted, true);
   assert.equal(nonVip.restriction.accountVip, false);
-  assert.match(nonVip.message, /非 VIP 会员/);
+  assert.match(nonVip.message, /未返回当前绑定账号的会员权益/);
 
   const vipStillLimited = detectNeteaseRestriction({
     fee: 1,
@@ -105,7 +105,7 @@ test("QQ 音乐纯函数受限检测覆盖会员、付费专辑、无版权与�
   });
   assert.equal(vipBound.restriction.reason, "vip_required");
   assert.equal(vipBound.restriction.isVipRestricted, true);
-  assert.match(vipBound.message, /非会员或授权权限不足/);
+  assert.match(vipBound.message, /播放授权/);
 
   const paidAlbum = detectQqRestriction({
     pay: { pay_play: 1, pay_month: 0, pay_album: 1 },
@@ -252,4 +252,27 @@ test("resolveQqAudioUrl 正常曲目不附带 restriction，无 purl 时基于 t
   assert.equal(freeNoUrl.playable, false);
   assert.equal(freeNoUrl.restriction?.reason, "no_copyright");
   assert.equal(freeNoUrl.restriction?.isVipRestricted, false);
+});
+
+test("网易云未提供会员字段时，不能把未知状态当作非会员", async t => {
+  t.mock.method(global, "fetch", async () => Response.json({ code: 200, account: { id: 43 } }));
+  const session = await checkNeteaseSession("MUSIC_U=token");
+  const diagnosis = detectNeteaseRestriction({ session, fee: 1, status: "preview", hasAccount: true });
+  assert.equal(diagnosis.restriction.accountVip, null);
+  assert.doesNotMatch(diagnosis.message, /非 VIP/);
+});
+
+test("QQ 播放接口返回 104009 时保留平台错误，不判断会员或登录状态", async t => {
+  const calls = t.mock.method(global, "fetch", async (_, opts) => {
+    const { req_0 } = JSON.parse(opts.body);
+    return Response.json({ req_0: req_0.method === "get_song_detail_yqq"
+      ? { code: 0, data: { track_info: { mid: "abc", pay: { pay_play: 1 } } } }
+      : { code: 1000, data: { retcode: 104009 } } });
+  });
+  const result = await resolveQqAudioUrl("abc", "qqmusic_uin=123; qm_keyst=fixture");
+  assert.equal(result.playable, false);
+  assert.equal(result.restriction.platform, "qq");
+  assert.equal(result.restriction.reason, "provider_error");
+  assert.match(result.message, /104009/);
+  assert.equal(calls.mock.callCount(), 3);
 });

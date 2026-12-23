@@ -112,7 +112,7 @@ export function detectNeteaseRestriction(input: DetectNeteaseRestrictionInput): 
       return build(
         "vip_required",
         true,
-        `该曲目受网易云 VIP 会员限制，当前绑定的网易云账号非 VIP 会员，${statusText}`
+        `网易云未返回当前绑定账号的会员权益，${statusText}`
       );
     }
     if (accountVip === true) {
@@ -182,7 +182,7 @@ export function detectQqRestriction(input: DetectQqRestrictionInput): Restrictio
     return build(
       "vip_required",
       true,
-      "该曲目受 QQ 音乐 VIP 会员限制，当前账号可能非会员或授权权限不足，暂不可播放"
+      "QQ 音乐未返回该会员曲目的播放地址，请检查当前绑定账号的播放授权"
     );
   }
 
