@@ -221,7 +221,7 @@ export function LibraryDrawer({
           <div ref={overviewRef} hidden={!overview} className="subtle-scroll flex-1 overflow-y-auto overscroll-contain">
             {mounted && user && (
               <LibraryOverview key={user.id} user={user} sync={sync} showToast={showToast}
-                onPlayAll={queue => playFromLibrary(queue, "list")}
+                onPlayQueue={playFromLibrary}
                 onDelete={(playlist, trigger) => setConfirmation({ type: "playlist", playlist, userId: user.id, trigger })}
                 creating={creating} setCreating={setCreating}
                 onOpenSyncModal={onOpenSyncModal} onNavigate={(next, trigger) => {

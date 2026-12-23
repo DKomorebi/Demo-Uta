@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownUp, Check, Ellipsis, Pin, PinOff, Play, Trash2, ChevronRight, Clock3, Heart, Plus, Settings2, X } from "lucide-react";
+import { ArrowDownUp, Check, Ellipsis, Pin, PinOff, Play, Shuffle, Trash2, ChevronRight, Clock3, Heart, Plus, Settings2, X } from "lucide-react";
 import type { useLibrary } from "@/hooks/useLibrary";
 import type { PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
 import { historyToSongMeta } from "@/lib/home-songs";
@@ -81,14 +81,14 @@ interface OverviewProps {
   creating: boolean;
   setCreating: (value: boolean) => void;
   onOpenSyncModal: () => void;
-  onPlayAll: (queue: SongMeta[]) => void;
+  onPlayQueue: (queue: SongMeta[], mode: "list" | "shuffle") => void;
   onDelete: (playlist: PlaylistRecord, trigger: HTMLButtonElement) => void;
   onNavigate: (page: "favorites" | "history" | number, trigger: HTMLButtonElement) => void;
   showToast: (message: string) => void;
 }
 
 export function LibraryOverview({
-  user, sync, creating, setCreating, onOpenSyncModal, onNavigate, onPlayAll, onDelete, showToast,
+  user, sync, creating, setCreating, onOpenSyncModal, onNavigate, onPlayQueue, onDelete, showToast,
 }: OverviewProps) {
   const storageKey = `demo-uta:playlist-order:${user.id}`;
   const [preferences, setPreferences] = useState(() => readPlaylistPreferences(storageKey));
@@ -176,9 +176,9 @@ export function LibraryOverview({
         {playlists.map(playlist => {
           const pinned = preferences.pinned.includes(playlist.id);
           const source = playlistSource(playlist);
-          function playAll() {
+          function playPlaylist(mode: "list" | "shuffle") {
             const queue = playlist.songs.map(historyToSongMeta);
-            if (queue.length) onPlayAll(queue);
+            if (queue.length) onPlayQueue(queue, mode);
           }
           return (
             <div key={playlist.id} className="group relative min-w-0">
@@ -197,7 +197,7 @@ export function LibraryOverview({
               </button>
               {!!playlist.songs.length && (
                 <div className="playlist-play pointer-events-none absolute inset-x-0 top-0 aspect-square place-items-end p-2">
-                  <button onClick={playAll} aria-label={`播放歌单「${playlist.name}」`}
+                  <button onClick={() => playPlaylist("list")} aria-label={`播放歌单「${playlist.name}」`}
                     className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm hover:bg-black/70">
                     <Play size={18} fill="currentColor" />
                   </button>
@@ -210,9 +210,14 @@ export function LibraryOverview({
                       {pinned ? <PinOff size={15} /> : <Pin size={15} />}
                       {pinned ? "取消置顶" : "置顶歌单"}
                     </button>
-                    <button disabled={!playlist.songs.length} onClick={playAll}>
+                    <button disabled={!playlist.songs.length} onClick={() => playPlaylist("list")}>
                       <Play size={15} />播放全部
                     </button>
+                    {playlist.songs.length > 1 && (
+                      <button onClick={() => playPlaylist("shuffle")}>
+                        <Shuffle size={15} />随机播放
+                      </button>
+                    )}
                     <button disabled={sync.pendingActions.has("playlist:" + playlist.id)} onClick={() => onDelete(playlist, trigger)}>
                       <Trash2 size={15} />删除歌单
                     </button>
