@@ -35,6 +35,8 @@ import type {
 
 import { HomeActions } from "./HomeActions";
 import { HeroSongRail } from "./HeroSongRail";
+import { PlaylistPicker } from "./PlaylistPicker";
+import type { SongActions } from "./SongActions";
 import { SongSearch } from "./SongSearch";
 import { LyricsView } from "./LyricsView";
 import { useHeroWallpaper } from "@/hooks/useHeroWallpaper";
@@ -122,6 +124,15 @@ export function UtabiApp() {
   const playModeRef = useRef<PlayMode>("list");
 
   // 弹窗状态
+  const [picker, setPicker] = useState<{ song: SongMeta; owner?: number } | null>(null);
+  const [songNotice, setSongNotice] = useState("");
+  const noticeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+  const notifySong = useCallback((message: string) => {
+    window.clearTimeout(noticeTimer.current);
+    setSongNotice(message);
+    noticeTimer.current = window.setTimeout(() => setSongNotice(""), 2200);
+  }, []);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [catalogTarget, setCatalogTarget] = useState<CatalogTarget>(null);
@@ -222,6 +233,9 @@ export function UtabiApp() {
   const { user, favorites, playlists, history, platformAccounts, favoriteIds,
     refreshUserLibrary, handleAddTrackToPlaylist } = library;
   useEffect(() => { setGuestHistory([]); }, [user?.id]);
+  useEffect(() => {
+    if (picker && (picker.owner !== user?.id || (!user && !authModalOpen))) setPicker(null);
+  }, [picker, user?.id, authModalOpen]);
   const featuredKey = JSON.stringify([user?.id, favorites.slice(0,8).map(f=>f.songId),
     playlists.slice(0,6).map(p=>[p.id,p.songs.slice(0,8).map(s=>s.songId)])]);
   useEffect(() => {
@@ -608,24 +622,23 @@ export function UtabiApp() {
     setPlayMode((prev) => (prev === "list" ? "single" : prev === "single" ? "shuffle" : prev === "shuffle" ? "once" : "list"));
   }, []);
 
-  const handleEnqueueSong = useCallback((song: SongMeta) => {
-    setPlaylist((prev) => {
-      if (prev.some((s) => s.id === song.id)) return prev;
-      const next = [...prev, song];
-      playlistRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const handleEnqueueAll = useCallback((songs: SongMeta[]) => {
-    setPlaylist((prev) => {
-      const seen = new Set(prev.map((s) => s.id));
-      const added = songs.filter((s) => !seen.has(s.id));
-      const next = [...prev, ...added];
-      playlistRef.current = next;
-      return next;
-    });
-  }, []);
+  const enqueue = useCallback((songs: SongMeta[]) => {
+    const next = [...playlistRef.current];
+    const seen = new Set(next.map(song => song.id));
+    for (const song of songs) {
+      if (seen.has(song.id)) continue;
+      seen.add(song.id);
+      next.push(song);
+    }
+    const count = next.length - playlistRef.current.length;
+    if (!count) {
+      notifySong(songs.length === 1 ? "歌曲已在播放队列中" : "歌曲均已在播放队列中");
+      return;
+    }
+    playlistRef.current = next;
+    setPlaylist(next);
+    notifySong(songs.length === 1 ? "已加入播放队列：" + songs[0].name : "已加入播放队列 " + count + " 首");
+  }, [notifySong]);
 
   const handleAccount = useCallback(() => {
     setDockOpen(false);
@@ -704,7 +717,7 @@ export function UtabiApp() {
       state.axis = "";
       state.dragged = false;
       if (viewRef.current !== "hero" || transitioningRef.current || dockOpen || drawerOpen ||
-        authModalOpen || syncModalOpen || catalogTarget || heroResultsOpen) return;
+        authModalOpen || picker || syncModalOpen || catalogTarget || heroResultsOpen) return;
       const footer = footerRef.current;
       if (!footer) return;
       const controls = footer.querySelector<HTMLElement>(".phone-controls");
@@ -756,7 +769,7 @@ export function UtabiApp() {
       window.removeEventListener("pointerup", onPointerUp, true);
       window.removeEventListener("pointercancel", onPointerCancel, true);
     };
-  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, heroResultsOpen, searchDetail, syncModalOpen]);
+  }, [authModalOpen, picker, catalogTarget, dockOpen, drawerOpen, heroResultsOpen, searchDetail, syncModalOpen]);
 
   const handleBlankPlaybackClick = useCallback(() => {
     if (transitioningRef.current || drawerOpen || authModalOpen || syncModalOpen || catalogTarget) return;
@@ -1030,7 +1043,11 @@ export function UtabiApp() {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (drawerOpen) return;
+      if (authModalOpen) {
+        if (e.key === "Escape") setAuthModalOpen(false);
+        return;
+      }
+      if (picker || drawerOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tag === "BUTTON" && e.code === "Space")) {
         if (e.key === "Escape") {
@@ -1047,10 +1064,6 @@ export function UtabiApp() {
       }
       if (catalogTarget) {
         if (e.key === "Escape") setCatalogTarget(null);
-        return;
-      }
-      if (authModalOpen) {
-        if (e.key === "Escape") setAuthModalOpen(false);
         return;
       }
       if (syncModalOpen) {
@@ -1096,11 +1109,22 @@ export function UtabiApp() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [authModalOpen, catalogTarget, dockOpen, drawerOpen, getCurrentSec, heroResultsOpen, searchDetail, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
+  }, [authModalOpen, picker, catalogTarget, dockOpen, drawerOpen, getCurrentSec, heroResultsOpen, searchDetail, scrollReelTo, seekToSec, syncModalOpen, togglePlayPause, transitionBackToHero]);
 
   const handleToggleFavorite = async (song: SongMeta) => {
     if (!user) { setDockOpen(false); setAuthModalOpen(true); return; }
     return library.toggleFavorite(song);
+  };
+  const songActions: SongActions = {
+    favoriteIds, pending: library.pendingActions, enqueue,
+    async favorite(song) {
+      const result = await handleToggleFavorite(song);
+      if (result && !result.ok) notifySong(result.message);
+    },
+    pick(song) {
+      setPicker({ song, owner: user?.id });
+      if (!user) setAuthModalOpen(true);
+    },
   };
   const handleLogout = async () => {
     if (await library.logout()) setDrawerOpen(false);
@@ -1221,19 +1245,20 @@ export function UtabiApp() {
         <h1 className="phone-title md:hidden">Demo-Uta</h1>
         <SongSearch suggestions={displayHeroSongs} onHome={view === "hero"} heroSearchInputRef={heroSearchInputRef} heroResultsOpen={heroResultsOpen}
           detail={searchDetail} setDetail={setSearchDetail} scope={bindingKey || String(user?.id ?? "guest")}
-          blocked={Boolean(catalogTarget || drawerOpen || dockOpen || authModalOpen || syncModalOpen)}
+          blocked={Boolean(picker || catalogTarget || drawerOpen || dockOpen || authModalOpen || syncModalOpen)}
           closeLayer={() => {
             if (authModalOpen) setAuthModalOpen(false);
+            else if (picker) setPicker(null);
             else if (syncModalOpen) setSyncModalOpen(false);
             else if (drawerOpen) setDrawerOpen(false);
             else if (catalogTarget) setCatalogTarget(null);
             else if (dockOpen) setDockOpen(false);
             else transitionBackToHero();
           }}
-          favoriteIds={favoriteIds} toggleFavorite={handleToggleFavorite} currentId={currentTrack?.id} playing={isPlaying}
+          songActions={songActions} currentId={currentTrack?.id} playing={isPlaying}
           setHeroResultsOpen={setHeroResultsOpen} hasActivePlayback={hasActivePlayback} onBlankClick={handleBlankPlaybackClick}
           updateHeroHoverWallpaper={updateHeroHoverWallpaper} setCatalogTarget={setCatalogTarget}
-          transitionToPlayer={transitionToPlayer} handleEnqueueSong={handleEnqueueSong}
+          transitionToPlayer={transitionToPlayer}
         />
 
         {/* 首页歌曲列表 */}
@@ -1461,7 +1486,10 @@ export function UtabiApp() {
       <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-        onAuthSuccess={library.signedIn}
+        onAuthSuccess={account => {
+          library.signedIn(account);
+          setPicker(prev => prev && { ...prev, owner: account.id });
+        }}
       />
 
       <PlatformSyncModal
@@ -1476,16 +1504,21 @@ export function UtabiApp() {
 
       <CatalogModal
         target={catalogTarget}
-        user={user}
-        playlists={playlists}
+        songActions={songActions}
         onClose={() => setCatalogTarget(null)}
         onNavigate={(next) => setCatalogTarget(next)}
         onPlaySong={(song, queue, idx) => transitionToPlayer(song, queue, idx, null)}
-        onEnqueueSong={handleEnqueueSong}
-        onEnqueueAll={handleEnqueueAll}
-        onAddTrackToPlaylist={handleAddTrackToPlaylist}
-        onRequireAuth={() => setAuthModalOpen(true)}
       />
+
+      {user && picker?.owner === user.id && (
+        <PlaylistPicker userId={user.id} song={picker.song} playlists={playlists} create={library.createPlaylist}
+          add={library.addTrack} onClose={() => setPicker(null)}
+          onSaved={message => { setPicker(null); notifySong(message); }} />
+      )}
+      {songNotice && <div role="status"
+        className="pointer-events-none fixed inset-x-0 bottom-[15vh] z-[95] mx-auto w-fit max-w-[90vw] truncate rounded-full bg-[#212531]/95 px-4 py-2 text-sm text-white shadow-lg">
+        {songNotice}
+      </div>}
 
       <audio
         ref={audioRef}

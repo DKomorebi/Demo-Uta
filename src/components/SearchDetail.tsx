@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Heart, Play, Plus } from "lucide-react";
+import { ChevronRight, Play } from "lucide-react";
 import type { AlbumMeta, ArtistMeta, SongMeta } from "@/types/music";
 import { searchOverview, type SearchSource } from "@/lib/search-utils";
 import type { useSearch } from "@/hooks/useSearch";
 import type { CatalogTarget } from "./CatalogModal";
 import { formatTime } from "@/lib/client-utils";
+import { SongButtons, type SongActions } from "./SongActions";
 import { CoverImage } from "./CoverImage";
 import { SongSourceIcon } from "./SongSourceIcon";
 
@@ -36,9 +37,7 @@ function CatalogCover({ item, className }: { item: ArtistMeta | AlbumMeta; class
 export interface SearchActions {
   setCatalogTarget: (target: CatalogTarget) => void;
   transitionToPlayer: (track: SongMeta, songs: SongMeta[], idx: number, image: HTMLImageElement | null) => void;
-  handleEnqueueSong: (song: SongMeta) => void;
-  favoriteIds: ReadonlySet<string>;
-  toggleFavorite: (song: SongMeta) => void;
+  songActions: SongActions;
   currentId?: string;
   playing: boolean;
 }
@@ -52,7 +51,7 @@ interface Props extends SearchActions {
 }
 
 export function SearchDetail({ results, keyword, section, select, source, setCatalogTarget,
-  transitionToPlayer, handleEnqueueSong, favoriteIds, toggleFavorite, currentId, playing }: Props) {
+  transitionToPlayer, songActions, currentId, playing }: Props) {
   const { items, hasMore, partial } = results.data;
   const all = section === 0;
   const overview = useMemo(() => all ? searchOverview(results.data, keyword) : null, [all, results.data, keyword]);
@@ -158,7 +157,6 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
           </div>
           {items.map((song, index) => {
             const active = song.id === currentId;
-            const liked = favoriteIds.has(song.id);
             const play = () => transitionToPlayer(song, items, index, null);
             return (
               <div key={song.id} className="search-track group rounded-xl text-sm hover:bg-white/[.065] focus-within:bg-white/[.065]">
@@ -179,12 +177,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
                       <span className="mt-1 block truncate text-xs text-white/50 md:hidden">{song.artists}</span>
                     </span>
                   </button>
-                  <div className="search-action flex">
-                    <button className="library-icon" aria-label={liked ? "取消喜爱" : "喜爱"} aria-pressed={liked} onClick={() => toggleFavorite(song)}>
-                      <Heart size={16} fill={liked ? "currentColor" : "none"} />
-                    </button>
-                    <button className="library-icon" aria-label="加入播放列表" onClick={() => handleEnqueueSong(song)}><Plus size={18} /></button>
-                  </div>
+                  <SongButtons song={song} actions={songActions} />
                 </div>
                 <div className="hidden truncate text-white/60 md:block">
                   {song.artistLinks?.length ? song.artistLinks.map((artist, i) => (

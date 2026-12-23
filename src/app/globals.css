@@ -1339,8 +1339,6 @@ nextjs-portal,
   .search-song { padding:9px 0; gap:0 }
   .search-song img { width:46px; height:46px }
   .search-song .text-sm .truncate { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
-  .search-song button[title] { opacity:1; width:44px; height:44px; display:grid; place-items:center; order:2 }
-  .search-song button[title] svg { width:18px; height:18px }
   .search-song > span { padding:0 0 0 6px }
   .search-skeleton > div {
     height:46px; margin:0 0 18px; border-radius:10px;
@@ -1409,7 +1407,6 @@ nextjs-portal,
   .phone-picks { align-items:stretch; width:100% }
   .phone-picks .hero-rail-track { align-items:stretch }
   .search-song .md\:hidden { display:inline }
-  .search-song [title] { opacity:1 }
   .player-top-bar { max-width:100% }
 }
 @media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
@@ -1536,10 +1533,24 @@ nextjs-portal,
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 28px 20px;
 }
-@media (hover: hover) and (pointer: fine) {
-  .search-action { transition: opacity 160ms ease; }
+.song-buttons button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  border-radius: 50%;
+  color: #ffffffa6;
+  transition: background-color 160ms, color 160ms;
+}
+.song-buttons button:hover { background: #ffffff14; color: white; }
+.song-buttons button[aria-pressed=true] { color: #ff8799; }
+.song-buttons button:disabled { opacity: .5; }
+.playlist-picker::backdrop { backdrop-filter: blur(4px); }
+.playlist-picker button:disabled { cursor: default; }
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .search-action, .song-buttons { transition: opacity 160ms ease; }
   .group:not(:hover, :focus-within) > .search-action,
-  .search-track:not(:hover, :focus-within) .search-action { opacity: 0; }
+  :is(.search-track, .search-song):not(:hover, :focus-within) .song-buttons { opacity: 0; }
 }
 @media (max-width: 1050px) {
   .search-catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1555,7 +1566,7 @@ nextjs-portal,
 @media (max-width: 767px) {
   .search-track { grid-template-columns: minmax(0, 1fr) 36px; padding: 0; }
   .search-index, .search-columns { display: none; }
-  .search-action .library-icon { width: 32px; }
+  .song-buttons button { width: clamp(30px, 9vw, 38px); height: 40px; }
 }
 @keyframes search-arrive {
   from { opacity: 0; transform: translateY(12px); }

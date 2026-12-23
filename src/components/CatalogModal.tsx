@@ -4,14 +4,13 @@ import { CoverImage } from "./CoverImage";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { ArrowLeft, Check, Disc3, ListPlus, Play, Plus, X } from "lucide-react";
+import { ArrowLeft, Disc3, Play, Plus, X } from "lucide-react";
 import type {
   AlbumDetailPayload,
   ArtistDetailPayload,
-  PlaylistRecord,
   SongMeta,
-  UserProfile,
 } from "@/types/music";
+import { SongButtons, type SongActions } from "./SongActions";
 import { formatTime } from "@/lib/client-utils";
 
 gsap.registerPlugin(useGSAP);
@@ -23,28 +22,18 @@ export type CatalogTarget =
 
 interface CatalogModalProps {
   target: CatalogTarget;
-  user: UserProfile | null;
-  playlists: PlaylistRecord[];
+  songActions: SongActions;
   onClose: () => void;
   onNavigate: (next: CatalogTarget) => void;
   onPlaySong: (song: SongMeta, queue: SongMeta[], index: number) => void;
-  onEnqueueSong: (song: SongMeta) => void;
-  onEnqueueAll: (songs: SongMeta[]) => void;
-  onAddTrackToPlaylist: (playlistId: number, song: SongMeta) => Promise<boolean>;
-  onRequireAuth: () => void;
 }
 
 export function CatalogModal({
   target,
-  user,
-  playlists,
+  songActions,
   onClose,
   onNavigate,
   onPlaySong,
-  onEnqueueSong,
-  onEnqueueAll,
-  onAddTrackToPlaylist,
-  onRequireAuth,
 }: CatalogModalProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
@@ -55,13 +44,6 @@ export function CatalogModal({
   const [reloadKey, setReloadKey] = useState(0);
   const [artistData, setArtistData] = useState<ArtistDetailPayload | null>(null);
   const [albumData, setAlbumData] = useState<AlbumDetailPayload | null>(null);
-  const [pickerSong, setPickerSong] = useState<SongMeta | null>(null);
-  const [toast, setToast] = useState("");
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(""), 2200);
-  };
 
   useGSAP(
     () => {
@@ -136,7 +118,6 @@ export function CatalogModal({
     let alive = true;
     setLoading(true);
     setLoadFailed(false);
-    setPickerSong(null);
     const endpoint =
       target.type === "artist"
         ? `/api/artist/${encodeURIComponent(target.id)}`
@@ -214,7 +195,6 @@ export function CatalogModal({
           </div>
 
           <div className="flex items-center gap-3">
-            {toast && <span className="rounded-full bg-white/15 px-3 py-1 text-xs text-white">{toast}</span>}
             <button
               type="button"
               onClick={onClose}
@@ -262,10 +242,7 @@ export function CatalogModal({
                     {artistData.hotSongs.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          onEnqueueAll(artistData.hotSongs);
-                          showToast(`已将 ${artistData.hotSongs.length} 首热门加入队列`);
-                        }}
+                        onClick={() => songActions.enqueue(artistData.hotSongs)}
                         className="flex items-center gap-1.5 rounded-full bg-white/[0.09] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/18"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -350,31 +327,7 @@ export function CatalogModal({
                         </div>
                       </button>
                       <div className="flex items-center gap-1 opacity-75 transition group-hover:opacity-100">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onEnqueueSong(song);
-                            showToast(`已加入队列：${song.name}`);
-                          }}
-                          title="加入播放队列"
-                          className="rounded-full p-2 text-white/65 transition hover:bg-white/12 hover:text-white"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!user) {
-                              onRequireAuth();
-                              return;
-                            }
-                            setPickerSong(pickerSong?.id === song.id ? null : song);
-                          }}
-                          title="添加至歌单"
-                          className="rounded-full p-2 text-white/65 transition hover:bg-white/12 hover:text-white"
-                        >
-                          <ListPlus className="h-4 w-4" />
-                        </button>
+                        <SongButtons song={song} actions={songActions} />
                         <span className="w-11 text-right text-xs text-white/45">
                           {formatTime(song.duration / 1000)}
                         </span>
@@ -420,10 +373,7 @@ export function CatalogModal({
                     {albumData.songs.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          onEnqueueAll(albumData.songs);
-                          showToast(`已将整张专辑加入队列`);
-                        }}
+                        onClick={() => songActions.enqueue(albumData.songs)}
                         className="flex items-center gap-1.5 rounded-full bg-white/[0.09] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/18"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -454,31 +404,7 @@ export function CatalogModal({
                       <div className="truncate text-xs text-white/55">{song.artists}</div>
                     </button>
                     <div className="flex items-center gap-1 opacity-75 transition group-hover:opacity-100">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onEnqueueSong(song);
-                          showToast(`已加入队列：${song.name}`);
-                        }}
-                        title="加入播放队列"
-                        className="rounded-full p-2 text-white/65 transition hover:bg-white/12 hover:text-white"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!user) {
-                            onRequireAuth();
-                            return;
-                          }
-                          setPickerSong(pickerSong?.id === song.id ? null : song);
-                        }}
-                        title="添加至歌单"
-                        className="rounded-full p-2 text-white/65 transition hover:bg-white/12 hover:text-white"
-                      >
-                        <ListPlus className="h-4 w-4" />
-                      </button>
+                      <SongButtons song={song} actions={songActions} />
                       <span className="w-11 text-right text-xs text-white/45">
                         {formatTime(song.duration / 1000)}
                       </span>
@@ -503,47 +429,6 @@ export function CatalogModal({
           )}
         </div>
 
-        {/* 歌单选择栏 */}
-        {pickerSong && (
-          <div className="border-t border-white/10 bg-[#101624]/90 px-6 py-3 backdrop-blur-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="truncate text-xs font-medium text-white/80">
-                将「{pickerSong.name}」添加到歌单：
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {playlists.length === 0 ? (
-                  <span className="text-xs text-white/45">请先在我的曲库中新建歌单</span>
-                ) : (
-                  playlists.map((pl) => {
-                    const exists = pl.songs.some((s) => s.songId === pickerSong.id);
-                    return (
-                      <button
-                        key={pl.id}
-                        type="button"
-                        onClick={async () => {
-                          if (!await onAddTrackToPlaylist(pl.id, pickerSong)) return;
-                          showToast(`已加入「${pl.name}」`);
-                          setPickerSong(null);
-                        }}
-                        className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs text-white transition hover:bg-white/20"
-                      >
-                        {exists && <Check className="h-3 w-3 text-emerald-300" />}
-                        <span>{pl.name}</span>
-                      </button>
-                    );
-                  })
-                )}
-                <button
-                  type="button"
-                  onClick={() => setPickerSong(null)}
-                  className="rounded-full p-1 text-white/50 hover:text-white"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

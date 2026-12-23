@@ -1,12 +1,13 @@
 import { useRef } from "react";
-import { Disc3, Plus, X } from "lucide-react";
+import { Disc3, X } from "lucide-react";
 import { CoverImage } from "./CoverImage";
 import { SongSourceIcon } from "./SongSourceIcon";
+import { SongButtons } from "./SongActions";
 import { sections, type SearchActions } from "./SearchDetail";
 import { formatTime } from "@/lib/client-utils";
 import type { useSearch } from "@/hooks/useSearch";
 
-interface Props extends Pick<SearchActions, "transitionToPlayer" | "handleEnqueueSong" | "setCatalogTarget"> {
+interface Props extends Pick<SearchActions, "transitionToPlayer" | "songActions" | "setCatalogTarget"> {
   results: ReturnType<typeof useSearch>;
   section: number;
   setSection: (index: number) => void;
@@ -17,7 +18,7 @@ interface Props extends Pick<SearchActions, "transitionToPlayer" | "handleEnqueu
 }
 
 export function SearchPreview({ results, section, setSection, setHeroResultsOpen, rememberCurrentSearch,
-  updateHeroHoverWallpaper, setCatalogTarget, transitionToPlayer, handleEnqueueSong, submit }: Props) {
+  updateHeroHoverWallpaper, setCatalogTarget, transitionToPlayer, songActions, submit }: Props) {
   const gesture = useRef({ id: -1, x: 0, y: 0, moved: false });
   const wheelUntil = useRef(0);
   function changeSection(delta: number) {
@@ -197,17 +198,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                       </div>
                     </div>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      rememberCurrentSearch();
-                      handleEnqueueSong(item);
-                    }}
-                    title="加入播放列表" aria-label={`加入播放列表：${item.name}`}
-                    className="rounded-full p-1.5 text-white/45 opacity-0 transition group-hover:opacity-100 hover:bg-white/15 hover:text-white"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
+                  <SongButtons song={item} actions={songActions} onAction={rememberCurrentSearch} />
                   <span className="shrink-0 pr-1 text-xs text-white/45">
                     {formatTime(item.duration / 1000)}
                   </span>
