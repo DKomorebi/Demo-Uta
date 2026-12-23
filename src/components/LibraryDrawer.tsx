@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { ChevronLeft, Ellipsis, Settings, Trash2, X } from "lucide-react";
+import { ChevronLeft, Ellipsis, Plus, Settings, Trash2, X } from "lucide-react";
 import { AccountSettings } from "./AccountSettings";
 import type { LibraryActionResult, useLibrary } from "@/hooks/useLibrary";
 import type { PlaylistRecord, SongMeta } from "@/types/music";
@@ -22,7 +22,7 @@ interface LibraryDrawerProps {
   onClose: () => void;
   onOpenSyncModal: () => void;
   onLogout: () => void;
-  onPlaySong: (song: SongMeta, queue: SongMeta[], index: number) => void;
+  onPlayQueue: (queue: SongMeta[], start: number | "list" | "shuffle") => void;
   onClearHistory: () => Promise<LibraryActionResult>;
 }
 
@@ -33,7 +33,7 @@ type Confirmation = { userId: number; trigger: HTMLButtonElement } & (
 );
 
 export function LibraryDrawer({
-  sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, onLogout, onPlaySong, onClearHistory,
+  sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, onLogout, onPlayQueue, onClearHistory,
 }: LibraryDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -47,6 +47,7 @@ export function LibraryDrawer({
   const [mounted, setMounted] = useState(false);
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [addingTo, setAddingTo] = useState<number | null>(null);
   const [page, setPage] = useState<Page>("overview");
   const { user } = sync;
   const playlist = typeof page === "number" ? sync.playlists.find(item => item.id === page) : null;
@@ -122,12 +123,27 @@ export function LibraryDrawer({
     feedbackTimer.current = setTimeout(() => setFeedbackMsg(""), 4000);
   };
 
-  function playFromLibrary(song: SongMeta, queue: SongMeta[], index: number) {
+  function playFromLibrary(queue: SongMeta[], start: number | "list" | "shuffle") {
     onClose();
-    onPlaySong(song, queue, index);
+    onPlayQueue(queue, start);
   }
 
   const showMenu = !!playlist || (page === "history" && sync.history.length > 0);
+  const alreadyAdded = playlist?.songs.some(song => song.songId === currentTrack?.id);
+
+  async function addCurrent() {
+    if (!playlist || !currentTrack || addingTo !== null || alreadyAdded) return;
+    setMenu(false);
+    menuRef.current?.focus();
+    setAddingTo(playlist.id);
+    try {
+      if (await sync.handleAddTrackToPlaylist(playlist.id, currentTrack)) {
+        showToast(`已添加「${currentTrack.name}」`);
+      }
+    } finally {
+      setAddingTo(null);
+    }
+  }
 
   return (
     <>
@@ -175,6 +191,13 @@ export function LibraryDrawer({
                 </button>
                 {menu && (
                   <div className="playlist-popup absolute right-0 top-full w-max rounded-xl border border-white/10 bg-[#262832] p-1 text-sm">
+                    {playlist && currentTrack && (
+                      <button type="button" onClick={addCurrent} title={currentTrack.name}
+                        disabled={addingTo !== null || alreadyAdded || sync.pendingActions.has(`restore-all:${playlist.id}`)}>
+                        <Plus size={15} />
+                        {alreadyAdded ? "当前歌曲已在歌单中" : "添加当前歌曲"}
+                      </button>
+                    )}
                     <button
                       disabled={sync.pendingActions.has(playlist ? "playlist:" + playlist.id : "clear-history")}
                       onClick={() => {
@@ -198,7 +221,7 @@ export function LibraryDrawer({
           <div ref={overviewRef} hidden={!overview} className="subtle-scroll flex-1 overflow-y-auto overscroll-contain">
             {mounted && user && (
               <LibraryOverview key={user.id} user={user} sync={sync} showToast={showToast}
-                onPlaySong={playFromLibrary}
+                onPlayAll={queue => playFromLibrary(queue, "list")}
                 onDelete={(playlist, trigger) => setConfirmation({ type: "playlist", playlist, userId: user.id, trigger })}
                 creating={creating} setCreating={setCreating}
                 onOpenSyncModal={onOpenSyncModal} onNavigate={(next, trigger) => {
@@ -213,7 +236,7 @@ export function LibraryDrawer({
                 user && <AccountSettings key={user.id} user={user} sync={sync} showToast={showToast} onLogout={onLogout} />
               ) : (
                 <LibraryDetail selection={selection} sync={sync} currentTrack={currentTrack} isPlaying={isPlaying}
-                  showToast={showToast} onPlaySong={playFromLibrary} />
+                  adding={addingTo === playlist?.id} showToast={showToast} onPlayQueue={playFromLibrary} />
               )}
             </div>
           )}

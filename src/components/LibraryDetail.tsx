@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Clock3, Heart, Minus, Play, Plus } from "lucide-react";
+import { Clock3, Heart, Minus, Play, Shuffle } from "lucide-react";
 import type { useLibrary } from "@/hooks/useLibrary";
 import type { PlaylistRecord, SongMeta } from "@/types/music";
 import { formatTime } from "@/lib/client-utils";
@@ -12,12 +11,12 @@ interface DetailProps {
   selection: "favorites" | "history" | PlaylistRecord;
   currentTrack: SongMeta | null;
   isPlaying: boolean;
-  onPlaySong: (song: SongMeta, queue: SongMeta[], index: number) => void;
+  adding: boolean;
+  onPlayQueue: (queue: SongMeta[], start: number | "list" | "shuffle") => void;
   showToast: (message: string) => void;
 }
 
-export function LibraryDetail({ sync, selection, currentTrack, isPlaying, onPlaySong, showToast }: DetailProps) {
-  const [adding, setAdding] = useState(false);
+export function LibraryDetail({ sync, selection, currentTrack, isPlaying, adding, onPlayQueue, showToast }: DetailProps) {
   const playlist = typeof selection === "object" ? selection : null;
   const favorite = selection === "favorites";
   const title = playlist?.name ?? (favorite ? "喜爱" : "最近播放");
@@ -28,18 +27,6 @@ export function LibraryDetail({ sync, selection, currentTrack, isPlaying, onPlay
   const changingSong = !!playlist && Array.from(sync.pendingActions).some(
     action => action.startsWith(`playlist-song:${playlist.id}:`),
   );
-
-  async function addCurrent() {
-    if (!playlist || !currentTrack || adding) return;
-    setAdding(true);
-    try {
-      if (await sync.handleAddTrackToPlaylist(playlist.id, currentTrack)) {
-        showToast(`已添加「${currentTrack.name}」`);
-      }
-    } finally {
-      setAdding(false);
-    }
-  }
 
   async function remove(song: SongMeta) {
     if (playlist) {
@@ -53,24 +40,25 @@ export function LibraryDetail({ sync, selection, currentTrack, isPlaying, onPlay
 
   return (
     <div className="px-5 pb-10 sm:px-8">
-      <header className="mb-6 flex items-center gap-5">
-        <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/[.07] text-[var(--accent-lit)] sm:size-28">
+      <header className="mb-6 flex items-center gap-3 min-[400px]:gap-5">
+        <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/[.07] text-[var(--accent-lit)] min-[360px]:size-24 sm:size-28">
           {playlist ? <PlaylistCover playlist={playlist} /> : favorite ? <Heart size={32} /> : <Clock3 size={32} />}
         </div>
         <div className="min-w-0">
           <h2 className="line-clamp-2 break-words text-lg font-semibold" title={title}>{title}</h2>
           <p className="mt-1 text-xs text-white/50">{queue.length} 首{source && ` · ${source}`}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <div className="mt-3 flex flex-wrap items-center gap-2 whitespace-nowrap text-xs">
             {!!queue.length && (
-              <button className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-black hover:bg-white/90"
-                onClick={() => onPlaySong(queue[0], queue, 0)}>
+              <button className="flex items-center gap-1 rounded-full bg-white px-2 py-2 text-black hover:bg-white/90 min-[400px]:gap-2 min-[400px]:px-4"
+                onClick={() => onPlayQueue(queue, selection === "history" ? 0 : "list")}>
                 <Play size={13} fill="currentColor" />播放全部
               </button>
             )}
-            {playlist && currentTrack && (
-              <button className="flex items-center gap-1 rounded-full bg-white/[.07] px-3 py-2 hover:bg-white/15"
-                disabled={adding || restoringAll} onClick={addCurrent} title={currentTrack.name}>
-                <Plus size={14} />添加当前歌曲
+            {selection !== "history" && queue.length > 1 && (
+              <button type="button"
+                className="flex items-center gap-1 rounded-full bg-white/[.07] px-2 py-2 transition hover:bg-white/15 min-[400px]:gap-2 min-[400px]:px-4"
+                onClick={() => onPlayQueue(queue, "shuffle")}>
+                <Shuffle size={15} />随机播放
               </button>
             )}
           </div>
@@ -87,7 +75,7 @@ export function LibraryDetail({ sync, selection, currentTrack, isPlaying, onPlay
         const action = playlist ? `playlist-song:${playlist.id}:${song.id}` : "favorite:" + song.id;
         return (
           <div key={records[index].id} className="group -mx-2 flex items-center rounded-xl px-2 hover:bg-white/[.05] focus-within:bg-white/[.05]">
-            <button className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={() => onPlaySong(song, queue, index)}>
+            <button className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={() => onPlayQueue(queue, index)}>
               <CoverImage name={song.name} cover={song.cover} loading="lazy" alt="" className="size-11 shrink-0 rounded-lg object-cover" />
               <span className="min-w-0 flex-1">
                 <span className={`block truncate text-sm ${active ? "text-[var(--accent-lit)]" : ""}`}>{song.name}</span>
