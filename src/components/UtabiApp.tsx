@@ -1,6 +1,7 @@
 "use client";
 
 import { phoneQuery } from "@/lib/mobile";
+import { ShuffleOrder } from "@/lib/shuffle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -122,6 +123,7 @@ export function UtabiApp() {
   // 队列播放模式
   const [playMode, setPlayMode] = useState<PlayMode>("list");
   const playModeRef = useRef<PlayMode>("list");
+  const shuffleRef = useRef<ShuffleOrder | null>(null);
 
   // 弹窗状态
   const [picker, setPicker] = useState<{ song: SongMeta; owner?: number } | null>(null);
@@ -174,9 +176,11 @@ export function UtabiApp() {
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  useEffect(() => {
-    playModeRef.current = playMode;
-  }, [playMode]);
+  const changePlayMode = useCallback((mode: PlayMode) => {
+    playModeRef.current = mode;
+    shuffleRef.current = null;
+    setPlayMode(mode);
+  }, []);
 
   const featuredRequest = useRef<AbortController | null>(null);
   const loadFeaturedSongs = useCallback(() => {
@@ -413,6 +417,9 @@ export function UtabiApp() {
   // 首页与播放页之间的转场
   const transitionToPlayer = contextSafe((songMeta: SongMeta, queue: SongMeta[], index: number, sourceImgEl?: HTMLImageElement | null) => {
     if (transitioningRef.current) return;
+    if (queue !== playlistRef.current || index !== currentIndexRef.current) {
+      shuffleRef.current = null;
+    }
     setPlaylist(queue);
     playlistRef.current = queue;
     currentIndexRef.current = index;
@@ -592,10 +599,9 @@ export function UtabiApp() {
       }
 
       if (mode === "shuffle" && q.length > 1) {
-        let next = currentIndexRef.current;
-        while (next === currentIndexRef.current) {
-          next = Math.floor(Math.random() * q.length);
-        }
+        const order = shuffleRef.current ??= new ShuffleOrder(q, currentIndexRef.current);
+        const next = delta < 0 ? order.previous() : order.next(q);
+        if (next === undefined) return;
         currentIndexRef.current = next;
         loadTrackAndPlay(q[next]);
         return;
@@ -609,18 +615,34 @@ export function UtabiApp() {
   );
 
   const dockQueue = playlist.length ? playlist : displayHeroSongs;
+  function initialDockIndex(delta = 0) {
+    if (playModeRef.current === "shuffle") return Math.floor(Math.random() * dockQueue.length);
+    return (delta + dockQueue.length) % dockQueue.length;
+  }
+
+  function startDockQueue() {
+    if (!dockQueue.length) return;
+    const index = initialDockIndex();
+    transitionToPlayer(dockQueue[index], dockQueue, index);
+  }
+
   function selectDockTrack(song: SongMeta, index: number) {
     if (!playlist.length) {
       setPlaylist(dockQueue);
       playlistRef.current = dockQueue;
+    }
+    if (playModeRef.current === "shuffle") {
+      const order = shuffleRef.current ??= new ShuffleOrder(dockQueue, currentTrack ? currentIndexRef.current : undefined);
+      order.select(dockQueue, index);
     }
     currentIndexRef.current = index;
     void loadTrackAndPlay(song);
   }
 
   const cyclePlayMode = useCallback(() => {
-    setPlayMode((prev) => (prev === "list" ? "single" : prev === "single" ? "shuffle" : prev === "shuffle" ? "once" : "list"));
-  }, []);
+    const prev = playModeRef.current;
+    changePlayMode(prev === "list" ? "single" : prev === "single" ? "shuffle" : prev === "shuffle" ? "once" : "list");
+  }, [changePlayMode]);
 
   const enqueue = useCallback((songs: SongMeta[]) => {
     const next = [...playlistRef.current];
@@ -650,7 +672,7 @@ export function UtabiApp() {
   const openPlayerFromSwipe = () => {
     if (currentTrack && !audioUnavailable) showPlayer(currentTrack);
     else if (currentTrack) transitionToPlayer(currentTrack, dockQueue, currentIndexRef.current);
-    else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
+    else startDockQueue();
   };
   openPlayerFromSwipeRef.current = openPlayerFromSwipe;
 
@@ -1355,14 +1377,14 @@ export function UtabiApp() {
           <PlayerControlDock
             onExpand={() => {
               if (currentTrack) showPlayer(currentTrack);
-              else if (dockQueue.length) transitionToPlayer(dockQueue[0], dockQueue, 0);
+              else startDockQueue();
             }}
             player={player}
             lines={preparedLyrics}
             onStep={delta => {
               if (currentTrack) stepPlaylist(delta);
               else if (dockQueue.length) {
-                const index = (delta + dockQueue.length) % dockQueue.length;
+                const index = initialDockIndex(delta);
                 selectDockTrack(dockQueue[index], index);
               }
             }}
@@ -1479,7 +1501,19 @@ export function UtabiApp() {
           setSyncModalOpen(true);
         }}
         onLogout={handleLogout}
-        onPlaySong={(song, queue, idx) => transitionToPlayer(song, queue, idx, null)}
+        onPlayQueue={(queue, start) => {
+          if (!queue.length || transitioningRef.current) return;
+          if (typeof start !== "number") changePlayMode(start);
+          if (start === "shuffle") {
+            const order = new ShuffleOrder(queue);
+            const index = order.next(queue, currentTrack?.id);
+            transitionToPlayer(queue[index], queue, index);
+            shuffleRef.current = order;
+            return;
+          }
+          const index = start === "list" ? 0 : start;
+          transitionToPlayer(queue[index], queue, index);
+        }}
         onClearHistory={handleClearHistory}
       />
 

@@ -81,14 +81,14 @@ interface OverviewProps {
   creating: boolean;
   setCreating: (value: boolean) => void;
   onOpenSyncModal: () => void;
-  onPlaySong: (song: SongMeta, queue: SongMeta[], index: number) => void;
+  onPlayAll: (queue: SongMeta[]) => void;
   onDelete: (playlist: PlaylistRecord, trigger: HTMLButtonElement) => void;
   onNavigate: (page: "favorites" | "history" | number, trigger: HTMLButtonElement) => void;
   showToast: (message: string) => void;
 }
 
 export function LibraryOverview({
-  user, sync, creating, setCreating, onOpenSyncModal, onNavigate, onPlaySong, onDelete, showToast,
+  user, sync, creating, setCreating, onOpenSyncModal, onNavigate, onPlayAll, onDelete, showToast,
 }: OverviewProps) {
   const storageKey = `demo-uta:playlist-order:${user.id}`;
   const [preferences, setPreferences] = useState(() => readPlaylistPreferences(storageKey));
@@ -178,7 +178,7 @@ export function LibraryOverview({
           const source = playlistSource(playlist);
           function playAll() {
             const queue = playlist.songs.map(historyToSongMeta);
-            if (queue.length) onPlaySong(queue[0], queue, 0);
+            if (queue.length) onPlayAll(queue);
           }
           return (
             <div key={playlist.id} className="group relative min-w-0">
