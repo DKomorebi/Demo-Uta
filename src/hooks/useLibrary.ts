@@ -173,8 +173,20 @@ export function useLibrary() {
       return false;
     }
   }
+  async function addTrack(id: number, song: SongMeta) {
+    const playlist = current.current.playlists.find(pl => pl.id === id);
+    if (playlist?.songs.some(row => row.songId === song.id)) {
+      return { ok: false as const, message: "歌曲已在歌单中" };
+    }
+    const key = `playlist-song:${id}:${song.id}`;
+    if (playlist?.hiddenSongs?.some(row => row.songId === song.id)) {
+      return write(`playlists/${id}/songs?songId=${encodeURIComponent(song.id)}`, undefined, key, "PATCH");
+    }
+    return write("playlists/" + id + "/songs", fields(song), key);
+  }
+
   return {
-    ...library, platformAccounts:library.platforms, favoriteIds, online, warning, signedIn, pendingActions,
+    ...library, platformAccounts:library.platforms, favoriteIds, online, warning, signedIn, pendingActions, addTrack,
     refreshUserLibrary, logout,
     async recordPlayback(song:SongMeta) {
       if (current.current.user) {
@@ -208,7 +220,7 @@ export function useLibrary() {
       return result;
     },
     async handleDeletePlaylist(id:number) { return write("playlists/" + id, undefined, "playlist:" + id); },
-    async handleAddTrackToPlaylist(id:number,song:SongMeta) { return Boolean(await save("playlists/"+id+"/songs",fields(song))); },
+    async handleAddTrackToPlaylist(id:number,song:SongMeta) { return (await addTrack(id, song)).ok; },
     async handleRemoveSongFromPlaylist(id:number,songId:string) {
       return write("playlists/" + id + "/songs?songId=" + encodeURIComponent(songId), undefined, `playlist-song:${id}:${songId}`);
     },
