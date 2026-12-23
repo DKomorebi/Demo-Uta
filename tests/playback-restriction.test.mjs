@@ -265,6 +265,7 @@ test("网易云未提供会员字段时，不能把未知状态当作非会员",
 test("QQ 播放接口返回 104009 时保留平台错误，不判断会员或登录状态", async t => {
   const calls = t.mock.method(global, "fetch", async (_, opts) => {
     const { req_0 } = JSON.parse(opts.body);
+    if (req_0.method === "GetLoginUserInfo") return Response.json({req_0:{code:0,data:{code:0}}});
     return Response.json({ req_0: req_0.method === "get_song_detail_yqq"
       ? { code: 0, data: { track_info: { mid: "abc", pay: { pay_play: 1 } } } }
       : { code: 1000, data: { retcode: 104009 } } });
@@ -274,5 +275,5 @@ test("QQ 播放接口返回 104009 时保留平台错误，不判断会员或登
   assert.equal(result.restriction.platform, "qq");
   assert.equal(result.restriction.reason, "provider_error");
   assert.match(result.message, /104009/);
-  assert.equal(calls.mock.callCount(), 3);
+  assert.equal(calls.mock.callCount(), 4);
 });

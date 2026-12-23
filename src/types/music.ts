@@ -4,6 +4,7 @@ export interface ArtistMeta {
   id: string;
   name: string;
   alias?: string;
+  aliases?: string[];
   avatar: string;
   avatarProxy?: string;
   albumSize?: number;
@@ -101,6 +102,7 @@ export interface PlaybackRestriction {
   status: "preview" | "unavailable";
   fee?: number;
   accountVip?: boolean | null;
+  upstreamCode?: number;
 }
 
 export interface AudioResolution {

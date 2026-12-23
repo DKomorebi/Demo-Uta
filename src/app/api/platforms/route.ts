@@ -2,7 +2,7 @@ import { libraryChanged } from "@/lib/library-updates";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { verifyNeteaseCookie } from "@/lib/netease";
-import { verifyQqCookie } from "@/lib/qqmusic";
+import { checkQqSession, verifyQqCookie } from "@/lib/qqmusic";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
@@ -52,6 +52,13 @@ export async function POST(request: NextRequest) {
           { message: "QQ 音乐 Cookie 格式无效，请确认包含 uin 与 qqmusic_key/qm_keyst" },
           { status: 400 }
         );
+      }
+      const state = await checkQqSession(cookie);
+      if (state === "invalid") {
+        return NextResponse.json({ message: "QQ 音乐登录校验未通过，请重新扫码绑定" }, { status: 400 });
+      }
+      if (state === "unknown") {
+        return NextResponse.json({ message: "暂时无法验证 QQ 音乐登录，请稍后重试" }, { status: 503 });
       }
     }
 

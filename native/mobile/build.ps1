@@ -37,4 +37,3 @@ if($LASTEXITCODE){throw 'Signing failed'}
 & "$env:JAVA_HOME/bin/java.exe" -jar $signer verify --verbose $apk
 if($LASTEXITCODE){throw 'Signature verification failed'}
 Get-Item $apk
-

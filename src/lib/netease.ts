@@ -145,8 +145,8 @@ export async function getFeaturedSongs(count = 8): Promise<SongMeta[]> {
   return pool.slice(0, Math.min(count, pool.length));
 }
 
-export async function searchArtists(keyword: string, limit = 4): Promise<ArtistMeta[]> {
-  const body = new URLSearchParams({ s: keyword, type: "100", limit: String(limit), offset: "0" });
+export async function searchArtists(keyword: string, limit = 4, page = 1): Promise<ArtistMeta[]> {
+  const body = new URLSearchParams({ s: keyword, type: "100", limit: String(limit), offset: String((page - 1) * limit) });
   const resp = await fetch(CLOUDSEARCH_URL, {
     method: "POST",
     headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
@@ -158,11 +158,13 @@ export async function searchArtists(keyword: string, limit = 4): Promise<ArtistM
   const data = (await resp.json()) as { result?: { artists?: Array<Record<string, unknown>> } };
   return (data.result?.artists || []).map((a) => {
     const pic = String(a.img1v1Url || a.picUrl || "").replace(/^http:\/\//i, "https://");
-    const aliasArr = Array.isArray(a.alias) ? (a.alias as string[]) : [];
+    const aliases = [...new Set([a.alias, a.alia, a.transNames, a.trans].flat()
+      .filter((value): value is string => typeof value === "string" && !!value.trim()))];
     return {
       id: String(a.id ?? ""),
       name: String(a.name ?? ""),
-      alias: aliasArr[0] || "",
+      alias: aliases[0] || "",
+      aliases,
       avatar: pic,
       avatarProxy: pic ? `/api/cover-proxy?url=${encodeURIComponent(pic)}` : "",
       albumSize: Number(a.albumSize || 0),
@@ -172,8 +174,8 @@ export async function searchArtists(keyword: string, limit = 4): Promise<ArtistM
   });
 }
 
-export async function searchAlbums(keyword: string, limit = 5): Promise<AlbumMeta[]> {
-  const body = new URLSearchParams({ s: keyword, type: "10", limit: String(limit), offset: "0" });
+export async function searchAlbums(keyword: string, limit = 5, page = 1): Promise<AlbumMeta[]> {
+  const body = new URLSearchParams({ s: keyword, type: "10", limit: String(limit), offset: String((page - 1) * limit) });
   const resp = await fetch(CLOUDSEARCH_URL, {
     method: "POST",
     headers: { ...NETEASE_HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
