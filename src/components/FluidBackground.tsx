@@ -136,7 +136,12 @@ export function FluidBackground({
   const [preparedUrl, setPreparedUrl] = useState("");
 
   useLayoutEffect(() => {
-    if (holdingHero && preparedUrl === coverUrl) onPrepared();
+    if (!holdingHero || preparedUrl !== coverUrl) return;
+    // 留出两帧让浏览器合成新画布，再开始淡出首页壁纸。
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(onPrepared);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [holdingHero, preparedUrl, coverUrl, onPrepared]);
 
   useEffect(() => {

@@ -429,8 +429,19 @@ export function UtabiApp() {
   });
 
   useEffect(() => {
+    if (!holdingHero) return;
+    // 封面请求挂起时仍允许显示播放页底色。
+    const timeout = window.setTimeout(releaseHero, 1500);
+    return () => window.clearTimeout(timeout);
+  }, [holdingHero, releaseHero]);
+
+  useEffect(() => {
     if (view !== "player" || holdingHero || reduceMotionRef.current) return;
-    const fade = gsap.to(heroBgRef.current, { autoAlpha: 0, duration: .62, delay: .08, ease: "power2.inOut" });
+    const phone = window.matchMedia(phoneQuery).matches;
+    const fade = gsap.to(heroBgRef.current, {
+      autoAlpha: 0, duration: .62, delay: phone ? .44 : .08, ease: "power2.inOut",
+      onComplete: () => setLeavingHero(false),
+    });
     return () => { fade.kill(); };
   }, [view, holdingHero]);
 
@@ -453,20 +464,19 @@ export function UtabiApp() {
     const tl = gsap.timeline({
       onComplete: () => {
         transitioningRef.current = false;
-        setLeavingHero(false);
         if (activeLyricIdxRef.current >= 0) scrollReelTo(activeLyricIdxRef.current, false);
       },
     });
 
     const immersive = background === "immersive";
+    const phone = window.matchMedia(phoneQuery).matches;
     if (immersive) {
       // Only the wallpaper waits for decoding. Never stall playback or navigation.
       entryCoverRef.current = sourceImgEl ?? null;
       setLeavingHero(true);
       setHoldingHero(true);
-      tl.call(releaseHero, [], .32);
     }
-    if (sourceImgEl && flipGhostRef.current && flipGhostImgRef.current) {
+    if (!phone && sourceImgEl && flipGhostRef.current && flipGhostImgRef.current) {
       const rect = sourceImgEl.getBoundingClientRect();
       flipGhostImgRef.current.src = getProxiedCoverUrl(songMeta.cover) || makeFallbackCover(songMeta.name);
       gsap.set(flipGhostRef.current, {
@@ -500,7 +510,7 @@ export function UtabiApp() {
     tl.to(
       heroStageRef.current,
       {
-        scale: 0.92,
+        scale: phone ? 1 : 0.92,
         "--hero-opacity": 0,
         startAt: { "--hero-opacity": 1 },
         duration: 0.44,
@@ -540,6 +550,8 @@ export function UtabiApp() {
     transitioningRef.current = true;
     setDockOpen(false);
     viewRef.current = "hero";
+    releaseHero();
+    setLeavingHero(false);
     setView("hero");
 
     if (reduceMotionRef.current) {
