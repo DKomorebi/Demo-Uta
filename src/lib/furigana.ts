@@ -1,38 +1,9 @@
-import path from "path";
-import kuromoji from "kuromoji";
+import type { Tokenizer } from "@nikkei/napi-sudachi";
 import { maxWordLength, unknownReadings, wordReadings } from "./japanese-dictionary.ts";
 import { INLINE_PAREN_KANA_RE } from "./lyrics-text.ts";
 import type { LyricToken } from "@/types/music";
 
-type KuromojiToken = {
-  surface_form: string;
-  reading?: string;
-};
-
-type KuromojiTokenizer = {
-  tokenize: (text: string) => KuromojiToken[];
-};
-
 const KANJI_RE = /[\u3400-\u9fff\uf900-\ufaff々〆ヵヶ]/;
-const globalForKuromoji = globalThis as unknown as {
-  kuromojiPromise?: Promise<KuromojiTokenizer>;
-};
-
-export function getJapaneseTokenizer(): Promise<KuromojiTokenizer> {
-  if (!globalForKuromoji.kuromojiPromise) {
-    const dicPath = path.join(process.cwd(), "node_modules", "kuromoji", "dict");
-    globalForKuromoji.kuromojiPromise = new Promise((resolve, reject) => {
-      kuromoji.builder({ dicPath }).build((err, tokenizer) => {
-        if (err || !tokenizer) {
-          globalForKuromoji.kuromojiPromise = undefined;
-          reject(err || new Error("Kuromoji 初始化失败"));
-        }
-        else resolve(tokenizer as unknown as KuromojiTokenizer);
-      });
-    });
-  }
-  return globalForKuromoji.kuromojiPromise;
-}
 
 function kataToHira(text: string): string {
   let out = "";
@@ -126,11 +97,13 @@ function alignFurigana(surface: string, readingHira: string): LyricToken[] {
   return tokens;
 }
 
-const lineCache = new Map<string, LyricToken[]>();
+export type AnnotatedToken = LyricToken & { particleReading?: string };
+const particleReadings = new Map([["は", "わ"], ["へ", "え"], ["を", "お"]]);
+const lineCache = new Map<string, AnnotatedToken[]>();
 
-export function annotateLine(tokenizer: KuromojiTokenizer | null, text: string): LyricToken[] {
+export function annotateLine(tokenizer: Tokenizer | null, text: string): AnnotatedToken[] {
   if (!text) return [];
-  if (!containsKanji(text)) return [{ t: text }];
+  if (!containsKanji(text) && !/[はへを]/.test(text)) return [{ t: text }];
 
   // 原文中的指定读音优先，分段保留空格。matchAll 独立维护匹配位置。
   const matches = Array.from(text.matchAll(INLINE_PAREN_KANA_RE));
@@ -151,7 +124,7 @@ export function annotateLine(tokenizer: KuromojiTokenizer | null, text: string):
   if (cached) return cached;
 
   const rawTokens = tokenizer.tokenize(text);
-  const annotated: LyricToken[] = [];
+  const annotated: AnnotatedToken[] = [];
   let i = 0;
   while (i < rawTokens.length) {
     // 跨分词边界取最长匹配，保留原文中的送假名。
@@ -159,7 +132,7 @@ export function annotateLine(tokenizer: KuromojiTokenizer | null, text: string):
     let matchTokens: LyricToken[] = [];
     let word = "";
     for (let j = i; j < rawTokens.length; j++) {
-      word += rawTokens[j].surface_form;
+      word += rawTokens[j].surface;
       if (word.length > maxWordLength) break;
       const reading = wordReadings.get(word);
       if (!reading) continue;
@@ -172,9 +145,12 @@ export function annotateLine(tokenizer: KuromojiTokenizer | null, text: string):
       continue;
     }
     const tok = rawTokens[i++];
-    const surf = tok.surface_form;
-    const read = tok.reading && tok.reading !== "*" ? kataToHira(tok.reading) : "";
-    if (containsKanji(surf) && read) {
+    const surf = tok.surface;
+    const read = /^[ァ-ヶー]+$/.test(tok.readingForm) ? kataToHira(tok.readingForm) : "";
+    const particleReading = tok.partOfSpeech[0] === "助詞" && particleReadings.get(surf);
+    if (particleReading) {
+      annotated.push({ t: surf, particleReading });
+    } else if (containsKanji(surf) && read) {
       annotated.push(...alignFurigana(surf, read));
     } else {
       const fallback = unknownReadings.get(surf);
@@ -183,18 +159,22 @@ export function annotateLine(tokenizer: KuromojiTokenizer | null, text: string):
     }
   }
 
-  // 合并相邻的纯文本片段，减小响应体积。
+  if (lineCache.size > 3000) lineCache.clear();
+  lineCache.set(text, annotated);
+  return annotated;
+}
+
+// 对齐后再合并纯文本，避免丢失助词边界。内部读音提示不传给前端。
+export function mergeLyricTokens(annotated: AnnotatedToken[]): LyricToken[] {
   const merged: LyricToken[] = [];
   for (const item of annotated) {
     const prev = merged[merged.length - 1];
     if (!item.r && prev && !prev.r) {
       prev.t += item.t;
     } else {
-      merged.push({ ...item });
+      merged.push(item.r ? { t: item.t, r: item.r } : { t: item.t });
     }
   }
 
-  if (lineCache.size > 3000) lineCache.clear();
-  lineCache.set(text, merged);
   return merged;
 }

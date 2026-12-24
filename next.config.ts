@@ -3,10 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   devIndicators: false,
   outputFileTracingIncludes: {
-    "/api/lyrics/*": ["./node_modules/kuromoji/dict/**/*"],
+    "/api/lyrics/*": ["./node_modules/@nikkei/napi-sudachi/resources/**/*", "./node_modules/@nikkei/napi-sudachi-*/*.node"],
     "/api/pitch-worklet": ["./node_modules/signalsmith-stretch/SignalsmithStretch.mjs"],
   },
-  serverExternalPackages: ["kuromoji", "bcryptjs", "@prisma/client"],
+  serverExternalPackages: ["@nikkei/napi-sudachi", "bcryptjs", "@prisma/client"],
   images: {
     unoptimized: true,
   },

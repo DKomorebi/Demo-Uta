@@ -1,4 +1,5 @@
 import { toHiragana } from "wanakana";
+import type { AnnotatedToken } from "./furigana.ts";
 import type { LyricToken } from "@/types/music";
 import { INLINE_PAREN_KANA_RE } from "./lyrics-text.ts";
 
@@ -46,7 +47,7 @@ interface Segment {
 }
 
 // 以原文假名、标点和显式注音为边界。相邻汉字可以跨越任意数量的分词。
-function segmentsFor(raw: string, tokens: LyricToken[]) {
+function segmentsFor(raw: string, tokens: AnnotatedToken[]) {
   const specified = new Set<number>();
   let removed = 0;
   for (const match of raw.matchAll(INLINE_PAREN_KANA_RE)) {
@@ -69,8 +70,7 @@ function segmentsFor(raw: string, tokens: LyricToken[]) {
         previous.reading += reading;
         previous.tokens.push(part);
       } else {
-        // 平台罗马音可能记录助词的实际发音。仅接受独立助词，显式注音必须原样匹配。
-        const particle = !token.r && fixed ? particleReadings.get(reading) : undefined;
+        const particle = token.particleReading;
         segments.push({ text, reading, fixed, particle, tokens: [part] });
       }
       offset += text.length;
@@ -78,8 +78,6 @@ function segmentsFor(raw: string, tokens: LyricToken[]) {
   }
   return segments;
 }
-
-const particleReadings = new Map([["は", "わ"], ["へ", "え"], ["を", "お"]]);
 
 interface Path {
   changes: number;
@@ -89,7 +87,7 @@ interface Path {
 }
 
 // 每个读音位置只保留改动最少的路径。同分且边界不同的结果无法可靠标音。
-export function alignPlatformReading(raw: string, tokens: LyricToken[], line: string): LyricToken[] | null {
+export function alignPlatformReading(raw: string, tokens: AnnotatedToken[], line: string): LyricToken[] | null {
   if (!line || line.length > 1024 || raw.length > 512) return null;
   const marked = markLiterals(raw, line);
   const romanized = /[a-z]/i.test(marked);

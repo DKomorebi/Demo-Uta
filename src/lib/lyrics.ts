@@ -1,4 +1,5 @@
-import { annotateLine, getJapaneseTokenizer } from "./furigana.ts";
+import { getJapaneseTokenizer } from "./japanese-tokenizer.ts";
+import { annotateLine, mergeLyricTokens } from "./furigana.ts";
 import { alignPlatformReading } from "./platform-reading.ts";
 import type { LyricLanguage, LyricLine, LyricToken } from "@/types/music";
 import { INLINE_PAREN_KANA_RE, META_LINE_RE, parseLrc } from "./lyrics-text.ts";
@@ -179,6 +180,7 @@ export async function buildLyrics(lrc: string, yrc = "", translation = "", roma 
         ?? alignPlatformReading(row.text, base, regularLine)
         ?? base;
     }
+    if (annotate) base = mergeLyricTokens(base);
     const tokens = "words" in row && !isMeta ? timedTokens(row.words, base) : base;
 
     // 两条时间轴已排序，只向前寻找最近的译文，允许少量时间偏差。
