@@ -1,4 +1,5 @@
 import { annotateLine, getJapaneseTokenizer } from "./furigana.ts";
+import { alignPlatformReading } from "./platform-reading.ts";
 import type { LyricLanguage, LyricLine, LyricToken } from "@/types/music";
 import { INLINE_PAREN_KANA_RE, META_LINE_RE, parseLrc } from "./lyrics-text.ts";
 
@@ -119,7 +120,23 @@ function lyricLanguage(text: string, isJapanese: (text: string) => boolean): Lyr
   if (latin.test(text)) return "und-Latn";
 }
 
-export async function buildLyrics(lrc: string, yrc = "", translation = ""): Promise<LyricLine[]> {
+function readingLookup(source: string) {
+  const lines = parseLrc(source).filter(([, text]) => text && text !== "//");
+  if (!lines.length && source) {
+    for (const row of parseYrc(source)) lines.push([row.time, row.text]);
+  }
+  let index = 0;
+  return (time: number) => {
+    while (index < lines.length && lines[index][0] < time - 0.25) index++;
+    const current = lines[index];
+    if (!current || current[0] > time + 0.25) return "";
+    if (lines[index + 1]?.[0] <= time + 0.25) return "";
+    index++;
+    return current[1];
+  };
+}
+
+export async function buildLyrics(lrc: string, yrc = "", translation = "", roma = "", yroma = ""): Promise<LyricLine[]> {
   const timed = parseYrc(yrc);
   let rows: Array<YrcLine | Pick<LyricLine, "time" | "text" | "vocalEnd" | "untimed">>;
   if (timed.length >= 3 || (timed.length && !lrc.trim())) {
@@ -140,6 +157,8 @@ export async function buildLyrics(lrc: string, yrc = "", translation = ""): Prom
   }
 
   const translations = parseLrc(translation).filter(([, text]) => text && text !== "//");
+  const regularReading = readingLookup(roma);
+  const timedReading = readingLookup(yroma);
   let nearest = 0;
   const shouldAnnotate = japaneseLines(rows, translations.length > 0);
   const isJapaneseTranslation = japaneseLines(translations.map(([, text]) => ({ text })), false);
@@ -151,7 +170,15 @@ export async function buildLyrics(lrc: string, yrc = "", translation = ""): Prom
     const { time } = row;
     const text = row.text.replace(INLINE_PAREN_KANA_RE, "$1");
     const isMeta = META_LINE_RE.test(text);
-    const base = isMeta || !shouldAnnotate(row.text) ? [{ t: text }] : annotateLine(tokenizer, row.text);
+    const annotate = !isMeta && shouldAnnotate(row.text);
+    let base = annotate ? annotateLine(tokenizer, row.text) : [{ t: text }];
+    if (annotate && han.test(text) && !("untimed" in row && row.untimed)) {
+      const timedLine = "words" in row ? timedReading(time) : "";
+      const regularLine = regularReading(time);
+      base = alignPlatformReading(row.text, base, timedLine)
+        ?? alignPlatformReading(row.text, base, regularLine)
+        ?? base;
+    }
     const tokens = "words" in row && !isMeta ? timedTokens(row.words, base) : base;
 
     // 两条时间轴已排序，只向前寻找最近的译文，允许少量时间偏差。

@@ -51,7 +51,7 @@ const notices = ["noto-sans", "noto-sans-jp", "noto-sans-sc", "noto-sans-kr"]
   .map(font => `node_modules/@fontsource-variable/${font}/LICENSE`);
 if (!hosted) {
   notices.push(tools + "/sqljs/package/LICENSE", "node_modules/kuromoji/NOTICE.md", "node_modules/@winkfold/avatars/NOTICE");
-  for (const pkg of ["kuromoji","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","nodemailer","qrcode","jose","tailwindcss","@winkfold/avatars"]) {
+  for (const pkg of ["kuromoji","wanakana","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","nodemailer","qrcode","jose","tailwindcss","@winkfold/avatars"]) {
     const dir = "node_modules/" + pkg;
     const license = fs.readdirSync(dir).find(f => /^license(\.|-|$)/i.test(f));
     if (license) notices.push(dir + "/" + license);

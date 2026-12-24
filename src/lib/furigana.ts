@@ -1,5 +1,6 @@
 import path from "path";
 import kuromoji from "kuromoji";
+import { maxWordLength, unknownReadings, wordReadings } from "./japanese-dictionary.ts";
 import { INLINE_PAREN_KANA_RE } from "./lyrics-text.ts";
 import type { LyricToken } from "@/types/music";
 
@@ -11,50 +12,6 @@ type KuromojiToken = {
 type KuromojiTokenizer = {
   tokenize: (text: string) => KuromojiToken[];
 };
-
-const JUKUJIKUN_OVERRIDES: Array<[string, string]> = [
-  ["二人", "ふたり"],
-  ["一人", "ひとり"],
-  ["今日", "きょう"],
-  ["明日", "あした"],
-  ["昨日", "きのう"],
-  ["大人", "おとな"],
-  ["笑顔", "えがお"],
-  ["時計", "とけい"],
-  ["梅雨", "つゆ"],
-  ["田舎", "いなか"],
-  ["景色", "けしき"],
-  ["果物", "くだもの"],
-  ["眼鏡", "めがね"],
-  ["土産", "みやげ"],
-  ["居場所", "いばしょ"],
-  ["行方", "ゆくえ"],
-  ["運命", "うんめい"],
-  ["一昨日", "おととい"], ["明後日", "あさって"], ["今朝", "けさ"],
-  ["今夜", "こんや"], ["真夜中", "まよなか"], ["明け方", "あけがた"],
-  ["木漏れ日", "こもれび"], ["木洩れ日", "こもれび"], ["陽だまり", "ひだまり"],
-  ["微笑み", "ほほえみ"], ["眼差し", "まなざし"], ["溜息", "ためいき"],
-  ["溜め息", "ためいき"], ["星屑", "ほしくず"], ["夜空", "よぞら"],
-  ["夕暮れ", "ゆうぐれ"], ["夕陽", "ゆうひ"], ["朝陽", "あさひ"],
-  ["青空", "あおぞら"], ["黄昏", "たそがれ"], ["刹那", "せつな"],
-  ["儚い", "はかない"], ["眩しい", "まぶしい"], ["愛しい", "いとしい"],
-  ["独り", "ひとり"], ["永遠", "えいえん"], ["涙雨", "なみだあめ"],
-  ["紫陽花", "あじさい"], ["向日葵", "ひまわり"], ["海月", "くらげ"],
-  ["流星群", "りゅうせいぐん"], ["七夕", "たなばた"], ["花火", "はなび"],
-  ["迷子", "まいご"], ["言霊", "ことだま"], ["泡沫", "うたかた"],
-  ["彼方", "かなた"], ["何処", "どこ"], ["何故", "なぜ"], ["何時か", "いつか"],
-];
-
-const readings = new Map(JUKUJIKUN_OVERRIDES);
-const maxWordLength = Math.max(...Array.from(readings.keys(), word => word.length));
-const unknownReadings = new Map(Object.entries({
-  瞳: "ひとみ", 絆: "きずな", 雫: "しずく", 嘘: "うそ", 噓: "うそ", 唄: "うた",
-  夢: "ゆめ", 涙: "なみだ", 泪: "なみだ", 棘: "とげ", 翼: "つばさ", 虹: "にじ",
-  祈: "いの", 繋: "つな", 繫: "つな", 逢: "あ", 溢: "あふ", 滲: "にじ",
-  儚: "はかな", 眩: "まぶ", 彷徨: "さまよ", 囁: "ささや",
-  瞼: "まぶた", 頬: "ほお", 頰: "ほお", 蕾: "つぼみ", 鎖: "くさり",
-  櫻: "さくら", 靑: "あお", 戀: "こい", 髙: "たか", 神: "かみ", 羽: "はね",
-}));
 
 const KANJI_RE = /[\u3400-\u9fff\uf900-\ufaff々〆ヵヶ]/;
 const globalForKuromoji = globalThis as unknown as {
@@ -204,10 +161,10 @@ export function annotateLine(tokenizer: KuromojiTokenizer | null, text: string):
     for (let j = i; j < rawTokens.length; j++) {
       word += rawTokens[j].surface_form;
       if (word.length > maxWordLength) break;
-      const reading = readings.get(word);
+      const reading = wordReadings.get(word);
       if (!reading) continue;
       matchEnd = j + 1;
-      matchTokens = alignFurigana(word, reading);
+      matchTokens = typeof reading === "string" ? alignFurigana(word, reading) : reading;
     }
     if (matchEnd > i) {
       annotated.push(...matchTokens);
