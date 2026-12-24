@@ -11,6 +11,7 @@ export function usePlayerBackground(reduceMotion: boolean) {
   const [pageVisible, setPageVisible] = useState(true);
   // 读取偏好后再挂载沉浸背景，避免刷新时创建不需要的画布。
   const [background, setBackground] = useState<PlayerBackground | null>(null);
+  const [staticBackground, setStaticBackground] = useState(false);
 
   useEffect(() => {
     const syncVisibility = () => setPageVisible(!document.hidden);
@@ -20,6 +21,8 @@ export function usePlayerBackground(reduceMotion: boolean) {
   }, []);
 
   useEffect(() => {
+    // 按主要输入方式判断，横竖屏切换和桌面辅助触屏不改变渲染路径。
+    setStaticBackground(window.matchMedia("(pointer: coarse) and (hover: none)").matches);
     try {
       const saved = localStorage.getItem(storageKey);
       setBackground(saved === "focus" || saved === "soft" ? saved : "immersive");
@@ -29,7 +32,7 @@ export function usePlayerBackground(reduceMotion: boolean) {
   }, []);
 
   useLayoutEffect(() => {
-    if (!layerRef.current || !background) return;
+    if (!layerRef.current || !background || staticBackground) return;
     const fade = gsap.to(layerRef.current, {
       opacity: background === "immersive" ? 1 : 0,
       duration: reduceMotion ? 0 : 0.6,
@@ -37,7 +40,7 @@ export function usePlayerBackground(reduceMotion: boolean) {
       onComplete: () => setFadingOut(false),
     });
     return () => { fade.kill(); };
-  }, [background, reduceMotion]);
+  }, [background, reduceMotion, staticBackground]);
 
   function selectBackground(mode: PlayerBackground) {
     if (mode === background) return;
@@ -51,6 +54,6 @@ export function usePlayerBackground(reduceMotion: boolean) {
     }
   }
 
-  const showImmersive = background === "immersive" || fadingOut;
-  return { background, selectBackground, layerRef, showImmersive, pageVisible };
+  const showImmersive = !staticBackground && (background === "immersive" || fadingOut);
+  return { background, selectBackground, layerRef, showImmersive, pageVisible, staticBackground };
 }

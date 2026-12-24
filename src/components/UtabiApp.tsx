@@ -1,6 +1,6 @@
 "use client";
 
-import { lightTransitionQuery, phoneQuery } from "@/lib/mobile";
+import { phoneQuery } from "@/lib/mobile";
 import { ShuffleOrder } from "@/lib/shuffle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
@@ -13,6 +13,7 @@ import { AuthModal } from "./AuthModal";
 import { CatalogModal, type CatalogTarget } from "./CatalogModal";
 import { FluidBackground } from "./FluidBackground";
 import { SoftBackground } from "./SoftBackground";
+import { StaticBackground } from "./StaticBackground";
 import { HomeIntro } from "./HomeIntro";
 import { usePlayerBackground } from "@/hooks/usePlayerBackground";
 import { LibraryDrawer } from "./LibraryDrawer";
@@ -151,7 +152,7 @@ export function UtabiApp() {
     entryCoverRef.current = null;
     setHoldingHero(false);
   }, []);
-  const { background, selectBackground, layerRef, showImmersive, pageVisible } = usePlayerBackground(reduceMotion);
+  const { background, selectBackground, layerRef, showImmersive, pageVisible, staticBackground } = usePlayerBackground(reduceMotion);
   const [albumPalette, setAlbumPalette] = useState<AlbumPalette>(DEFAULT_PALETTE);
   const [toastPlaying, setToastPlaying] = useState(true);
   const pointerRef = useRef({ x: 0.5, y: 0.4 });
@@ -302,18 +303,18 @@ export function UtabiApp() {
   const heroLeadCover = displayHeroSongs[0]?.cover ?? "";
   const playbackCover = hasActivePlayback ? currentTrack?.cover : undefined;
   const heroHoverCover = searchHoverCover || railHoverCover;
-  // 柔和模式首页取色跟随悬停/聚焦的封面；无悬停时为当前聚焦卡（默认播放曲或首曲），再回退播放封面。
-  const softHeroFocusCover = background === "soft" && view === "hero"
+  const staticMode = staticBackground && background !== "focus" ? background : null;
+  const heroFocusCover = (background === "soft" || staticMode) && view === "hero"
     ? heroHoverCover || displayHeroSongs[focusedHeroIdx]?.cover || ""
     : "";
-  const softHeroFocusProxied = softHeroFocusCover ? getProxiedCoverUrl(softHeroFocusCover) : "";
-  const paletteCoverUrl = !softHeroFocusProxied.startsWith("data:") && softHeroFocusProxied
-    ? softHeroFocusProxied
+  const heroFocusProxied = heroFocusCover ? getProxiedCoverUrl(heroFocusCover) : "";
+  const paletteCoverUrl = !heroFocusProxied.startsWith("data:") && heroFocusProxied
+    ? heroFocusProxied
     : albumCoverUrl;
 
   useEffect(() => {
-    // 沉浸模式由 FluidBackground 在封面解码完成时同步更新配色。
-    if (showImmersive) return;
+    // 封面背景组件在解码时同步更新配色。
+    if (showImmersive || staticMode) return;
     const url = paletteCoverUrl;
     if (!url) {
       setAlbumPalette(DEFAULT_PALETTE);
@@ -328,10 +329,10 @@ export function UtabiApp() {
       img.onload = null;
       img.onerror = null;
     };
-  }, [paletteCoverUrl, showImmersive]);
+  }, [paletteCoverUrl, showImmersive, staticMode]);
 
   const { aRef: heroHoverARef, bRef: heroHoverBRef } = useHeroWallpaper({
-    enabled: background === "immersive" && !leavingHero,
+    enabled: !staticBackground && background === "immersive" && !leavingHero,
     // 悬停预览只在首页生效，播放页内保持默认壁纸就绪，返回首页时不会看到旧封面切换。
     previewCover: view === "hero" ? heroHoverCover || undefined : undefined,
     targetCover: playbackCover,
@@ -429,19 +430,8 @@ export function UtabiApp() {
   });
 
   useEffect(() => {
-    if (!holdingHero) return;
-    // 封面请求挂起时仍允许显示播放页底色。
-    const timeout = window.setTimeout(releaseHero, 1500);
-    return () => window.clearTimeout(timeout);
-  }, [holdingHero, releaseHero]);
-
-  useEffect(() => {
     if (view !== "player" || holdingHero || reduceMotionRef.current) return;
-    const lightTransition = window.matchMedia(lightTransitionQuery).matches;
-    const fade = gsap.to(heroBgRef.current, {
-      autoAlpha: 0, duration: .62, delay: lightTransition ? .44 : .08, ease: "power2.inOut",
-      onComplete: () => setLeavingHero(false),
-    });
+    const fade = gsap.to(heroBgRef.current, { autoAlpha: 0, duration: .62, delay: .08, ease: "power2.inOut" });
     return () => { fade.kill(); };
   }, [view, holdingHero]);
 
@@ -464,19 +454,20 @@ export function UtabiApp() {
     const tl = gsap.timeline({
       onComplete: () => {
         transitioningRef.current = false;
+        setLeavingHero(false);
         if (activeLyricIdxRef.current >= 0) scrollReelTo(activeLyricIdxRef.current, false);
       },
     });
 
     const immersive = background === "immersive";
-    const lightTransition = window.matchMedia(lightTransitionQuery).matches;
-    if (immersive) {
+    if (immersive && !staticBackground) {
       // Only the wallpaper waits for decoding. Never stall playback or navigation.
       entryCoverRef.current = sourceImgEl ?? null;
       setLeavingHero(true);
       setHoldingHero(true);
+      tl.call(releaseHero, [], .32);
     }
-    if (!lightTransition && sourceImgEl && flipGhostRef.current && flipGhostImgRef.current) {
+    if (sourceImgEl && flipGhostRef.current && flipGhostImgRef.current) {
       const rect = sourceImgEl.getBoundingClientRect();
       flipGhostImgRef.current.src = getProxiedCoverUrl(songMeta.cover) || makeFallbackCover(songMeta.name);
       gsap.set(flipGhostRef.current, {
@@ -510,7 +501,7 @@ export function UtabiApp() {
     tl.to(
       heroStageRef.current,
       {
-        scale: lightTransition ? 1 : 0.92,
+        scale: 0.92,
         "--hero-opacity": 0,
         startAt: { "--hero-opacity": 1 },
         duration: 0.44,
@@ -550,8 +541,6 @@ export function UtabiApp() {
     transitioningRef.current = true;
     setDockOpen(false);
     viewRef.current = "hero";
-    releaseHero();
-    setLeavingHero(false);
     setView("hero");
 
     if (reduceMotionRef.current) {
@@ -568,12 +557,11 @@ export function UtabiApp() {
       },
     });
 
-    const lightTransition = window.matchMedia(lightTransitionQuery).matches;
     tl.to(
       playerStageRef.current,
       {
         y: "+=68",
-        scale: lightTransition ? 1 : (_, target) => Math.min(0.96, Number(gsap.getProperty(target, "scaleX"))),
+        scale: (_, target) => Math.min(0.96, Number(gsap.getProperty(target, "scaleX"))),
         autoAlpha: 0,
         duration: 0.38,
         ease: "power2.in",
@@ -588,7 +576,7 @@ export function UtabiApp() {
     )
       .to(heroBgRef.current, { autoAlpha: 1, duration: 0.54, ease: "power2.inOut" }, 0.08)
       .set(heroStageRef.current, { autoAlpha: 1, pointerEvents: "auto" }, 0.22)
-      .fromTo(heroStageRef.current, { scale: lightTransition ? 1 : 0.94 }, { scale: 1, duration: 0.52, ease: "power3.out" }, 0.22)
+      .fromTo(heroStageRef.current, { scale: 0.94 }, { scale: 1, duration: 0.52, ease: "power3.out" }, 0.22)
       .fromTo(".phone-title", { opacity: 0 }, { opacity: 1, duration: 0.52, ease: "power3.out", clearProps: "opacity" }, 0.22)
       .fromTo(
         ".hero-anim-in",
@@ -1196,13 +1184,19 @@ export function UtabiApp() {
     <div ref={appRootRef} className="relative h-dvh w-full overflow-hidden bg-[#18181b]"
       data-player-background={background}>
       <HomeIntro reduceMotion={reduceMotion} onDone={revealHero} />
-      <SoftBackground
-        active={background === "soft"}
-        palette={albumPalette}
-        inPlayer={view === "player"}
-        playing={isPlaying}
-        motionEnabled={pageVisible && !reduceMotion}
-      />
+      {staticMode && (
+        <StaticBackground mode={staticMode} coverUrl={paletteCoverUrl}
+          onPalette={setAlbumPalette} reduceMotion={reduceMotion} />
+      )}
+      {!staticBackground && (
+        <SoftBackground
+          active={background === "soft"}
+          palette={albumPalette}
+          inPlayer={view === "player"}
+          playing={isPlaying}
+          motionEnabled={pageVisible && !reduceMotion}
+        />
+      )}
       <div ref={layerRef} className="pointer-events-none fixed inset-0 z-0 opacity-0" aria-hidden="true">
         {showImmersive && (
           <FluidBackground
