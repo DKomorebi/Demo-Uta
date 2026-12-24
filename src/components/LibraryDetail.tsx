@@ -47,16 +47,16 @@ export function LibraryDetail({ sync, selection, currentTrack, isPlaying, adding
         <div className="min-w-0">
           <h2 className="line-clamp-2 break-words text-lg font-semibold" title={title}>{title}</h2>
           <p className="mt-1 text-xs text-white/50">{queue.length} 首{source && ` · ${source}`}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2 whitespace-nowrap text-xs">
+          <div className="mt-4 flex flex-wrap items-center gap-2 whitespace-nowrap text-xs">
             {!!queue.length && (
-              <button className="flex items-center gap-1 rounded-full bg-white px-2 py-2 text-black hover:bg-white/90 min-[400px]:gap-2 min-[400px]:px-4"
+              <button className="flex items-center gap-1 rounded-full bg-white px-2 py-2 [@media(pointer:coarse)]:min-h-11 text-black hover:bg-white/90 min-[400px]:gap-2 min-[400px]:px-4"
                 onClick={() => onPlayQueue(queue, selection === "history" ? 0 : "list")}>
                 <Play size={13} fill="currentColor" />播放全部
               </button>
             )}
             {selection !== "history" && queue.length > 1 && (
               <button type="button"
-                className="flex items-center gap-1 rounded-full bg-white/[.07] px-2 py-2 transition hover:bg-white/15 min-[400px]:gap-2 min-[400px]:px-4"
+                className="flex items-center gap-1 rounded-full bg-white/[.07] px-2 py-2 [@media(pointer:coarse)]:min-h-11 transition hover:bg-white/15 min-[400px]:gap-2 min-[400px]:px-4"
                 onClick={() => onPlayQueue(queue, "shuffle")}>
                 <Shuffle size={15} />随机播放
               </button>
@@ -74,7 +74,7 @@ export function LibraryDetail({ sync, selection, currentTrack, isPlaying, adding
         const active = song.id === currentTrack?.id;
         const action = playlist ? `playlist-song:${playlist.id}:${song.id}` : "favorite:" + song.id;
         return (
-          <div key={records[index].id} className="group -mx-2 flex items-center rounded-xl px-2 hover:bg-white/[.05] focus-within:bg-white/[.05]">
+          <div key={records[index].id} className="group -mx-2 flex items-center rounded-2xl px-2 hover:bg-white/[.05] focus-within:bg-white/[.05]">
             <button className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={() => onPlayQueue(queue, index)}>
               <CoverImage name={song.name} cover={song.cover} loading="lazy" alt="" className="size-11 shrink-0 rounded-lg object-cover" />
               <span className="min-w-0 flex-1">

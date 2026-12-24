@@ -41,7 +41,7 @@ export function SearchSourceMenu({ source, change, detail }: {
         <div className="source-options absolute right-0 top-full mt-3 w-max min-w-44 whitespace-nowrap rounded-2xl border border-white/10 bg-[#222630] p-1.5 text-sm surface-shadow">
           {(Object.keys(SOURCE_META) as SearchSource[]).map(value => (
             <button key={value} type="button" aria-pressed={source === value}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-3 hover:bg-white/10"
+              className="flex w-full items-center gap-2 rounded-[9px] px-3 py-2.5 [@media(pointer:coarse)]:min-h-11 hover:bg-white/10"
               onClick={() => { setOpen(false); trigger.current?.focus(); change(value); }}>
               <SongSourceIcon source={value} className="size-[18px]" />
               {SOURCE_META[value].label}

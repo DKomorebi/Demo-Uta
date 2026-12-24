@@ -102,11 +102,11 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
     const year = !artist && item.publishTime ? new Date(item.publishTime).getFullYear() : null;
     return (
       <div key={type + item.id} className="group relative min-w-0">
-        <button className={compact ? "flex w-full items-center gap-2 rounded-xl bg-white/[.06] p-2 text-left hover:bg-white/10 md:gap-3 md:p-2.5"
+        <button className={compact ? "flex w-full items-center gap-2 rounded-2xl bg-white/[.06] p-2 text-left hover:bg-white/10 md:gap-3"
           : `block w-full ${artist ? "text-center" : "text-left"}`}
           onClick={() => setCatalogTarget({ type, id: item.id, name: item.name })}>
           <CatalogCover item={item}
-            className={`object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.03] ${artist ? "rounded-full" : "rounded-2xl"} ${compact ? "size-10 shrink-0 md:size-12" : "mb-3 aspect-square w-full"}`} />
+            className={`object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.03] ${artist ? "rounded-full" : compact ? "rounded-lg" : "rounded-2xl"} ${compact ? "size-10 shrink-0 md:size-12" : "mb-3 aspect-square w-full"}`} />
           <span className="block min-w-0">
             <span className={`flex items-center gap-1.5 text-sm font-semibold ${artist && !compact ? "justify-center" : ""}`}>
               {source === "all" && <SongSourceIcon source={item.source} className="size-3.5" />}
@@ -133,7 +133,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
       <div className="search-detail-tabs flex shrink-0 gap-8" role="group" aria-label="详情分类">
         {sections.map((label, i) => <button key={label} aria-pressed={section === i} onClick={() => select(i)}>{label}</button>)}
       </div>
-      <div className="search-detail-list subtle-scroll min-h-0 flex-1 space-y-9 overflow-y-auto overscroll-contain">
+      <div className="search-detail-list subtle-scroll min-h-0 flex-1 space-y-8 overflow-y-auto overscroll-contain">
         {partial && all && !results.loading && !results.error && <button className="text-sm text-white/60" onClick={results.retry}>部分结果暂不可用，点击重试</button>}
         {albumError && <p role="alert">{albumError}</p>}
         {empty && !partial && !results.loading && !results.error && <p className="py-20 text-center text-sm text-white/55">没有找到匹配的结果</p>}
@@ -159,7 +159,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
             const active = song.id === currentId;
             const play = () => transitionToPlayer(song, items, index, null);
             return (
-              <div key={song.id} className="search-track group rounded-xl text-sm hover:bg-white/[.065] focus-within:bg-white/[.065]">
+              <div key={song.id} className="search-track group rounded-2xl text-sm hover:bg-white/[.065] focus-within:bg-white/[.065]">
                 <button className="search-index grid place-items-center text-xs text-white/50" onClick={play} aria-label={`播放：${song.name}`}>
                   {active ? <span className="eq-indicator flex gap-[3px]" data-playing={playing}>
                     <span className="eq-bar" /><span className="eq-bar" /><span className="eq-bar" />

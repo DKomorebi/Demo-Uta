@@ -88,11 +88,11 @@ export function PlaylistPicker({ userId, song, playlists, create, add, onClose, 
               onChange={event => setName(event.target.value)} placeholder="歌单名称" aria-label="歌单名称"
               className="w-full rounded-xl bg-white/10 px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-white/30" />
             <div className="mt-4 flex justify-end gap-2 text-xs font-medium">
-              <button type="button" disabled={busy !== null} className="rounded-full bg-white/10 px-4 py-2"
+              <button type="button" disabled={busy !== null} className="dialog-action bg-white/10"
                 onClick={() => { setCreating(false); setError(""); setCreated(null); setName(""); }}>
                 {created ? "返回" : "取消"}
               </button>
-              <button disabled={!name.trim() || busy !== null} className="rounded-full bg-white px-4 py-2 text-black disabled:opacity-50">
+              <button disabled={!name.trim() || busy !== null} className="dialog-action bg-white text-black disabled:opacity-50">
                 {busy !== null ? "正在保存…" : created ? "重试加入" : "创建并加入"}
               </button>
             </div>
@@ -115,7 +115,7 @@ export function PlaylistPicker({ userId, song, playlists, create, add, onClose, 
                 const source = playlistSource(pl);
                 return (
                   <button key={pl.id} type="button" disabled={exists || busy !== null}
-                    onClick={() => void save(pl)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left enabled:hover:bg-white/10">
+                    onClick={() => void save(pl)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left enabled:hover:bg-white/10">
                     <span className="size-10 shrink-0 overflow-hidden rounded-lg"><PlaylistCover playlist={pl} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">{pl.name}</span>

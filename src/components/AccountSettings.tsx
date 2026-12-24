@@ -67,7 +67,7 @@ function AccountEditModal({ user, sync, mode, close, showToast }: Omit<Props, "o
           <h3 id="account-edit-title" className="text-base font-semibold">{rename ? "修改用户名" : "修改密码"}</h3>
           <button type="button" className="library-icon" aria-label="关闭" disabled={busy} onClick={close}><X size={18} /></button>
         </div>
-        <fieldset disabled={busy} className="space-y-3">
+        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-2">
           {rename ? (
             <input name="username" autoComplete="username" aria-label="用户名" required minLength={2} maxLength={24}
               defaultValue={user.username === user.email ? "" : user.username} placeholder="输入新用户名"
@@ -84,9 +84,9 @@ function AccountEditModal({ user, sync, mode, close, showToast }: Omit<Props, "o
             {rename ? "修改后可用新用户名或邮箱登录。" : "新密码至少 6 位。修改后其他设备需重新登录。"}
           </p>
           {error && <p role="alert" className="text-rose-300">{error}</p>}
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" className="rounded-full bg-white/10 px-4 py-1 [@media(pointer:coarse)]:py-2" onClick={close}>取消</button>
-            <button className="rounded-full bg-white px-4 py-1 text-black [@media(pointer:coarse)]:py-2">{busy ? "保存中…" : "保存"}</button>
+          <div className="flex justify-end gap-2 pt-3">
+            <button type="button" className="dialog-action bg-white/10" onClick={close}>取消</button>
+            <button className="dialog-action bg-white text-black">{busy ? "保存中…" : "保存"}</button>
           </div>
         </fieldset>
       </form>

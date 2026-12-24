@@ -136,7 +136,7 @@ export function LibraryOverview({
         <span className="ml-auto text-xs text-white/55">{count ? `已连接 ${count} 个平台` : "连接平台"}</span>
         <ChevronRight size={16} />
       </button>
-      <div className="mb-5 mt-2 grid grid-cols-2 gap-3">
+      <div className="mb-6 mt-3 grid grid-cols-2 gap-3">
         <button className="library-shortcut" onClick={event => onNavigate("favorites", event.currentTarget)}>
           <Heart size={18} className="text-rose-300" />
           喜爱
@@ -148,7 +148,7 @@ export function LibraryOverview({
           <span className="text-xs tabular-nums text-white/55">{sync.history.length}<span className="max-[399px]:sr-only"> 首</span></span>
         </button>
       </div>
-      <div className="mb-4 flex items-center gap-2 pt-2">
+      <div className="mb-3 flex items-center gap-2">
         <h3 className="font-semibold">我的歌单</h3>
         <span className="text-xs text-white/50">{sync.playlists.length}</span>
         <PlaylistMenu className="relative ml-auto" label={`歌单排序：${playlistOrders[preferences.order]}`} icon={<ArrowDownUp size={17} />}>
@@ -165,7 +165,7 @@ export function LibraryOverview({
         </button>
       </div>
       {creating && (
-        <form className="mb-5 flex gap-3 text-sm" onSubmit={create}>
+        <form className="mb-4 flex gap-2 text-sm" onSubmit={create}>
           <input autoFocus required name="name" aria-label="歌单名称" placeholder="歌单名称" readOnly={saving}
             className="min-w-0 flex-1 rounded-xl bg-white/[.07] px-4 py-3" />
           <button disabled={saving} className="px-2 text-[var(--accent-lit)]">{saving ? "创建中" : "创建"}</button>
