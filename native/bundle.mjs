@@ -12,6 +12,7 @@ const esbuild = (...args) => execFileSync(process.env.UTA_ESBUILD || tools + "/e
 for (const folder of [stage, out]) fs.mkdirSync(folder, { recursive: true });
 fs.cpSync("assets/mail-vinyl.gif", out + "/assets/mail-vinyl.gif");
 node("native/icon.mjs");
+node("native/setup-sudachi.mjs");
 fs.copyFileSync("src/app/icon.svg", out + "/favicon.svg");
 fs.copyFileSync("public/vocal-reduction.js", out + "/vocal-reduction.js");
 fs.cpSync("public/brand", out + "/brand", { recursive: true });
@@ -29,7 +30,7 @@ const endpoints = files.map(file => {
   return "[new RegExp(" + JSON.stringify("^/api/" + route + "$") + "), require('../../src/app/api/" + file + "')]";
 });
 fs.writeFileSync(stage + "/routes.cjs", "module.exports = [" + endpoints.join(",\n") + "];");
-esbuild("native/runtime/server.cjs","--bundle","--platform=node","--target=node18","--outfile=" + out + "/server.cjs",
+esbuild("native/runtime/server.cjs","--bundle","--platform=node","--external:@nikkei/napi-sudachi","--target=node18","--outfile=" + out + "/server.cjs",
   "--alias:next/server=./native/runtime/http.cjs","--alias:next/headers=./native/runtime/http.cjs",
   "--define:UTA_HOSTED=" + hosted,"--alias:@prisma/client=./native/runtime/prisma-factory.cjs",
   "--define:process.env.NODE_ENV=\"production\"",...(process.env.UTA_DEBUG ? [] : ["--drop:console","--minify"]),"--legal-comments=eof");
@@ -40,7 +41,7 @@ esbuild("src/app/lyric-fonts.css", "--bundle", "--outfile=" + out + "/lyric-font
   "--loader:.woff2=file", "--asset-names=lyric-fonts/[name]-[hash]", "--minify", "--log-limit=5");
 for (const file of [stage + "/orm/query_compiler_bg.wasm",stage + "/schema.prisma",...(hosted ? [] : [tools + "/sqljs/package/dist/sql-wasm.wasm"]),"native/index.html"])
   fs.copyFileSync(file, out + "/" + path.basename(file));
-fs.cpSync("node_modules/kuromoji/dict", out + "/node_modules/kuromoji/dict", {recursive:true,dereference:true});
+fs.cpSync("node_modules/@nikkei", out + "/node_modules/@nikkei", {recursive:true,dereference:true});
 const pitchWorklet = "node_modules/signalsmith-stretch/SignalsmithStretch.mjs";
 fs.mkdirSync(path.join(out, path.dirname(pitchWorklet)), { recursive: true });
 fs.copyFileSync(pitchWorklet, path.join(out, pitchWorklet));
@@ -49,9 +50,10 @@ console.log("Bundled", files.length, "API endpoints.");
 // 保留随运行时依赖一同分发的许可声明。
 const notices = ["noto-sans", "noto-sans-jp", "noto-sans-sc", "noto-sans-kr"]
   .map(font => `node_modules/@fontsource-variable/${font}/LICENSE`);
+notices.push("node_modules/@nikkei/napi-sudachi/LICENSE", "node_modules/@nikkei/napi-sudachi/NOTICE");
 if (!hosted) {
-  notices.push(tools + "/sqljs/package/LICENSE", "node_modules/kuromoji/NOTICE.md", "node_modules/@winkfold/avatars/NOTICE");
-  for (const pkg of ["kuromoji","wanakana","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","nodemailer","qrcode","jose","tailwindcss","@winkfold/avatars"]) {
+  notices.push(tools + "/sqljs/package/LICENSE", "node_modules/@winkfold/avatars/NOTICE");
+  for (const pkg of ["wanakana","@prisma/client","react","react-dom","lucide-react","@gsap/react","gsap","bcryptjs","nodemailer","qrcode","jose","tailwindcss","@winkfold/avatars"]) {
     const dir = "node_modules/" + pkg;
     const license = fs.readdirSync(dir).find(f => /^license(\.|-|$)/i.test(f));
     if (license) notices.push(dir + "/" + license);

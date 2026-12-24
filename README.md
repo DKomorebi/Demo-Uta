@@ -12,12 +12,12 @@
 
 ## 技术栈
 
-Next.js 15 (App Router) · React 19 · TypeScript · Prisma ORM 6 (SQLite) · Tailwind CSS 3 · GSAP (`@gsap/react`) · WebGL 流体着色器 · Kuromoji 注音 · signalsmith-stretch 实时变调 · Nodemailer 邮件验证码
+Next.js 15 (App Router) · React 19 · TypeScript · Prisma ORM 6 (SQLite) · Tailwind CSS 3 · GSAP (`@gsap/react`) · WebGL 流体着色器 · Sudachi 注音 · signalsmith-stretch 实时变调 · Nodemailer 邮件验证码
 
 ## 核心特性
 
 - **合并搜索（`⌘K`）**：同时搜索网易云与 QQ 音乐，优先展示歌手与专辑，可进入歌手页、专辑页，快速加入队列或歌单，并保留搜索历史。手机端使用全屏搜索页。
-- **双语歌词**：汉字上方默认显示假名，当前句下方显示平台译文。优先保留歌词指定的读音，其余由 Kuromoji 自动注音。按日、中、韩、拉丁语种自动切换 Noto Sans 字体。歌词带加载和入场动画，并显示上一句方便衔接。
+- **双语歌词**：汉字上方默认显示假名，当前句下方显示平台译文。保留歌词指定的读音，其余优先匹配平台读音，缺失时由 Sudachi 自动注音。按日、中、韩、拉丁语种自动切换 Noto Sans 字体。歌词带加载和入场动画，并显示上一句方便衔接。
 - **KTV 逐字扫光**：优先使用 YRC 逐字时间戳，只有 LRC 时按行内字词权重估算进度。
 - **三种背景模式**：在控制面板中切换「沉浸」（随封面取色并随音乐律动的 WebGL 流体背景）、「柔和」和「专注」。选择保存在本地，切歌和返回时不闪烁。
 - **首页推荐**：首页 8 首歌优先展示播放历史，不足部分由精选热门日语歌补齐。点击首位正在播放的歌曲，会回到播放页并保留当前进度。首页曲库侧栏默认隐藏。
@@ -57,6 +57,8 @@ Next.js 15 (App Router) · React 19 · TypeScript · Prisma ORM 6 (SQLite) · Ta
 音频解析使用 `/api/track/[id]`，歌词使用 `/api/lyrics/[id]`。切换到备用音源时按返回的 `lyricsId` 加载对应歌词，并保留原有译文。媒体代理的域名和格式限制见 `src/lib/media-proxy.ts`。
 
 ## 本地启动
+
+安装依赖时会下载并校验 Sudachi Core 20250129 词典（约 72 MB，解压后约 207 MiB），无需 Python。跳过安装脚本后请执行 `npm run postinstall`。
 
 建议使用 Node.js 24。首次运行时将 `.env.example` 复制为 `.env`，保留已有配置。先用下面第一条命令生成随机密钥，写入 `.env` 中的 `JWT_SECRET`；缺少密钥时服务拒绝启动，生产环境请单独生成并通过环境变量配置。然后依次运行其余命令。
 
