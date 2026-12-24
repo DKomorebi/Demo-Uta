@@ -94,7 +94,7 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
         width={RING_SIZE}
         height={RING_SIZE}
         viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
-        className="absolute -rotate-90 overflow-visible"
+        className="absolute inset-0 m-auto overflow-visible"
       >
         <circle
           cx={RING_SIZE / 2}
@@ -109,6 +109,7 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
           cx={RING_SIZE / 2}
           cy={RING_SIZE / 2}
           r={RADIUS}
+          transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
           fill="none"
           stroke="currentColor"
           strokeWidth={STROKE}
