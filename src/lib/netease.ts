@@ -344,20 +344,24 @@ export async function getSongDetail(songId: string, signal?: AbortSignal): Promi
 
 export async function getRawLyrics(
   songId: string
-): Promise<{ lrc: string; tlyric: string; yrc: string }> {
+): Promise<{ lrc: string; tlyric: string; yrc: string; roma: string; yroma: string }> {
   const url = `${LYRIC_URL}/v1?id=${encodeURIComponent(
     songId
-  )}&cp=false&tv=1&lv=1&rv=0&kv=0&yv=1&ytv=1&yrv=0`;
+  )}&cp=false&tv=1&lv=1&rv=-1&kv=0&yv=1&ytv=1&yrv=-1`;
   const resp = await fetch(url, { headers: NETEASE_HEADERS, cache: "no-store" });
   const data = (await resp.json()) as {
     lrc?: { lyric?: string };
     tlyric?: { lyric?: string };
     yrc?: { lyric?: string };
+    romalrc?: { lyric?: string };
+    yromalrc?: { lyric?: string };
     ytlrc?: { lyric?: string };
   };
   return {
     lrc: data.lrc?.lyric || "",
     tlyric: data.ytlrc?.lyric || data.tlyric?.lyric || "",
+    roma: data.romalrc?.lyric || "",
+    yroma: data.yromalrc?.lyric || "",
     yrc: data.yrc?.lyric || "",
   };
 }

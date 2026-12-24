@@ -20,7 +20,7 @@ import {
 type Platform = "netease" | "qq";
 interface Provider {
   audio(id: string, cookie?: string, quality?: "auto" | "standard", durationMs?: number, signal?: AbortSignal): Promise<AudioResolution>;
-  lyrics(id: string): Promise<{ lrc: string; tlyric: string; yrc?: string }>;
+  lyrics(id: string): Promise<{ lrc: string; tlyric: string; yrc?: string; roma?: string; yroma?: string }>;
   search(keyword: string, page: number, limit: number): Promise<SongMeta[]>;
   searchArtists(keyword: string, page: number, limit: number): Promise<ArtistMeta[]>;
   searchAlbums(keyword: string, page: number, limit: number): Promise<AlbumMeta[]>;
