@@ -57,12 +57,50 @@ function CoverPair({ image, mirror = false, holdingHero }: { image: Artwork | nu
   const second = useRef<HTMLCanvasElement>(null);
   const current = useRef<HTMLCanvasElement | null>(null);
   const transition = useRef<Animation | null>(null);
+  const holding = useRef(holdingHero);
+  useLayoutEffect(() => { holding.current = holdingHero; }, [holdingHero]);
 
   useLayoutEffect(() => {
     if (!image || !first.current || !second.current) return;
     const a = first.current;
     const b = second.current;
+    let frame = 0;
+    const lightTransition = window.matchMedia("(any-pointer: coarse)").matches;
+
+    // 触屏设备固定显示同一张画布，在离屏画布上准备封面，避免交换合成层。
+    function paintTouch(artwork: Artwork, animate: boolean) {
+      const ctx = a.getContext("2d");
+      const target = document.createElement("canvas");
+      if (!ctx || !drawCover(target, artwork, mirror)) return;
+      cancelAnimationFrame(frame);
+      const snapshot = b.getContext("2d");
+      const fade = animate && a.width > 0 && snapshot && !holding.current &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (fade) {
+        b.width = a.width;
+        b.height = a.height;
+        snapshot.drawImage(a, 0, 0);
+      }
+      if (a.width !== target.width) a.width = target.width;
+      if (a.height !== target.height) a.height = target.height;
+      a.style.filter = target.style.filter;
+      const start = performance.now();
+      const render = (now: number) => {
+        const progress = fade && !holding.current ? Math.min(1, Math.max(0, (now - start) / 1200)) : 1;
+        if (progress < 1) {
+          ctx.drawImage(b, 0, 0, a.width, a.height);
+          ctx.globalAlpha = (1 - Math.cos(Math.PI * progress)) / 2;
+          frame = requestAnimationFrame(render);
+        }
+        ctx.drawImage(target, 0, 0);
+        ctx.globalAlpha = 1;
+      };
+      render(start);
+    }
+
+    if (lightTransition) b.style.display = "none";
     function paint(artwork: Artwork) {
+      if (lightTransition) return paintTouch(artwork, true);
       let previous = current.current;
       let next = previous === a ? b : a;
       if (previous && transition.current?.playState === "running") {
@@ -93,10 +131,15 @@ function CoverPair({ image, mirror = false, holdingHero }: { image: Artwork | nu
     let timer: number;
     const resize = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => paint(image), 180);
+      timer = window.setTimeout(() => {
+        if (lightTransition) paintTouch(image, false);
+        else paint(image);
+      }, 180);
     };
     window.addEventListener("resize", resize);
     return () => {
+      cancelAnimationFrame(frame);
+      b.style.display = "";
       window.removeEventListener("resize", resize);
       window.clearTimeout(timer);
     };

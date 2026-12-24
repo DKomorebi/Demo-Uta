@@ -1,6 +1,6 @@
 "use client";
 
-import { phoneQuery } from "@/lib/mobile";
+import { lightTransitionQuery, phoneQuery } from "@/lib/mobile";
 import { ShuffleOrder } from "@/lib/shuffle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
@@ -437,9 +437,9 @@ export function UtabiApp() {
 
   useEffect(() => {
     if (view !== "player" || holdingHero || reduceMotionRef.current) return;
-    const phone = window.matchMedia(phoneQuery).matches;
+    const lightTransition = window.matchMedia(lightTransitionQuery).matches;
     const fade = gsap.to(heroBgRef.current, {
-      autoAlpha: 0, duration: .62, delay: phone ? .44 : .08, ease: "power2.inOut",
+      autoAlpha: 0, duration: .62, delay: lightTransition ? .44 : .08, ease: "power2.inOut",
       onComplete: () => setLeavingHero(false),
     });
     return () => { fade.kill(); };
@@ -469,14 +469,14 @@ export function UtabiApp() {
     });
 
     const immersive = background === "immersive";
-    const phone = window.matchMedia(phoneQuery).matches;
+    const lightTransition = window.matchMedia(lightTransitionQuery).matches;
     if (immersive) {
       // Only the wallpaper waits for decoding. Never stall playback or navigation.
       entryCoverRef.current = sourceImgEl ?? null;
       setLeavingHero(true);
       setHoldingHero(true);
     }
-    if (!phone && sourceImgEl && flipGhostRef.current && flipGhostImgRef.current) {
+    if (!lightTransition && sourceImgEl && flipGhostRef.current && flipGhostImgRef.current) {
       const rect = sourceImgEl.getBoundingClientRect();
       flipGhostImgRef.current.src = getProxiedCoverUrl(songMeta.cover) || makeFallbackCover(songMeta.name);
       gsap.set(flipGhostRef.current, {
@@ -510,7 +510,7 @@ export function UtabiApp() {
     tl.to(
       heroStageRef.current,
       {
-        scale: phone ? 1 : 0.92,
+        scale: lightTransition ? 1 : 0.92,
         "--hero-opacity": 0,
         startAt: { "--hero-opacity": 1 },
         duration: 0.44,
@@ -568,11 +568,12 @@ export function UtabiApp() {
       },
     });
 
+    const lightTransition = window.matchMedia(lightTransitionQuery).matches;
     tl.to(
       playerStageRef.current,
       {
         y: "+=68",
-        scale: (_, target) => Math.min(0.96, Number(gsap.getProperty(target, "scaleX"))),
+        scale: lightTransition ? 1 : (_, target) => Math.min(0.96, Number(gsap.getProperty(target, "scaleX"))),
         autoAlpha: 0,
         duration: 0.38,
         ease: "power2.in",
@@ -587,7 +588,7 @@ export function UtabiApp() {
     )
       .to(heroBgRef.current, { autoAlpha: 1, duration: 0.54, ease: "power2.inOut" }, 0.08)
       .set(heroStageRef.current, { autoAlpha: 1, pointerEvents: "auto" }, 0.22)
-      .fromTo(heroStageRef.current, { scale: 0.94 }, { scale: 1, duration: 0.52, ease: "power3.out" }, 0.22)
+      .fromTo(heroStageRef.current, { scale: lightTransition ? 1 : 0.94 }, { scale: 1, duration: 0.52, ease: "power3.out" }, 0.22)
       .fromTo(".phone-title", { opacity: 0 }, { opacity: 1, duration: 0.52, ease: "power3.out", clearProps: "opacity" }, 0.22)
       .fromTo(
         ".hero-anim-in",
