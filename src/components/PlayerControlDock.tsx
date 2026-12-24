@@ -176,7 +176,7 @@ export function PlayerControlDock({
         role="region"
         aria-label="播放控制面板"
         style={{ background: background === "focus" ? "#252528" : panelBg }}
-        className="player-dock pointer-events-none mb-2 subtle-scroll flex md:absolute md:bottom-full md:right-0 max-h-[calc(100dvh-118px)] w-[min(324px,calc(100vw-40px))] flex-col gap-2 overflow-hidden [&>:not(.dock-body)]:shrink-0 rounded-[26px] p-4 opacity-0 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.6),0_0_44px_-6px_rgba(0,0,0,0.42)] backdrop-blur-2xl"
+        className="player-dock pointer-events-none mb-2 subtle-scroll flex md:absolute md:bottom-full md:right-0 max-h-[calc(100dvh-118px)] w-[min(324px,calc(100vw-40px))] flex-col gap-2 overflow-hidden [&>:not(.dock-body)]:shrink-0 rounded-[26px] p-4 opacity-0 surface-shadow backdrop-blur-2xl"
         aria-hidden={!open}
         inert={!open}
       >

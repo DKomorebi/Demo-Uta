@@ -263,7 +263,7 @@ export function CatalogModal({
                 <CoverImage
                   cover={artistData.artist.avatar} name={artistData.artist.name}
                   alt={artistData.artist.name}
-                  className="h-28 w-28 shrink-0 rounded-full border border-white/20 object-cover shadow-[0_20px_48px_rgba(0,0,0,0.5)] md:h-32 md:w-32"
+                  className="h-28 w-28 shrink-0 rounded-full border border-white/20 object-cover surface-shadow md:h-32 md:w-32"
                 />
                 <div className="min-w-0 flex-1">
                   <h2 className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">
@@ -391,7 +391,7 @@ export function CatalogModal({
                 <CoverImage
                   cover={albumData.album.cover} name={albumData.album.name}
                   alt={albumData.album.name}
-                  className="h-32 w-32 shrink-0 rounded-2xl border border-white/15 object-cover shadow-[0_20px_50px_rgba(0,0,0,0.55)] md:h-36 md:w-36"
+                  className="h-32 w-32 shrink-0 rounded-2xl border border-white/15 object-cover surface-shadow md:h-36 md:w-36"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-xs text-white/50">

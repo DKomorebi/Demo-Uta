@@ -134,7 +134,7 @@ export function PlatformQrLogin({ platform, active, onLinked }: {
       <div id={panelId} hidden={!expanded}>
         <div className="flex flex-col items-center gap-2 text-center">
           {state.image && (
-            <div className="rounded-2xl bg-white p-2 shadow-lg">
+            <div className="rounded-2xl bg-white p-2 surface-shadow">
               <img src={state.image} alt={`${config.label}登录二维码`} className="block h-36 w-36" />
             </div>
           )}

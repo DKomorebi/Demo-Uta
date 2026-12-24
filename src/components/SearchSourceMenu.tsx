@@ -38,7 +38,7 @@ export function SearchSourceMenu({ source, change, detail }: {
         <ChevronDown size={13} />
       </button>
       {open && (
-        <div className="source-options absolute right-0 top-full mt-3 w-max min-w-44 whitespace-nowrap rounded-2xl border border-white/10 bg-[#222630] p-1.5 text-sm shadow-xl">
+        <div className="source-options absolute right-0 top-full mt-3 w-max min-w-44 whitespace-nowrap rounded-2xl border border-white/10 bg-[#222630] p-1.5 text-sm surface-shadow">
           {(Object.keys(SOURCE_META) as SearchSource[]).map(value => (
             <button key={value} type="button" aria-pressed={source === value}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-3 hover:bg-white/10"

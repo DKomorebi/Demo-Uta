@@ -64,7 +64,7 @@ export function PlaylistPicker({ userId, song, playlists, create, add, onClose, 
 
   return (
     <dialog ref={dialog} aria-labelledby="picker-title" aria-busy={busy !== null}
-      className="playlist-picker m-auto w-[min(380px,calc(100vw-32px))] rounded-3xl border border-white/10 bg-[#171b25]/95 text-white shadow-2xl backdrop-blur-xl backdrop:bg-black/40"
+      className="playlist-picker m-auto w-[min(380px,calc(100vw-32px))] rounded-3xl border border-white/10 bg-[#171b25]/95 text-white surface-shadow backdrop-blur-xl backdrop:bg-black/40"
       onCancel={event => { event.preventDefault(); if (busy === null) onClose(); }}
       onClick={event => { if (event.target === event.currentTarget && busy === null) onClose(); }}>
       <div className="flex max-h-[min(560px,80dvh)] flex-col p-4">

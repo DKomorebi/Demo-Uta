@@ -9,6 +9,10 @@
 }
 
 :root {
+  --surface-shadow:
+    0 1px 2px #00000014,
+    0 4px 8px #00000014,
+    0 16px 32px #0000001a;
   --accent-lit: #ffd98a;
   --accent-soft: rgba(255, 217, 138, 0.24);
   --accent-glow: rgba(255, 217, 138, 0.52);
@@ -142,7 +146,7 @@ nextjs-portal,
   backdrop-filter: blur(36px) saturate(165%);
   -webkit-backdrop-filter: blur(36px) saturate(165%);
   opacity: calc(var(--hero-opacity, 1) * var(--search-opacity, 1));
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--surface-shadow);
   transition: width var(--search-duration) var(--ease-cinema),
     padding-left var(--search-duration) var(--ease-cinema),
     box-shadow 400ms ease, background-color 400ms ease, --search-opacity 300ms ease;
@@ -151,7 +155,6 @@ nextjs-portal,
 .search-command-shell.is-expanded {
   --search-duration: 600ms;
   --search-shell-fill: rgba(255, 255, 255, 0.125);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.3);
 }
 
 /* 播放时弱化首页搜索框。 */
@@ -200,12 +203,8 @@ nextjs-portal,
 }
 
 @media (min-width: 768px) {
-  [data-player-background="soft"] .hero-card-art {
-    box-shadow: 0 5px 14px -6px rgb(0 0 0 / 26%);
-  }
-
   [data-player-background="soft"] .hero-card.is-focused .hero-card-art {
-    box-shadow: 0 10px 22px -8px rgb(0 0 0 / 34%), 0 0 24px var(--accent-soft);
+    box-shadow: var(--surface-shadow), 0 0 24px var(--accent-soft);
   }
 }
 
@@ -233,10 +232,14 @@ nextjs-portal,
 }
 
 /* 面板背景 */
+.surface-shadow {
+  box-shadow: var(--surface-shadow);
+}
+
 .thin-glass {
   background: rgba(20, 26, 38, 0.50);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.38);
+  box-shadow: var(--surface-shadow);
   backdrop-filter: blur(40px) saturate(180%);
   -webkit-backdrop-filter: blur(40px) saturate(180%);
 }
@@ -310,14 +313,14 @@ nextjs-portal,
   border-radius: 18px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.05);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--surface-shadow);
   transform-origin: 50% 50%;
   will-change: transform, filter;
   transition: box-shadow 180ms var(--ease-cinema);
 }
 .hero-card.is-focused .hero-card-art {
   box-shadow:
-    0 24px 54px rgba(0, 0, 0, 0.55),
+    var(--surface-shadow),
     0 0 0 1px rgba(255, 255, 255, 0.2),
     0 0 38px var(--accent-soft);
 }
@@ -717,7 +720,7 @@ nextjs-portal,
 @media (min-width: 640px) {
   .library-panel {
     border: 1px solid rgb(255 255 255 / 9%);
-    box-shadow: 0 12px 44px rgb(0 0 0 / 20%);
+    box-shadow: var(--surface-shadow);
   }
 }
 
@@ -739,7 +742,7 @@ nextjs-portal,
 [data-player-background="soft"] .library-panel {
   background: rgb(28 29 35 / 76%);
   backdrop-filter: blur(44px) saturate(75%);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 10%);
+  box-shadow: var(--surface-shadow);
 }
 
 [data-player-background="soft"] .library-atmosphere {

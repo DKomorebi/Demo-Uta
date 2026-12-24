@@ -73,7 +73,7 @@ export function ConfirmLibraryAction({
           cancel();
         }
       }}
-      className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-sm overflow-y-auto rounded-2xl border border-white/15 bg-[#171d2a] p-5 text-white shadow-2xl backdrop:bg-black/65"
+      className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-sm overflow-y-auto rounded-2xl border border-white/15 bg-[#171d2a] p-5 text-white surface-shadow backdrop:bg-black/65"
     >
       <h2 id={`${id}-title`} className="break-words text-lg font-bold">{title}</h2>
       <p id={`${id}-description`} className="mt-2 text-sm leading-relaxed text-white/75">{description}</p>

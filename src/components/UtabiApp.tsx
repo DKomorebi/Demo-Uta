@@ -1253,7 +1253,7 @@ export function UtabiApp() {
       {/* 转场期间由独立图层承接封面，避免受页面淡出影响。 */}
       <div
         ref={flipGhostRef}
-        className="fixed z-40 overflow-hidden rounded-[20px] opacity-0 invisible pointer-events-none shadow-[0_36px_90px_rgba(0,0,0,0.6)]"
+        className="fixed z-40 overflow-hidden rounded-[20px] opacity-0 invisible pointer-events-none surface-shadow"
         aria-hidden="true"
       >
         <img ref={flipGhostImgRef} alt="" className="h-full w-full object-cover block" />
@@ -1557,7 +1557,7 @@ export function UtabiApp() {
           onSaved={message => { setPicker(null); notifySong(message); }} />
       )}
       {songNotice && <div role="status"
-        className="pointer-events-none fixed inset-x-0 bottom-[15vh] z-[95] mx-auto w-fit max-w-[90vw] truncate rounded-full bg-[#212531]/95 px-4 py-2 text-sm text-white shadow-lg">
+        className="pointer-events-none fixed inset-x-0 bottom-[15vh] z-[95] mx-auto w-fit max-w-[90vw] truncate rounded-full bg-[#212531]/95 px-4 py-2 text-sm text-white surface-shadow">
         {songNotice}
       </div>}
 
