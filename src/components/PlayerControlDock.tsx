@@ -39,8 +39,8 @@ const backgroundOptions = [
   { mode: "focus", label: "专注模式", icon: Focus },
 ] as const;
 
-const tabBarClass = "dock-tabs grid grid-cols-3 gap-1 rounded-[14px] bg-white/[0.06] p-1";
-const tabButtonClass = "flex h-11 md:h-9 items-center justify-center rounded-xl transition text-white/50 hover:text-white/85 aria-pressed:text-white";
+const tabBarClass = "dock-tabs grid grid-cols-3 bg-white/[0.06]";
+const tabButtonClass = "flex h-11 md:h-9 items-center justify-center transition text-white/50 hover:text-white/85 aria-pressed:text-white";
 
 type DockSubView = "controls" | "queue" | "playlist";
 
@@ -194,7 +194,7 @@ export function PlayerControlDock({
           </> : <span>{subView === "queue" ? "播放队列 · " + playlist.length : "添加至歌单"}</span>}
         </div>
         {coverTrack && (
-          <div className="dock-track flex min-w-0 items-center gap-3 pb-1">
+          <div className="dock-track flex min-w-0 items-center gap-3 pb-2">
             <CoverImage key={coverTrack.id} cover={coverTrack.cover} name={coverTrack.name} alt=""
               className="size-[68px] shrink-0 rounded-xl bg-white/5 object-cover" />
             <div className="min-w-0 flex-1">
@@ -260,7 +260,7 @@ export function PlayerControlDock({
               </button>
               <button type="button" aria-label="下一曲" className="p-3" onClick={() => onStep(1)}><SkipForward size={20} fill="currentColor" /></button>
             </div>
-            <div className="dock-actions mb-1.5 grid grid-cols-3 gap-2">
+            <div className="dock-actions mb-2 grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={onCyclePlayMode}
@@ -363,7 +363,7 @@ export function PlayerControlDock({
                         onSelectQueueTrack(song, idx);
                         if (window.matchMedia(phoneQuery).matches) onClose();
                       }}
-                      className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-left transition ${
+                      className={`flex w-full items-center gap-3 rounded-2xl p-2 text-left transition ${
                         isCur ? "bg-white/[0.15]" : "hover:bg-white/[0.08]"
                       }`}
                     >

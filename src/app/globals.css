@@ -232,6 +232,20 @@ nextjs-portal,
 }
 
 /* 面板背景 */
+@layer components {
+  .catalog-action {
+    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs;
+  }
+
+  .dialog-action {
+    @apply inline-flex min-h-8 items-center justify-center rounded-full px-4 py-2 text-xs font-medium;
+  }
+
+  @media (pointer: coarse) {
+    .dialog-action, .catalog-action { min-height: 44px; }
+  }
+}
+
 .surface-shadow {
   box-shadow: var(--surface-shadow);
 }
@@ -817,6 +831,7 @@ nextjs-portal,
 
 .library-link {
   width: 100%;
+  border-radius: 16px;
   padding: .875rem clamp(10px, 3vw, 18px);
   gap: .75rem;
   font-size: .875rem;
@@ -950,16 +965,26 @@ nextjs-portal,
 }
 .player-dock :is(button:enabled, a):active { transform: scale(.93); }
 .player-dock button:disabled { cursor: default; opacity: .4; }
-.dock-tabs { position: relative; isolation: isolate; }
+.dock-tabs {
+  position: relative;
+  isolation: isolate;
+  --tab-inset: 4px;
+  padding: var(--tab-inset);
+  gap: var(--tab-inset);
+  border-radius: 14px;
+}
+.dock-tabs > button,
+.dock-tabs::before {
+  border-radius: calc(14px - var(--tab-inset));
+}
 .dock-tabs::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 4px auto 4px 4px;
-  width: calc((100% - 16px) / 3);
-  border-radius: 12px;
+  inset: var(--tab-inset) auto var(--tab-inset) var(--tab-inset);
+  width: calc((100% - 4 * var(--tab-inset)) / 3);
   background: rgba(255,255,255,.16);
-  transform: translateX(calc(var(--tab) * (100% + 4px)));
+  transform: translateX(calc(var(--tab) * (100% + var(--tab-inset))));
   transition: transform 310ms var(--ease-cinema);
 }
 @keyframes dock-in {
@@ -1539,7 +1564,7 @@ nextjs-portal,
 .search-catalog {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 28px 20px;
+  gap: 24px 20px;
 }
 .song-buttons button {
   display: grid;

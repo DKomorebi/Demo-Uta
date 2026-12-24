@@ -200,7 +200,7 @@ export function PlatformSyncModal({
       />
       <div
         ref={cardRef}
-        className="thin-glass relative z-10 flex max-h-[86vh] w-full max-w-[440px] flex-col gap-3.5 overflow-y-auto rounded-[28px] p-6 opacity-0 subtle-scroll"
+        className="thin-glass relative z-10 flex max-h-[86vh] w-full max-w-[440px] flex-col gap-4 overflow-y-auto rounded-[28px] p-4 sm:p-6 opacity-0 subtle-scroll"
       >
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold text-white">音源与账号同步</h3>
@@ -221,20 +221,20 @@ export function PlatformSyncModal({
 
         {/* 账号状态 */}
         <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
-            <div>
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+            <div className="min-w-0">
               <div className="text-sm font-semibold text-white">网易云音乐</div>
-              <div className="text-xs text-white/50">{neteaseBound ? neteaseBound.nickname : "未登录"}</div>
+              <div className="mt-1 truncate text-xs text-white/50">{neteaseBound ? neteaseBound.nickname : "未登录"}</div>
             </div>
             {neteaseBound && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   disabled={syncingPlatform !== null}
                   aria-label="同步网易云音乐歌单"
                   aria-busy={syncingPlatform === "netease" && restoringId === null}
                   onClick={() => handleSyncPlaylists("netease")}
-                  className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
+                  className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 [@media(pointer:coarse)]:min-h-10 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3 w-3 ${syncingPlatform === "netease" && restoringId === null ? "animate-spin" : ""}`} />
                   <span>{syncingPlatform === "netease" && restoringId === null ? "同步中…" : "同步歌单"}</span>
@@ -253,20 +253,20 @@ export function PlatformSyncModal({
             )}
           </div>
 
-          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
-            <div>
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+            <div className="min-w-0">
               <div className="text-sm font-semibold text-white">QQ 音乐</div>
-              <div className="text-xs text-white/50">{qqBound ? qqBound.nickname : "未登录"}</div>
+              <div className="mt-1 truncate text-xs text-white/50">{qqBound ? qqBound.nickname : "未登录"}</div>
             </div>
             {qqBound && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   disabled={syncingPlatform !== null}
                   aria-label="同步 QQ 音乐歌单"
                   aria-busy={syncingPlatform === "qq" && restoringId === null}
                   onClick={() => handleSyncPlaylists("qq")}
-                  className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
+                  className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 [@media(pointer:coarse)]:min-h-10 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3 w-3 ${syncingPlatform === "qq" && restoringId === null ? "animate-spin" : ""}`} />
                   <span>{syncingPlatform === "qq" && restoringId === null ? "同步中…" : "同步歌单"}</span>
@@ -287,10 +287,10 @@ export function PlatformSyncModal({
         </div>
 
         {availableSkippedPlaylists.length > 0 && (
-          <details className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm">
+          <details className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm">
             <summary className="cursor-pointer">已跳过的歌单</summary>
             {availableSkippedPlaylists.map(playlist => (
-              <div key={playlist.id} className="mt-2 flex items-center justify-between gap-2">
+              <div key={playlist.id} className="mt-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="truncate">{playlist.name}</div>
                   <div className="text-xs text-white/60">{playlist.platform === "qq" ? "QQ 音乐" : "网易云音乐"}</div>
@@ -299,7 +299,7 @@ export function PlatformSyncModal({
                   aria-busy={restoringId === playlist.id}
                   aria-label={`重新导入「${playlist.name}」`}
                   onClick={() => handleSyncPlaylists(playlist.platform === "qq" ? "qq" : "netease", playlist.id)}
-                  className="min-h-8 shrink-0 rounded-full bg-white/15 px-3 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50 [@media(pointer:coarse)]:min-h-10">
+                  className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50 [@media(pointer:coarse)]:min-h-10">
                   {restoringId === playlist.id ? "导入中…" : "重新导入"}
                 </button>
               </div>
@@ -308,7 +308,7 @@ export function PlatformSyncModal({
         )}
 
         {/* 扫码登录 */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+        <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1 rounded-full bg-white/[0.06] p-0.5 text-xs">
               <button
@@ -358,7 +358,7 @@ export function PlatformSyncModal({
           </div>
 
           {activePlatform === "netease" && neteaseLoginTab === "account" ? (
-            <form onSubmit={handleNeteaseAccountLogin} className="flex flex-col gap-2.5">
+            <form onSubmit={handleNeteaseAccountLogin} className="flex flex-col gap-2">
               <input
                 type="tel"
                 required
@@ -397,13 +397,13 @@ export function PlatformSyncModal({
           <button
             type="button"
             onClick={() => setShowManualCookie((v) => !v)}
-            className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs text-white/55 transition hover:text-white"
+            className="flex w-full items-center justify-between px-4 py-3 text-xs text-white/55 transition hover:text-white"
           >
             <span>手动填入 Cookie</span>
             <ChevronDown className={`h-4 w-4 transition-transform ${showManualCookie ? "rotate-180" : ""}`} />
           </button>
           {showManualCookie && (
-            <form onSubmit={handleBindPlatform} className="flex flex-col gap-2.5 border-t border-white/10 p-3.5">
+            <form onSubmit={handleBindPlatform} className="flex flex-col gap-2 border-t border-white/10 p-4">
               <div className="flex gap-2 text-xs">
                 <button
                   type="button"

@@ -107,7 +107,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                           setHeroResultsOpen(false);
                           setCatalogTarget({ type: "artist", id: ar.id, name: ar.name });
                         }}
-                        className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
+                        className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
                       >
                         <CoverImage
                           cover={ar.avatar} name={ar.name}
@@ -139,12 +139,12 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                           setHeroResultsOpen(false);
                           setCatalogTarget({ type: "album", id: al.id, name: al.name });
                         }}
-                        className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
+                        className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
                       >
                         <CoverImage
                           cover={al.cover} name={al.name}
                           alt={al.name}
-                          className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                          className="h-10 w-10 shrink-0 rounded-[7px] object-cover"
                         />
                         <div className="min-w-0 max-w-[160px]">
                           <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-white">
@@ -170,7 +170,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                   key={item.id}
                   onMouseEnter={() => item.cover && updateHeroHoverWallpaper(item.cover)}
                   onMouseLeave={() => updateHeroHoverWallpaper("")}
-                  className="search-song group flex w-full items-center gap-2 rounded-2xl px-2 py-1.5 text-white/90 transition hover:bg-white/10 hover:text-white"
+                  className="search-song group flex w-full items-center gap-2 rounded-2xl p-2 text-white/90 transition hover:bg-white/10 hover:text-white"
                 >
                   <button
                     type="button"
@@ -184,7 +184,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                     <CoverImage
                       cover={item.cover} name={item.name}
                       alt=""
-                      className="h-10 w-10 shrink-0 rounded-xl bg-white/10 object-cover"
+                      className="h-10 w-10 shrink-0 rounded-lg bg-white/10 object-cover"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">

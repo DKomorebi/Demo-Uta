@@ -158,32 +158,36 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
           <h2 id="auth-title" className="text-xl font-bold">{title}</h2>
           <button aria-label="关闭登录弹窗" className="rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white" onClick={onClose}><X size={18}/></button>
         </div>
-        {formKey > 0 && <form key={`${formKey}-${mode}`} onSubmit={submit} className="flex flex-col gap-3">
+        {formKey > 0 && <form key={`${formKey}-${mode}`} onSubmit={submit} className="flex flex-col gap-4">
           {login ? (
             <input className={input} required name="account" aria-label="用户名或邮箱" placeholder="用户名或邮箱"
               autoComplete="username" value={account} onChange={e => setAccount(e.target.value)} />
           ) : <>
             {!reset && <input className={input} minLength={2} maxLength={24} name="username"
               aria-label="用户名（选填，默认使用邮箱）" placeholder="用户名（选填，默认使用邮箱）" autoComplete="username" />}
-            <input ref={emailRef} className={input} type="email" required name="email" autoComplete="email"
-              aria-label="邮箱" placeholder="邮箱" value={email} readOnly={!!busy}
-              onChange={e => { setEmail(e.target.value); setNotice(""); }} />
-            <div className="flex gap-2">
-              <input key={email} className={input} required name="code" aria-label="邮箱验证码" placeholder="6 位验证码"
-                autoComplete="one-time-code" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" />
-              <button type="button" disabled={!!busy || !!seconds} onClick={() => void submit()}
-                className="min-w-24 shrink-0 rounded-2xl bg-white/10 px-3 text-sm hover:bg-white/20 disabled:opacity-50">
-                {busy === "send" ? "发送中…" : seconds ? seconds + " 秒" : "获取验证码"}
-              </button>
+            <div className="flex flex-col gap-2">
+              <input ref={emailRef} className={input} type="email" required name="email" autoComplete="email"
+                aria-label="邮箱" placeholder="邮箱" value={email} readOnly={!!busy}
+                onChange={e => { setEmail(e.target.value); setNotice(""); }} />
+              <div className="flex gap-2">
+                <input key={email} className={input} required name="code" aria-label="邮箱验证码" placeholder="6 位验证码"
+                  autoComplete="one-time-code" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" />
+                <button type="button" disabled={!!busy || !!seconds} onClick={() => void submit()}
+                  className="min-w-24 shrink-0 rounded-2xl bg-white/10 px-3 text-sm hover:bg-white/20 disabled:opacity-50">
+                  {busy === "send" ? "发送中…" : seconds ? seconds + " 秒" : "获取验证码"}
+                </button>
+              </div>
             </div>
           </>}
-          <input className={input} type="password" required minLength={6} name="password"
-            aria-label={reset ? "新密码" : "密码"} placeholder={login ? "密码" : (reset ? "新密码" : "密码") + "（至少 6 位）"}
-            autoComplete={login ? "current-password" : "new-password"} />
-          {!login && <input className={input} type="password" name="confirmPassword" required minLength={6}
-            autoComplete="new-password" aria-label="确认密码" placeholder="确认密码" />}
-          {error && <p role="alert" className="px-1 text-sm text-rose-300">{error}</p>}
-          {notice && <p role="status" className="px-1 text-sm text-white/75">{notice}</p>}
+          <div className="flex flex-col gap-2">
+            <input className={input} type="password" required minLength={6} name="password"
+              aria-label={reset ? "新密码" : "密码"} placeholder={login ? "密码" : (reset ? "新密码" : "密码") + "（至少 6 位）"}
+              autoComplete={login ? "current-password" : "new-password"} />
+            {!login && <input className={input} type="password" name="confirmPassword" required minLength={6}
+              autoComplete="new-password" aria-label="确认密码" placeholder="确认密码" />}
+          </div>
+          {error && <p role="alert" className="-mt-2 px-1 text-sm text-rose-300">{error}</p>}
+          {notice && <p role="status" className="-mt-2 px-1 text-sm text-white/75">{notice}</p>}
           <button type="submit" disabled={!!busy} className="mt-1 rounded-full bg-white py-3 text-sm font-bold text-slate-950 transition active:scale-[.98] disabled:opacity-60">
             {busy === "submit" ? "处理中…" : title}
           </button>
