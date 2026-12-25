@@ -1,0 +1,32 @@
+/* 首页唱片旋转动画 */
+@keyframes spin-vinyl {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-disc-spin {
+  animation: spin-vinyl 12s linear infinite;
+  animation-play-state: running;
+}
+
+.vinyl-disc-paused {
+  animation: spin-vinyl 12s linear infinite;
+  animation-play-state: paused;
+}
+
+/* 三根竖条以中线为基准上下对称律动；只用 transform 缩放，避免逐帧改变 height 引起抖动。
+   暂停时由 --eq-amp 过渡到 0，振幅平滑收缩成中间的三个点。 */
+@property --eq-amp {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@keyframes eq-bounce {
+  0%, 100% { transform: scaleY(0.18); }
+  50% { transform: scaleY(calc(0.18 + (var(--eq-scale) - 0.18) * var(--eq-amp))); }
+}

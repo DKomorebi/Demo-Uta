@@ -1,0 +1,10 @@
+:root {
+  --surface-shadow:
+    0 1px 2px #00000014,
+    0 4px 8px #00000014,
+    0 16px 32px #0000001a;
+  --accent-lit: #ffd98a;
+  --accent-soft: rgba(255, 217, 138, 0.24);
+  --accent-glow: rgba(255, 217, 138, 0.52);
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+}

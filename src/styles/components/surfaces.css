@@ -1,0 +1,26 @@
+/* 面板背景 */
+@layer components {
+  .catalog-action {
+    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs;
+  }
+
+  .dialog-action {
+    @apply inline-flex min-h-8 items-center justify-center rounded-full px-4 py-2 text-xs font-medium;
+  }
+
+  @media (pointer: coarse) {
+    .dialog-action, .catalog-action { min-height: 44px; }
+  }
+}
+
+.surface-shadow {
+  box-shadow: var(--surface-shadow);
+}
+
+.thin-glass {
+  background: rgba(20, 26, 38, 0.50);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+}
