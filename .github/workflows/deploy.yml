@@ -1,15 +1,12 @@
-# 推送到 main 后：测试 → 打包网页版 → 冒烟测试 → 上传到服务器并原子切换（失败自动回滚）
 name: Deploy
-
-# 暂时禁用自动部署，使用手动部署
-# 在项目根执行「 gh workflow run deploy.yml --ref main 」
-# 或者在网页中「 Actions → Deploy → Run workflow 」 
 on:
-  # push:
-  #   branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Web 标签（如 v2.1.0），留空构建本次触发的 main 提交
+        required: false
+        type: string
 
-# 同一时间只跑一个部署，新的推送会排队，不会中途打断正在进行的部署
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -17,47 +14,54 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  ESBUILD_VERSION: 0.25.9
-  ESBUILD_SHA256: 988d31a2b4030c42ee5f4a59db6fe1783ecf54e1f55e86fd178eb793cf0bba07
-
 jobs:
-  deploy:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: production
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          cache: npm
-
-      - name: 安装依赖
-        run: npm ci
-
-      - name: 单元测试
-        run: npm test
-
-      - name: 下载并校验 esbuild（Linux）
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 选择已合入 main 的版本
+        id: target
+        env:
+          TAG: ${{ inputs.version }}
         run: |
-          mkdir -p build/tooling
-          curl -fsSL --retry 2 -o build/tooling/esbuild-linux.tgz \
-            "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-${ESBUILD_VERSION}.tgz"
-          echo "${ESBUILD_SHA256}  build/tooling/esbuild-linux.tgz" | sha256sum -c -
-          mkdir -p build/tooling/esbuild-linux
-          tar -xzf build/tooling/esbuild-linux.tgz -C build/tooling/esbuild-linux
-          echo "UTA_ESBUILD=$PWD/build/tooling/esbuild-linux/package/bin/esbuild" >> "$GITHUB_ENV"
+          if [[ -n "$TAG" ]]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || exit 1
+            sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+            git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
+            git checkout --detach "$sha"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/web
+      - name: 核对目标提交并生成部署包
+        env:
+          TAG: ${{ inputs.version }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          if [[ -n "$TAG" ]]; then node native/version.mjs check "$TAG"; fi
+          jq -e --arg sha "${TARGET_SHA:0:8}" '.commit == $sha' build/web/version.json
+          tar -czf "demo-uta-web-${TARGET_SHA}.tgz" -C build/web .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-deploy
+          path: demo-uta-web-*.tgz
+          retention-days: 1
 
-      - name: 打包网页版
-        run: node native/bundle.mjs --web
-
-      - name: 冒烟测试
-        run: node native/smoke-web.mjs
-
-      - name: 生成部署包
-        run: tar -czf "demo-uta-web-${GITHUB_SHA}.tgz" -C build/web .
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-deploy
 
       - name: 配置 SSH
         env:
@@ -72,15 +76,24 @@ jobs:
 
       - name: 上传并部署
         env:
+          TARGET_SHA: ${{ needs.build.outputs.sha }}
           HOST: ${{ secrets.DEPLOY_HOST }}
           USER: ${{ secrets.DEPLOY_USER }}
           PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           PORT="${PORT:-22}"
-          PKG="demo-uta-web-${GITHUB_SHA}.tgz"
+          PKG="demo-uta-web-${TARGET_SHA}.tgz"
           SSH_OPTS=(-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes)
           scp "${SSH_OPTS[@]}" -P "$PORT" "$PKG" "$USER@$HOST:/tmp/$PKG"
           ssh "${SSH_OPTS[@]}" -p "$PORT" "$USER@$HOST" "sudo -n /usr/local/bin/demo-uta-deploy /tmp/$PKG"
+
+      - name: 核对公网构建并记录部署
+        env:
+          TARGET_SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          curl -fsS --max-time 10 --retry 2 https://uta.anistart.cn/version.json -o live.json
+          jq -e --arg sha "${TARGET_SHA:0:8}" '.commit == $sha' live.json
+          jq -r '"Web v\(.version) · \(.commit) · \(.buildTime)"' live.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: 清理密钥
         if: always()

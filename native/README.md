@@ -37,11 +37,11 @@ Android 首次构建会在 `native/android/.signing` 生成签名密钥和随机
 
 原有 Next.js 网站仍可独立运行。当前子域名采用轻量打包版本，`node native/bundle.mjs --web` 生成 `build/web`，`node native/smoke-web.mjs` 用临时数据库验证账号和歌单。服务端使用 Node 24 内置 SQLite，通过 Nginx 提供 HTTPS。当前采用单进程，按用户在内存中通知长轮询请求。扩展到多实例前需改用共享的版本号和通知服务。配置见 `native/deploy`。部署时只更新 `/opt/demo-uta/web`，保留 `/var/lib/demo-uta` 中的数据库与会话密钥。升级表结构前应先备份和迁移已有数据库。证书由独立的 `demo-uta-cert.timer` 检查续期。
 
-### 推送自动部署（GitHub Actions）
+### 手动部署 Web（GitHub Actions）
 
 > 推送到 `main` 时自动部署的功能目前已关闭，需要手动触发：运行 `gh workflow run deploy.yml --ref main`，或在「Actions → Deploy → Run workflow」中触发。
 
-`.github/workflows/deploy.yml` 被触发后依次执行：`npm ci` → `npm test` → 下载并校验 Linux 版 esbuild → `node native/bundle.mjs --web` → `node native/smoke-web.mjs` → 打包 `build/web` 上传到服务器 `/tmp` → 调用 `demo-uta-deploy` 原子替换 `/opt/demo-uta/web` 并重启服务。健康检查 30 秒内未通过会自动回滚到 `/opt/demo-uta/web.prev`。部署串行执行，不会互相打断。
+工作流默认构建 main，也可填写已合入 main 的 Web 标签。通过校验、测试、类型检查、生产打包和冒烟测试后上传部署包。服务器切换版本并重启，重启或本机健康检查失败时恢复上一版。详见 [Web 版本管理](../docs/versioning.md)。
 
 **服务器一次性配置**（以 root 执行）：
 

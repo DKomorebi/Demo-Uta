@@ -16,6 +16,7 @@ demo-uta-deploy.pub
 node_modules/
 .next/
 /public/about.json
+/public/version.json
 out/
 dist/
 build/

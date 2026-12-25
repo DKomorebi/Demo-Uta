@@ -4,6 +4,7 @@ import {
   History, Keyboard, MessageSquare, Music2, ShieldCheck,
 } from "lucide-react";
 import packageInfo from "../../../package.json";
+import { differentBuild, webBuild } from "@/hooks/useWebUpdate";
 import { AboutContent, titles, type Page, type BuildInfo } from "./AboutContent";
 
 const repository = "https://github.com/DKomorebi/Demo-Uta";
@@ -28,7 +29,7 @@ export function AboutPage({ page, setPage }: { page: Page; setPage: (page: Page)
         return response.json();
       })
       .then(data => {
-        if (!data.packages?.length || data.version !== version) throw Error();
+        if (!data.packages?.length || typeof data.version !== "string" || (!webBuild && data.version !== version)) throw Error();
         setInfo(data);
       })
       .catch(() => {
@@ -44,7 +45,8 @@ export function AboutPage({ page, setPage }: { page: Page; setPage: (page: Page)
   }, [copyStatus]);
 
   async function copyVersion() {
-    const value = `Demo-Uta Web v${version}${info?.commit ? " · " + info.commit : ""}`;
+    const commit = webBuild ? webBuild.commit : info?.commit;
+    const value = `Demo-Uta Web v${version}${commit ? " · " + commit : ""}`;
     try {
       await navigator.clipboard.writeText(value);
       setCopyStatus("已复制版本信息");
@@ -68,6 +70,10 @@ export function AboutPage({ page, setPage }: { page: Page; setPage: (page: Page)
             <span aria-live="polite">{copyStatus || `v${version}`}</span>
             {!copyStatus && <Copy size={12} />}
           </button>
+          {webBuild && <p className="mt-1 text-xs text-content/60">
+            {[webBuild.channel, webBuild.commit, new Date(webBuild.buildTime).toLocaleString()].filter(Boolean).join(" · ")}
+          </p>}
+          {info && differentBuild(info) && <p className="mt-2 text-xs">网页已更新，刷新后使用新版本。</p>}
         </div>
         {groups.map(group => <div className="about-group" key={group[0][0]}>
           {group.map(([key, Icon]) => <button key={key} data-page={key} onClick={() => setPage(key)}>
@@ -82,6 +88,7 @@ export function AboutPage({ page, setPage }: { page: Page; setPage: (page: Page)
           <a className="hover:text-content" href={repository + "/graphs/contributors"} target="_blank" rel="noopener noreferrer">开发者与贡献者 ↗</a>
         </footer>
       </> : <div className="about-article">
+        {page === "licenses" && info && differentBuild(info) && <p>以下许可来自服务器当前版本 v{info.version}。</p>}
         {page === "licenses" && !info && (failed
           ? <button onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>许可列表加载失败，点此重试</button>
           : <p role="status">正在读取许可…</p>)}

@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { UtabiApp } from "../src/components/UtabiApp";
+import { WebUpdateNotice } from "../src/components/WebUpdateNotice";
 
 if (!AbortSignal.any) {
   AbortSignal.any = signals => {
@@ -20,4 +21,7 @@ if (!AbortSignal.timeout) {
     return ctrl.signal;
   };
 }
-createRoot(document.getElementById("root")).render(<UtabiApp />);
+createRoot(document.getElementById("root")).render(<>
+  <UtabiApp />
+  {process.env.NEXT_PUBLIC_WEB_BUILD && <WebUpdateNotice />}
+</>);

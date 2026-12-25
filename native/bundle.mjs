@@ -35,7 +35,9 @@ esbuild("native/runtime/server.cjs","--bundle","--platform=node","--external:@ni
   "--alias:next/server=./native/runtime/http.cjs","--alias:next/headers=./native/runtime/http.cjs",
   "--define:UTA_HOSTED=" + hosted,"--alias:@prisma/client=./native/runtime/prisma-factory.cjs",
   "--define:process.env.NODE_ENV=\"production\"",...(process.env.UTA_DEBUG ? [] : ["--drop:console","--minify"]),"--legal-comments=eof");
+const webBuild = hosted ? fs.readFileSync(out + "/version.json", "utf8") : "";
 esbuild("native/client.jsx","--bundle","--jsx=automatic","--target=chrome100","--outfile=" + out + "/app.js",
+  "--define:process.env.NEXT_PUBLIC_WEB_BUILD=" + JSON.stringify(webBuild),
   "--define:process.env.NODE_ENV=\"production\"","--minify","--legal-comments=eof");
 node("node_modules/tailwindcss/lib/cli.js","-c","tailwind.config.ts","-i","src/app/globals.css","-o",out + "/app.css","--minify");
 esbuild("src/app/lyric-fonts.css", "--bundle", "--outfile=" + out + "/lyric-fonts.css",

@@ -24,12 +24,17 @@ const packages = [...Object.keys(pkg.dependencies), "tailwindcss"]
   });
 
 let commit = process.env.GITHUB_SHA?.slice(0, 8);
-if (!commit) {
-  try {
-    commit = execFileSync("git", ["rev-parse", "--short=8", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch {
-    // 源码压缩包可能没有 .git。
-  }
+try {
+  // 手动部署历史标签时，工作区 HEAD 与触发工作流的 GITHUB_SHA 不同。
+  commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).slice(0, 8);
+} catch {
+  // 源码压缩包可能没有 .git。
 }
 const output = process.argv[2] || "public";
-writeFileSync(join(output, "about.json"), JSON.stringify({ version: pkg.version, commit, packages }));
+const info = { version: pkg.version, commit };
+if (output === "public" || output === "build/web") {
+  info.buildTime = new Date().toISOString();
+  info.channel = pkg.version.split("-")[1]?.split(".")[0] || "stable";
+  writeFileSync(join(output, "version.json"), JSON.stringify(info));
+}
+writeFileSync(join(output, "about.json"), JSON.stringify({ ...info, packages }));

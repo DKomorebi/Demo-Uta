@@ -32,6 +32,7 @@ const assets = new Map([
 ]);
 const lyricFontPath = /^\/lyric-fonts\/noto-sans-[a-z0-9-]+-[A-Z0-9]{8}\.woff2$/;
 const hosted = UTA_HOSTED;
+if (hosted) assets.set("/version.json", ["version.json", "application/json; charset=utf-8"]);
 const ticket = crypto.randomBytes(32).toString("hex");
 let opened = false;
 let origin;

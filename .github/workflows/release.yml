@@ -1,0 +1,47 @@
+name: Web Release
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 确认发布提交已合入 main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: ./.github/actions/web
+      - name: 校验标签并提取本版更新
+        run: |
+          node native/version.mjs check "$GITHUB_REF_NAME"
+          node native/changelog.mjs --notes "${GITHUB_REF_NAME#v}" > notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-notes
+          path: notes.md
+          retention-days: 1
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-notes
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Demo-Uta Web $GITHUB_REF_NAME" --notes-file notes.md "${flags[@]}"

@@ -1,0 +1,26 @@
+name: Verify Web
+description: 安装依赖并验证 Web 生产构建
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+    - shell: bash
+      run: npm ci
+    - name: 下载并校验 esbuild（Linux）
+      shell: bash
+      env:
+        ESBUILD_VERSION: 0.25.9
+        ESBUILD_SHA256: 988d31a2b4030c42ee5f4a59db6fe1783ecf54e1f55e86fd178eb793cf0bba07
+      run: |
+        mkdir -p build/tooling/esbuild-linux
+        curl -fsSL --retry 2 -o build/tooling/esbuild-linux.tgz \
+          "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-${ESBUILD_VERSION}.tgz"
+        echo "${ESBUILD_SHA256}  build/tooling/esbuild-linux.tgz" | sha256sum -c -
+        tar -xzf build/tooling/esbuild-linux.tgz -C build/tooling/esbuild-linux
+        echo "UTA_ESBUILD=$PWD/build/tooling/esbuild-linux/package/bin/esbuild" >> "$GITHUB_ENV"
+    - name: 校验版本、测试、类型检查、打包及冒烟测试
+      shell: bash
+      run: npm run verify:web

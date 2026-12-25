@@ -28,7 +28,7 @@ npm run dev
 
 ## 维护「关于」页面
 
-- 在 [changelog.ts](../src/content/changelog.ts) 的 `unreleased` 中记录用户能感受到的变化。发版时将这些条目移入 `releases` 顶部，核对日期和 `package.json` 版本。运行 `npm run changelog` 刷新 [CHANGELOG.md](../CHANGELOG.md)，不要手改生成文件。
+- 在 [changelog.ts](../src/content/changelog.ts) 的 `unreleased` 中记录用户能感受到的变化，运行 `npm run changelog` 刷新 [CHANGELOG.md](../CHANGELOG.md)。[Web 版本管理](versioning.md) 脚本负责升版和归档。
 - 操作入口、手势或练唱行为变化时，更新 [help.ts](../src/content/help.ts) 和对应的演示。涉及账号、存储、平台授权的调整也要核对隐私说明。
 - `npm run dev`、`npm run build` 和轻量打包会生成 `about.json`。它包含构建时的 Git 提交标识、直接运行时依赖和 Tailwind 的许可信息。新增依赖时检查包内的 LICENSE、NOTICE 和 [许可链接](../native/about.mjs)。这份列表不涵盖所有传递依赖。
 
