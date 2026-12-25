@@ -31,17 +31,17 @@ export function SearchSourceMenu({ source, change, detail }: {
         }
       }}>
       <button ref={trigger} type="button" aria-label={`搜索平台：${SOURCE_META[source].label}`} aria-expanded={open}
-        className="source-trigger flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs text-white/80 hover:bg-white/10"
+        className="source-trigger flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-2 text-xs text-content/80 hover:bg-surface/10"
         onClick={() => setOpen(!open)}>
         <SongSourceIcon source={source} className="size-[18px]" />
         {/* {detail && <span className="hidden md:inline">{SOURCE_META[source].label}</span>} */}
         <ChevronDown size={13} />
       </button>
       {open && (
-        <div className="source-options absolute right-0 top-full mt-3 w-max min-w-44 whitespace-nowrap rounded-2xl border border-white/10 bg-[#222630] p-1.5 text-sm surface-shadow">
+        <div className="source-options absolute right-0 top-full mt-3 w-max min-w-44 whitespace-nowrap rounded-2xl border border-line/10 bg-source-menu p-1.5 text-sm surface-shadow">
           {(Object.keys(SOURCE_META) as SearchSource[]).map(value => (
             <button key={value} type="button" aria-pressed={source === value}
-              className="flex w-full items-center gap-2 rounded-[9px] px-3 py-2.5 [@media(pointer:coarse)]:min-h-11 hover:bg-white/10"
+              className="flex w-full items-center gap-2 rounded-[calc(var(--radius-card)-7px)] px-3 py-2.5 [@media(pointer:coarse)]:min-h-11 hover:bg-surface/10"
               onClick={() => { setOpen(false); trigger.current?.focus(); change(value); }}>
               <SongSourceIcon source={value} className="size-[18px]" />
               {SOURCE_META[value].label}

@@ -14,14 +14,14 @@ function coverBackground(image: HTMLImageElement) {
   const height = image.naturalHeight * scale;
   if ("filter" in ctx) ctx.filter = "blur(10px)";
   ctx.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
-  return `linear-gradient(#080b154d, #080b15ad), url(${canvas.toDataURL()}) center / cover #18181b`;
+  return `var(--static-shade), url(${canvas.toDataURL()}) center / cover rgb(var(--canvas-rgb))`;
 }
 
 function softBackground(palette: AlbumPalette) {
   const first = palette.c1.join(",");
   const second = palette.c2.join(",");
   return `radial-gradient(ellipse at 15% 10%, rgba(${first},.24), transparent 75%),
-    radial-gradient(ellipse at 90% 80%, rgba(${second},.18), transparent 75%), #18181b`;
+    radial-gradient(ellipse at 90% 80%, rgba(${second},.18), transparent 75%), rgb(var(--canvas-rgb))`;
 }
 
 interface Props {
@@ -32,13 +32,13 @@ interface Props {
 }
 
 export function StaticBackground({ mode, coverUrl, onPalette, reduceMotion }: Props) {
-  const [paint, setPaint] = useState("#18181b");
-  const [previous, setPrevious] = useState("#18181b");
+  const [paint, setPaint] = useState("rgb(var(--canvas-rgb))");
+  const [previous, setPrevious] = useState("rgb(var(--canvas-rgb))");
 
   useEffect(() => {
     const reset = () => {
       onPalette(DEFAULT_PALETTE);
-      setPaint("#18181b");
+      setPaint("rgb(var(--canvas-rgb))");
     };
     if (!coverUrl) {
       // 切歌时曲目详情可能晚于播放状态到达。

@@ -18,7 +18,7 @@ function PasswordField({ name, label }: { name: string; label: string }) {
     <div className="relative">
       <input name={name} required type={visible ? "text" : "password"} aria-label={label} placeholder={label}
         autoComplete={name === "currentPassword" ? "current-password" : "new-password"}
-        className="w-full rounded-xl bg-white/[.07] py-3 pl-4 pr-12" />
+        className="w-full rounded-xl bg-surface/[.07] py-3 pl-4 pr-12" />
       <button type="button" className="library-icon absolute right-1 top-1/2 -translate-y-1/2"
         aria-label={(visible ? "隐藏" : "显示") + label} onClick={() => setVisible(!visible)}>
         {visible ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -60,7 +60,7 @@ function AccountEditModal({ user, sync, mode, close, showToast }: Omit<Props, "o
   }
 
   return (
-    <dialog ref={ref} aria-labelledby="account-edit-title" className="m-auto w-[calc(100%_-_2rem)] max-w-sm rounded-3xl border border-white/10 bg-[#1b1e28] p-5 text-sm text-white backdrop:bg-black/50"
+    <dialog ref={ref} aria-labelledby="account-edit-title" className="m-auto w-[calc(100%_-_2rem)] max-w-sm rounded-3xl border border-line/10 bg-account p-5 text-sm text-content backdrop:bg-scrim/50"
       onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
       <form onSubmit={submit}>
         <div className="mb-4 flex items-center justify-between">
@@ -71,7 +71,7 @@ function AccountEditModal({ user, sync, mode, close, showToast }: Omit<Props, "o
           {rename ? (
             <input name="username" autoComplete="username" aria-label="用户名" required minLength={2} maxLength={24}
               defaultValue={user.username === user.email ? "" : user.username} placeholder="输入新用户名"
-              className="w-full rounded-xl bg-white/[.07] px-4 py-3" />
+              className="w-full rounded-xl bg-surface/[.07] px-4 py-3" />
           ) : (
             <>
               <input type="hidden" name="username" autoComplete="username" value={user.username} />
@@ -80,13 +80,13 @@ function AccountEditModal({ user, sync, mode, close, showToast }: Omit<Props, "o
               <PasswordField name="confirmPassword" label="确认新密码" />
             </>
           )}
-          <p className="text-xs leading-5 text-white/60">
+          <p className="text-xs leading-5 text-content/60">
             {rename ? "修改后可用新用户名或邮箱登录。" : "新密码至少 6 位。修改后其他设备需重新登录。"}
           </p>
-          {error && <p role="alert" className="text-rose-300">{error}</p>}
+          {error && <p role="alert" className="text-error">{error}</p>}
           <div className="flex justify-end gap-2 pt-3">
-            <button type="button" className="dialog-action bg-white/10" onClick={close}>取消</button>
-            <button className="dialog-action bg-white text-black">{busy ? "保存中…" : "保存"}</button>
+            <button type="button" className="dialog-action bg-surface/10" onClick={close}>取消</button>
+            <button className="dialog-action bg-action text-on-action">{busy ? "保存中…" : "保存"}</button>
           </div>
         </fieldset>
       </form>
@@ -104,20 +104,20 @@ export function AccountSettings({ user, sync, onLogout, showToast }: Props) {
         <Avatar user={user} />
         <h2 className="text-lg font-semibold">账号设置</h2>
       </header>
-      <button className={`${settingRow} hover:bg-white/[.06]`} onClick={() => setEditor("username")}>
-        用户名<span className="truncate text-right text-white/60" title={user.username}>{user.username}</span>
-        <ChevronRight size={16} className="text-white/55" />
+      <button className={`${settingRow} hover:bg-surface/[.06]`} onClick={() => setEditor("username")}>
+        用户名<span className="truncate text-right text-content/60" title={user.username}>{user.username}</span>
+        <ChevronRight size={16} className="text-content/55" />
       </button>
       <div className={settingRow}>
-        邮箱<span className="col-span-2 truncate text-right text-white/60" title={user.email}>{user.email}</span>
+        邮箱<span className="col-span-2 truncate text-right text-content/60" title={user.email}>{user.email}</span>
       </div>
       <div className={settingRow}>
-        注册时间<span className="col-span-2 text-right text-white/60">{new Date(user.createdAt).toLocaleDateString("zh-CN")}</span>
+        注册时间<span className="col-span-2 text-right text-content/60">{new Date(user.createdAt).toLocaleDateString("zh-CN")}</span>
       </div>
-      <button className={`${settingRow} my-6 hover:bg-white/[.06]`} onClick={() => setEditor("password")}>
-        修改密码<ChevronRight className="col-start-3 text-white/55" size={16} />
+      <button className={`${settingRow} my-6 hover:bg-surface/[.06]`} onClick={() => setEditor("password")}>
+        修改密码<ChevronRight className="col-start-3 text-content/55" size={16} />
       </button>
-      <button className="mt-auto flex min-h-11 items-center gap-2 self-start rounded-xl px-2 text-white/60 transition hover:bg-white/[.06] hover:text-rose-300 sm:px-4"
+      <button className="mt-auto flex min-h-11 items-center gap-2 self-start rounded-xl px-2 text-content/60 transition hover:bg-surface/[.06] hover:text-error sm:px-4"
         onClick={onLogout}><LogOut size={16} />退出登录</button>
       {editor && <AccountEditModal user={user} sync={sync} mode={editor} close={() => setEditor(null)} showToast={showToast} />}
     </section>

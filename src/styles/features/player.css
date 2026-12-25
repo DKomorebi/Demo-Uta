@@ -1,0 +1,264 @@
+/* 封面、工具页和播放状态的过渡相互独立，快速操作时不阻塞点击。 */
+[data-player-background="focus"] .player-dock {
+  background: var(--focus-dock-bg);
+}
+
+.player-dock {
+  width: min(var(--dock-width), calc(100vw - 40px));
+  padding: var(--dock-padding);
+  background: var(--dock-bg, var(--album-panel-bg));
+  --dock-open-duration: var(--dock-enter-duration);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 170ms ease, transform 200ms ease, visibility 0s 200ms;
+}
+.player-dock[aria-hidden="false"] {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 220ms ease, transform var(--dock-open-duration) var(--ease-cinema);
+}
+.dock-track img { animation: dock-art 360ms var(--ease-cinema); }
+.dock-body { display: flex; flex-direction: column; }
+.dock-content { animation: dock-in 260ms var(--ease-cinema); }
+.dock-icon { display: grid; animation: dock-icon 230ms var(--ease-cinema); }
+.player-dock :is(button, a, select) {
+  transition: transform 180ms var(--ease-cinema), background-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+.player-dock :is(button:enabled, a):active { transform: scale(.93); }
+.player-dock button:disabled { cursor: default; opacity: .4; }
+.dock-tabs {
+  position: relative;
+  isolation: isolate;
+  --tab-inset: 4px;
+  padding: var(--tab-inset);
+  gap: var(--tab-inset);
+  border-radius: var(--radius-segment);
+}
+.dock-tabs > button,
+.dock-tabs::before {
+  border-radius: calc(var(--radius-segment) - var(--tab-inset));
+}
+.dock-tabs::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--tab-inset) auto var(--tab-inset) var(--tab-inset);
+  width: calc((100% - 4 * var(--tab-inset)) / 3);
+  background: rgb(var(--surface-rgb) / .16);
+  transform: translateX(calc(var(--tab) * (100% + var(--tab-inset))));
+  transition: transform 310ms var(--ease-cinema);
+}
+@keyframes dock-in {
+  from { opacity: 0; transform: translateY(7px); }
+}
+@keyframes dock-icon {
+  from { opacity: .2; transform: rotate(-35deg) scale(.65); }
+}
+@keyframes dock-art {
+  from { opacity: .42; transform: scale(1.055); }
+}
+
+.track-edge {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 34dvh;
+  width: clamp(54px, 8vw, 112px);
+  display: grid;
+  place-items: center;
+  z-index: 20;
+  cursor: default;
+}
+.track-edge:first-child { left: 0; --slide: -10px; }
+.track-edge:last-child { right: 0; --slide: 10px; }
+.track-edge button {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 4.2vw, 56px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  appearance: none;
+  border: 0;
+  background: rgb(var(--surface-rgb) / .14);
+  color: rgb(var(--content-rgb));
+  opacity: 0;
+  transform: translateX(var(--slide)) scale(.92);
+  transition: opacity 340ms ease, transform 300ms var(--ease-cinema), background 200ms ease;
+}
+.track-navigation[data-visible="true"] button,
+.track-edge button:focus-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) {
+  .track-edge:hover button { opacity: 1; transform: none; }
+  .track-edge button:hover { background: rgb(var(--surface-rgb) / .27); transform: scale(1.07); }
+}
+.track-edge button:active { transform: scale(.93); }
+@media (prefers-reduced-motion: reduce) {
+  .player-dock, .track-edge button, .dock-tabs::before { transition: none; }
+}
+
+@media (hover: none) {
+  /* 隐藏时第一次轻触边缘只唤醒按钮，避免误切歌。 */
+  .track-navigation[data-visible="false"] button { pointer-events: none; }
+}
+
+@media (max-height: 660px) {
+  .player-dock { padding: 12px; gap: 6px; }
+  .dock-controls { gap: 6px; }
+  .dock-actions { margin-bottom: 4px; }
+}
+
+.dock-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 44px;
+  border-radius: var(--radius-segment);
+  color: rgb(var(--content-rgb) / .78);
+}
+.dock-adjustments .dock-action { border-radius: calc(var(--radius-segment) - 4px); }
+.ab-loop > span {
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+.dock-action[aria-disabled="true"] { opacity: .4; }
+@media (hover: hover) {
+  .dock-action:is(button:enabled, a):hover {
+    background-color: rgb(var(--surface-rgb) / .08);
+    color: rgb(var(--content-rgb));
+  }
+}
+.dock-controls .dock-action:is([aria-pressed="true"], [data-active="true"]) {
+  color: var(--accent-lit);
+  background-color: color-mix(in srgb, var(--accent-lit) 10%, transparent);
+}
+.player-dock .dock-action:focus-visible {
+  outline: 2px solid var(--accent-lit);
+  outline-offset: -2px;
+}
+
+/* 固定触控区域，只让内部轨道形变，拖动时不会改变音量的坐标映射。 */
+.dock-volume {
+  display: flex;
+  align-items: center;
+  column-gap: 10px;
+  padding: 0 12px 0 4px;
+  border-radius: calc(var(--radius-segment) - 4px);
+  color: rgb(var(--content-rgb) / .78);
+  transition: background-color 240ms ease, color 180ms ease;
+}
+.dock-volume:has(input[data-dragging]), .dock-volume:focus-within {
+  background: rgb(var(--surface-rgb) / .05);
+  color: rgb(var(--content-rgb));
+}
+.volume-range {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  height: 44px;
+}
+.volume-range input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+  touch-action: none;
+  appearance: none;
+}
+.volume-range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 100%;
+}
+.volume-range input::-moz-range-thumb { width: 1px; border: 0; }
+.volume-track {
+  position: relative;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(var(--surface-rgb) / .2);
+  transition: height 420ms cubic-bezier(.22,1.65,.38,1),
+              transform 420ms cubic-bezier(.2,1.55,.35,1);
+}
+.volume-fill {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--surface-rgb));
+  transform-origin: left;
+  transition: transform 190ms cubic-bezier(.22,1,.36,1);
+}
+.volume-range input:focus-visible + .volume-track {
+  outline: 2px solid rgb(var(--content-rgb));
+  outline-offset: 4px;
+  height: 10px;
+}
+@media (hover: hover) {
+  .volume-range input:hover + .volume-track { height: 9px; }
+}
+.volume-range input[data-dragging] + .volume-track {
+  height: 16px;
+  transform: translateX(var(--pull, 0px)) scaleX(var(--stretch, 1));
+  transition: height 170ms cubic-bezier(.22,1,.36,1), transform 45ms linear;
+}
+.volume-range input[data-dragging] + .volume-track .volume-fill { transition: none; }
+.volume-value {
+  width: 48px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transition: transform 320ms cubic-bezier(.22,1.6,.4,1);
+}
+.dock-volume:has(input[data-dragging]) .volume-value { transform: scale(1.08); }
+@media (prefers-reduced-motion: reduce) {
+  .dock-volume *, .dock-volume { transition: none !important; }
+  .volume-range input[data-dragging] + .volume-track,
+  .dock-volume:has(input[data-dragging]) .volume-value { transform: none; }
+}
+
+.player-top-ui {
+  transition: opacity 340ms ease, transform 300ms var(--ease-cinema);
+}
+.player-top-ui.is-ui-hidden {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+.player-top-toggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.player-top-toggle:focus-visible {
+  outline: 2px solid rgb(var(--content-rgb) / .6);
+  outline-offset: 2px;
+  border-radius: var(--radius-card);
+}
+/* 为独立定位的账号按钮保留原来的 40px 点击区和 12px 间距。 */
+.player-top-bar {
+  padding-right: 52px;
+}
+.slider-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transition: background-color 100ms;
+}
+.search-command-shell input::-webkit-search-cancel-button { appearance: none; }
+@media (prefers-reduced-motion: reduce) {
+  .player-top-ui { transition: none; }
+}

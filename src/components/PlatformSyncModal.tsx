@@ -190,41 +190,41 @@ export function PlatformSyncModal({
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[95] flex items-center justify-center p-4 pointer-events-none"
+      className="fixed inset-0 z-sync flex items-center justify-center p-4 pointer-events-none"
       aria-hidden={!open}
     >
       <div
         ref={backdropRef}
         onClick={onClose}
-        className="absolute inset-0 bg-black/55 opacity-0 backdrop-blur-[8px]"
+        className="absolute inset-0 bg-scrim/55 opacity-0 backdrop-blur-[8px]"
       />
       <div
         ref={cardRef}
-        className="thin-glass relative z-10 flex max-h-[86vh] w-full max-w-[440px] flex-col gap-4 overflow-y-auto rounded-[28px] p-4 sm:p-6 opacity-0 subtle-scroll"
+        className="thin-glass relative z-10 flex max-h-[86vh] w-full max-w-[440px] flex-col gap-4 overflow-y-auto rounded-modal p-4 sm:p-6 opacity-0 subtle-scroll"
       >
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-white">音源与账号同步</h3>
+          <h3 className="text-base font-bold text-content">音源与账号同步</h3>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="关闭音源同步"
-            className="rounded-full p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white"
+            className="rounded-full p-1.5 text-content/55 transition hover:bg-surface/10 hover:text-content"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {toast && (
-          <div role="status" className="rounded-xl bg-white/12 px-3 py-1.5 text-xs text-white/95">{toast}</div>
+          <div role="status" className="rounded-xl bg-surface/12 px-3 py-1.5 text-xs text-content/95">{toast}</div>
         )}
 
         {/* 账号状态 */}
         <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-line/10 bg-surface/[0.04] px-4 py-3">
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-white">网易云音乐</div>
-              <div className="mt-1 truncate text-xs text-white/50">{neteaseBound ? neteaseBound.nickname : "未登录"}</div>
+              <div className="text-sm font-semibold text-content">网易云音乐</div>
+              <div className="mt-1 truncate text-xs text-content/50">{neteaseBound ? neteaseBound.nickname : "未登录"}</div>
             </div>
             {neteaseBound && (
               <div className="flex shrink-0 items-center gap-2">
@@ -234,7 +234,7 @@ export function PlatformSyncModal({
                   aria-label="同步网易云音乐歌单"
                   aria-busy={syncingPlatform === "netease" && restoringId === null}
                   onClick={() => handleSyncPlaylists("netease")}
-                  className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 [@media(pointer:coarse)]:min-h-10 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
+                  className="flex items-center gap-1 rounded-pill bg-surface/15 px-3 py-1.5 [@media(pointer:coarse)]:min-h-10 text-xs font-medium text-content transition hover:bg-surface/25 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3 w-3 ${syncingPlatform === "netease" && restoringId === null ? "animate-spin" : ""}`} />
                   <span>{syncingPlatform === "netease" && restoringId === null ? "同步中…" : "同步歌单"}</span>
@@ -243,7 +243,7 @@ export function PlatformSyncModal({
                   type="button"
                   disabled={!userId || syncingPlatform !== null}
                   onClick={event => userId && setConfirmation({ account: neteaseBound, userId, trigger: event.currentTarget })}
-                  className="p-1.5 text-white/45 hover:text-rose-300"
+                  className="p-1.5 text-content/45 hover:text-error"
                   title="解绑"
                   aria-label="解绑网易云音乐"
                 >
@@ -253,10 +253,10 @@ export function PlatformSyncModal({
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-line/10 bg-surface/[0.04] px-4 py-3">
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-white">QQ 音乐</div>
-              <div className="mt-1 truncate text-xs text-white/50">{qqBound ? qqBound.nickname : "未登录"}</div>
+              <div className="text-sm font-semibold text-content">QQ 音乐</div>
+              <div className="mt-1 truncate text-xs text-content/50">{qqBound ? qqBound.nickname : "未登录"}</div>
             </div>
             {qqBound && (
               <div className="flex shrink-0 items-center gap-2">
@@ -266,7 +266,7 @@ export function PlatformSyncModal({
                   aria-label="同步 QQ 音乐歌单"
                   aria-busy={syncingPlatform === "qq" && restoringId === null}
                   onClick={() => handleSyncPlaylists("qq")}
-                  className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 [@media(pointer:coarse)]:min-h-10 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50"
+                  className="flex items-center gap-1 rounded-pill bg-surface/15 px-3 py-1.5 [@media(pointer:coarse)]:min-h-10 text-xs font-medium text-content transition hover:bg-surface/25 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3 w-3 ${syncingPlatform === "qq" && restoringId === null ? "animate-spin" : ""}`} />
                   <span>{syncingPlatform === "qq" && restoringId === null ? "同步中…" : "同步歌单"}</span>
@@ -275,7 +275,7 @@ export function PlatformSyncModal({
                   type="button"
                   disabled={!userId || syncingPlatform !== null}
                   onClick={event => userId && setConfirmation({ account: qqBound, userId, trigger: event.currentTarget })}
-                  className="p-1.5 text-white/45 hover:text-rose-300"
+                  className="p-1.5 text-content/45 hover:text-error"
                   title="解绑"
                   aria-label="解绑 QQ 音乐"
                 >
@@ -287,19 +287,19 @@ export function PlatformSyncModal({
         </div>
 
         {availableSkippedPlaylists.length > 0 && (
-          <details className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm">
+          <details className="rounded-2xl border border-line/10 bg-surface/[0.04] px-4 py-3 text-sm">
             <summary className="cursor-pointer">已跳过的歌单</summary>
             {availableSkippedPlaylists.map(playlist => (
               <div key={playlist.id} className="mt-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="truncate">{playlist.name}</div>
-                  <div className="text-xs text-white/60">{playlist.platform === "qq" ? "QQ 音乐" : "网易云音乐"}</div>
+                  <div className="text-xs text-content/60">{playlist.platform === "qq" ? "QQ 音乐" : "网易云音乐"}</div>
                 </div>
                 <button type="button" disabled={syncingPlatform !== null}
                   aria-busy={restoringId === playlist.id}
                   aria-label={`重新导入「${playlist.name}」`}
                   onClick={() => handleSyncPlaylists(playlist.platform === "qq" ? "qq" : "netease", playlist.id)}
-                  className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-50 [@media(pointer:coarse)]:min-h-10">
+                  className="shrink-0 rounded-pill bg-surface/15 px-3 py-1.5 text-xs font-medium text-content transition hover:bg-surface/25 disabled:opacity-50 [@media(pointer:coarse)]:min-h-10">
                   {restoringId === playlist.id ? "导入中…" : "重新导入"}
                 </button>
               </div>
@@ -308,14 +308,14 @@ export function PlatformSyncModal({
         )}
 
         {/* 扫码登录 */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex flex-col gap-3 rounded-2xl border border-line/10 bg-surface/[0.03] p-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex gap-1 rounded-full bg-white/[0.06] p-0.5 text-xs">
+            <div className="flex gap-1 rounded-full bg-surface/[0.06] p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setActivePlatform("netease")}
-                className={`rounded-full px-3 py-1 font-medium transition ${
-                  activePlatform === "netease" ? "bg-white text-[#0b101d]" : "text-white/65 hover:text-white"
+                className={`rounded-pill px-3 py-1 font-medium transition ${
+                  activePlatform === "netease" ? "bg-action text-on-sync" : "text-content/65 hover:text-content"
                 }`}
               >
                 网易云
@@ -323,8 +323,8 @@ export function PlatformSyncModal({
               <button
                 type="button"
                 onClick={() => setActivePlatform("qq")}
-                className={`rounded-full px-3 py-1 font-medium transition ${
-                  activePlatform === "qq" ? "bg-white text-[#0b101d]" : "text-white/65 hover:text-white"
+                className={`rounded-pill px-3 py-1 font-medium transition ${
+                  activePlatform === "qq" ? "bg-action text-on-sync" : "text-content/65 hover:text-content"
                 }`}
               >
                 QQ 音乐
@@ -336,8 +336,8 @@ export function PlatformSyncModal({
                 <button
                   type="button"
                   onClick={() => setNeteaseLoginTab("qr")}
-                  className={`flex items-center gap-1 rounded-full px-2 py-1 transition ${
-                    neteaseLoginTab === "qr" ? "bg-white/18 text-white" : "text-white/50 hover:text-white"
+                  className={`flex items-center gap-1 rounded-pill px-2 py-1 transition ${
+                    neteaseLoginTab === "qr" ? "bg-surface/18 text-content" : "text-content/50 hover:text-content"
                   }`}
                 >
                   <QrCode className="h-3 w-3" />
@@ -346,8 +346,8 @@ export function PlatformSyncModal({
                 <button
                   type="button"
                   onClick={() => setNeteaseLoginTab("account")}
-                  className={`flex items-center gap-1 rounded-full px-2 py-1 transition ${
-                    neteaseLoginTab === "account" ? "bg-white/18 text-white" : "text-white/50 hover:text-white"
+                  className={`flex items-center gap-1 rounded-pill px-2 py-1 transition ${
+                    neteaseLoginTab === "account" ? "bg-surface/18 text-content" : "text-content/50 hover:text-content"
                   }`}
                 >
                   <KeyRound className="h-3 w-3" />
@@ -365,7 +365,7 @@ export function PlatformSyncModal({
                 value={neteasePhone}
                 onChange={(e) => setNeteasePhone(e.target.value)}
                 placeholder="手机号"
-                className="w-full rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/38 outline-none focus:border-white/35"
+                className="w-full rounded-xl border border-line/12 bg-surface/[0.06] px-3 py-2 text-xs text-content placeholder:text-content/38 outline-none focus:border-line/35"
               />
               <input
                 type="password"
@@ -373,12 +373,12 @@ export function PlatformSyncModal({
                 value={neteasePass}
                 onChange={(e) => setNeteasePass(e.target.value)}
                 placeholder="密码"
-                className="w-full rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/38 outline-none focus:border-white/35"
+                className="w-full rounded-xl border border-line/12 bg-surface/[0.06] px-3 py-2 text-xs text-content placeholder:text-content/38 outline-none focus:border-line/35"
               />
               <button
                 type="submit"
                 disabled={neteaseAuthBusy}
-                className="w-full rounded-full bg-white/90 py-2 text-xs font-bold text-[#0b101d] transition hover:bg-white disabled:opacity-50"
+                className="w-full rounded-pill bg-action/90 py-2 text-xs font-bold text-on-sync transition hover:bg-action disabled:opacity-50"
               >
                 {neteaseAuthBusy ? "登录中..." : "登录"}
               </button>
@@ -393,23 +393,23 @@ export function PlatformSyncModal({
         </div>
 
         {/* 手动输入 Cookie */}
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02]">
+        <div className="rounded-2xl border border-line/10 bg-surface/[0.02]">
           <button
             type="button"
             onClick={() => setShowManualCookie((v) => !v)}
-            className="flex w-full items-center justify-between px-4 py-3 text-xs text-white/55 transition hover:text-white"
+            className="flex w-full items-center justify-between px-4 py-3 text-xs text-content/55 transition hover:text-content"
           >
             <span>手动填入 Cookie</span>
             <ChevronDown className={`h-4 w-4 transition-transform ${showManualCookie ? "rotate-180" : ""}`} />
           </button>
           {showManualCookie && (
-            <form onSubmit={handleBindPlatform} className="flex flex-col gap-2 border-t border-white/10 p-4">
+            <form onSubmit={handleBindPlatform} className="flex flex-col gap-2 border-t border-line/10 p-4">
               <div className="flex gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setSelectedPlatform("qq")}
-                  className={`rounded-full px-3 py-1 font-medium transition ${
-                    selectedPlatform === "qq" ? "bg-white text-[#0b101d]" : "bg-white/10 text-white/70"
+                  className={`rounded-pill px-3 py-1 font-medium transition ${
+                    selectedPlatform === "qq" ? "bg-action text-on-sync" : "bg-surface/10 text-content/70"
                   }`}
                 >
                   QQ 音乐
@@ -417,8 +417,8 @@ export function PlatformSyncModal({
                 <button
                   type="button"
                   onClick={() => setSelectedPlatform("netease")}
-                  className={`rounded-full px-3 py-1 font-medium transition ${
-                    selectedPlatform === "netease" ? "bg-white text-[#0b101d]" : "bg-white/10 text-white/70"
+                  className={`rounded-pill px-3 py-1 font-medium transition ${
+                    selectedPlatform === "netease" ? "bg-action text-on-sync" : "bg-surface/10 text-content/70"
                   }`}
                 >
                   网易云
@@ -429,12 +429,12 @@ export function PlatformSyncModal({
                 value={cookieInput}
                 onChange={(e) => setCookieInput(e.target.value)}
                 placeholder={selectedPlatform === "netease" ? "MUSIC_U=..." : "uin=...; qqmusic_key=..."}
-                className="w-full resize-none rounded-xl border border-white/12 bg-white/[0.06] p-2.5 text-xs text-white placeholder:text-white/35 outline-none focus:border-white/35"
+                className="w-full resize-none rounded-xl border border-line/12 bg-surface/[0.06] p-2.5 text-xs text-content placeholder:text-content/35 outline-none focus:border-line/35"
               />
               <button
                 type="submit"
                 disabled={platformBusy}
-                className="w-full rounded-full bg-white/90 py-2 text-xs font-bold text-[#0b101d] transition hover:bg-white disabled:opacity-50"
+                className="w-full rounded-pill bg-action/90 py-2 text-xs font-bold text-on-sync transition hover:bg-action disabled:opacity-50"
               >
                 {platformBusy ? "保存中..." : "保存"}
               </button>
@@ -442,7 +442,7 @@ export function PlatformSyncModal({
           )}
         </div>
 
-        <p className="px-1 text-[11px] text-white/40">
+        <p className="px-1 text-[11px] text-content/40">
           绑定后，平台登录凭据将保存在云端，供此账号的设备使用。每次最多导入 8 个歌单，按平台可见范围获取全部歌曲。
         </p>
       </div>

@@ -1,0 +1,155 @@
+/* 淡化歌词视口上下边缘。 */
+.lyric-loading {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  color: rgb(var(--content-rgb));
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.lyric-loading[aria-hidden="false"] {
+  opacity: 1;
+  transition: opacity 250ms ease-out 300ms;
+}
+
+[data-player-background="focus"] .lyric-loading {
+  color: var(--accent-lit);
+}
+
+.lyric-loading i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lyric-loading i {
+    animation: lyric-breathe 1.5s ease-in-out infinite paused;
+  }
+  .lyric-loading[aria-hidden="false"] i { animation-play-state: running; }
+  .lyric-loading i:nth-of-type(2) { animation-delay: .25s; }
+  .lyric-loading i:nth-of-type(3) { animation-delay: .5s; }
+}
+
+@keyframes lyric-breathe {
+  0%, 100% { opacity: .22; }
+  50% { opacity: .78; }
+}
+
+.lyrics-reel-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+}
+
+/* 逐字高亮 */
+.kara-unit {
+  display: inline-block;
+  vertical-align: bottom;
+  transition: transform 180ms var(--ease-cinema), filter 180ms var(--ease-cinema);
+}
+
+/* 英文单词内部不换行。 */
+.kara-unit.is-latin {
+  white-space: nowrap;
+}
+
+.kara-space {
+  display: inline-block;
+  width: 0.34em;
+  vertical-align: bottom;
+}
+
+.reel-line.is-active .kara-unit.is-singing {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 18px var(--accent-glow));
+}
+
+[data-player-background="focus"] .lyric-text,
+[data-player-background="focus"] .reel-line.is-active .kara-unit.is-singing {
+  filter: none;
+}
+
+.kara-unit ruby {
+  ruby-align: center;
+  ruby-position: over;
+  margin: 0 0.055em;
+}
+
+.kara-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--accent-lit) 0%,
+    var(--accent-lit) var(--fill, 0%),
+    rgb(var(--content-rgb) / 0.94) var(--fill, 0%),
+    rgb(var(--content-rgb) / 0.94) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.kara-unit rt {
+  font-size: var(--ruby-size);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.22;
+  padding-bottom: 0.12em;
+  background-image: linear-gradient(
+    90deg,
+    var(--accent-lit) 0%,
+    var(--accent-lit) var(--fill, 0%),
+    rgb(var(--content-rgb) / 0.70) var(--fill, 0%),
+    rgb(var(--content-rgb) / 0.70) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* 只有当前句展开译文。 */
+.reel-trans {
+  margin-top: 8px;
+  font-size: var(--translation-size);
+  font-weight: 500;
+  color: rgb(var(--content-rgb) / 0.88);
+  letter-spacing: 0.05em;
+  line-height: 1.45;
+  max-width: 64ch;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+.reel-line:not(.is-active) .reel-trans {
+  opacity: 0;
+  max-height: 0;
+  margin-top: 0;
+}
+
+.reel-line.is-active .reel-trans {
+  opacity: 1;
+  max-height: 4.5em;
+}
+
+/* 先占好翻译的高度，只延后文字入场，退场跟随整行。 */
+@keyframes lyric-translation-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reel-line.is-active .reel-trans {
+    animation: lyric-translation-in var(--translation-duration) var(--ease-cinema) var(--translation-delay) backwards;
+  }
+}

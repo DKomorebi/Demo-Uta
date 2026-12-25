@@ -1,0 +1,93 @@
+/* 支持 Tailwind 透明度修饰符的颜色使用空格分隔的 RGB 通道。 */
+:root {
+  --page-bg: #121724;
+  --canvas-rgb: 24 24 27;
+  /* 文字与图标使用 content，半透明填充使用 surface，边框使用 line。透明度由 text-content/70 等类指定。 */
+  --content-rgb: 255 255 255;
+  --surface-rgb: 255 255 255;
+  --line-rgb: 255 255 255;
+  --scrim-rgb: 0 0 0;
+  /* 主按钮底色。更换时一起检查下方 --on-* 前景色，确保文字和图标仍清晰。 */
+  --action-rgb: 255 255 255;
+  --on-action: #000;
+  --on-play: #020617;
+  --on-import: #0f172a;
+  --on-catalog: #0c101a;
+  --on-sync: #0b101d;
+
+  --dialog-account: #1b1e28;
+  --dialog-confirm: #171d2a;
+  --dialog-picker-rgb: 23 27 37;
+  --menu-bg: #262832;
+  --source-menu-bg: #222630;
+  --toast-rgb: 33 37 49;
+  /* 音乐库原生控件的配色方案。下面三项分别对应默认、柔和与专注模式的面板背景。 */
+  --library-scheme: dark;
+  --library-bg: rgb(16 20 29 / 80%);
+  --library-soft-bg: rgb(28 29 35 / 76%);
+  --library-focus-bg: #19191c;
+  /* 毛玻璃底色决定透出多少背景，filter 控制模糊与饱和度。关闭模糊可将对应 filter 设为 none。 */
+  --glass-bg: rgb(20 26 38 / 50%);
+  --glass-filter: blur(40px) saturate(180%);
+  --library-filter: blur(36px) saturate(115%);
+  --library-soft-filter: blur(44px) saturate(75%);
+  --search-filter: blur(36px) saturate(165%);
+  --search-bg: rgb(var(--surface-rgb) / 8.5%);
+  --search-open-bg: rgb(var(--surface-rgb) / 12.5%);
+  --search-dim-bg: rgb(var(--surface-rgb) / 5.5%);
+  /* 这里的 focus 指专注背景模式。open 表示搜索框展开，dim 表示播放时弱化。 */
+  --search-focus-bg: #2b2b30;
+  --search-focus-open-bg: #333338;
+  --search-focus-dim-bg: #232326;
+  --search-overlay: #08091066;
+  --phone-search-bg: linear-gradient(155deg, #182234f7, #0d111dfc 74%);
+  --phone-controls-shade: #080b184a;
+  --phone-play-text: #121528;
+
+  --success-rgb: 110 231 183;
+  --warning: #fde68a;
+  --error: #fda4af;
+  --error-soft: #fecdd3;
+  --danger: #be123c;
+  --danger-hover: #e11d48;
+  --favorite: #ff8799;
+
+  /* 三层投影从近到远排列。最后两位十六进制数控制不透明度，减小末层可淡化远处阴影。 */
+  --surface-shadow:
+    0 1px 2px #00000014,
+    0 4px 8px #00000014,
+    0 16px 32px #0000001a;
+
+  /* 主题可直接覆盖 --accent-rgb 以固定强调色，专注模式单独取色。 */
+  /* 未取得专辑配色时的回退色。--album-accent-rgb 由播放器在切歌时写入。 */
+  --theme-accent-rgb: 255 217 138;
+  --accent-rgb: var(--album-accent-rgb, var(--theme-accent-rgb));
+  --focus-accent-rgb: 255 217 138;
+  --accent-lit: rgb(var(--accent-rgb));
+  --accent-soft: rgb(var(--accent-rgb) / 24%);
+  --accent-glow: rgb(var(--accent-rgb) / 52%);
+
+  /* 专注模式的面板底色。其他模式默认跟随专辑渐变，新增 --dock-bg 可固定其背景。 */
+  --focus-dock-bg: #252528;
+  /* 长按进度从 start 过渡到 end，进入调节后使用 volume。请使用 GSAP 可解析的具体颜色值。 */
+  --ring-start: #ff5a5f;
+  --ring-end: #4ade80;
+  --ring-volume: #7fd7ff;
+  --ring-track: rgb(var(--line-rgb) / 18%);
+  --slider-mark-active: rgb(var(--scrim-rgb) / 19%);
+  --slider-mark: rgb(var(--surface-rgb) / 24%);
+  --progress-start: rgb(var(--content-rgb) / 78%);
+  --progress-label-rgb: 10 14 22;
+  --lyric-shadow: 0 8px 28px rgb(0 0 0 / 44%);
+  --cover-sheen: rgb(255 226 170 / 18%);
+  --fluid-base: #0a0d16;
+  --static-shade: linear-gradient(#080b154d, #080b15ad);
+  /* 首页底色与遮罩分别由 hero-base 和 hero-shade 控制，播放页沉浸背景遮罩使用 fluid-shade。 */
+  --hero-base: linear-gradient(155deg, #1b2438 0%, #161d2f 48%, #121726 100%);
+  --hero-shade:
+    radial-gradient(ellipse 80% 62% at 50% 20%, rgba(28, 38, 62, 0.14) 0%, rgba(16, 22, 36, 0.54) 64%, rgba(13, 18, 30, 0.82) 100%),
+    linear-gradient(to bottom, rgba(20, 26, 42, 0.14) 0%, rgba(16, 21, 35, 0.50) 56%, rgba(13, 17, 28, 0.84) 94%);
+  --fluid-shade:
+    radial-gradient(ellipse 88% 76% at 50% 48%, rgba(6, 8, 13, 0.42) 0%, rgba(5, 6, 11, 0.32) 38%, rgba(5, 6, 11, 0.56) 72%, rgba(3, 4, 7, 0.85) 100%),
+    linear-gradient(to bottom, rgba(4, 5, 9, 0.42) 0%, transparent 22%, transparent 78%, rgba(3, 4, 8, 0.72) 100%);
+}

@@ -1,0 +1,58 @@
+/* 尺寸与层级保持在同一入口。局部布局仍使用 Tailwind 的间距刻度。 */
+:root {
+  /* 前四档分别映射到 rounded-lg、rounded-xl、rounded-2xl、rounded-3xl。改动会影响多个页面。 */
+  --radius-sm: 8px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-dialog: 24px;
+  --radius-panel: 26px;
+  --radius-modal: 28px;
+  --radius-catalog: 30px;
+  --radius-segment: 14px;
+  --radius-pill: 9999px;
+  /* 弹窗和详情操作按钮的最小高度。触控设备使用 --touch-height，实际高度还受行高和内边距影响。 */
+  --button-height: 32px;
+  --button-padding-x: 16px;
+  --button-padding-y: 8px;
+  --touch-height: 44px;
+
+  --home-cover-radius: 18px;
+  /* 收起宽度和展开上限。修改收起宽度时也要检查 SongSearch.tsx 中图标与提示文字的居中位置。 */
+  --search-width: 210px;
+  --search-max-width: 640px;
+  /* 桌面控制面板宽度受视口限制。手机底部抽屉另见 mobile.css。 */
+  --dock-width: 324px;
+  --dock-padding: 16px;
+  --dock-cover-size: 68px;
+  /* 行间距与字号的 -small 版本用于窄屏。相邻句缩放和滚动锚点见 config/layout.ts。 */
+  --lyric-gap: 1rem;
+  --lyric-gap-small: 0.75rem;
+  /* clamp 的三个值依次为最小字号、随视口宽度变化的字号和最大字号。 */
+  --lyric-size: clamp(2.2rem, 4.6vw, 4.1rem);
+  --lyric-size-small: clamp(1.7rem, 7.2vw, 2.55rem);
+  /* 译文跟随当前句入场的等待时间。调大可让原文更早于译文出现。 */
+  --translation-delay: 180ms;
+  --translation-duration: 300ms;
+  --translation-size: clamp(1.24rem, 1.78vw, 1.62rem);
+  /* 日语注音字号相对原文字号计算，0.33em 约为原文的三分之一。 */
+  --ruby-size: 0.33em;
+
+  /* 层级只在同一堆叠上下文内比较。通过 showModal() 打开的原生弹窗由浏览器顶层管理。 */
+  --z-lyrics: 3;
+  --z-wallpaper: 5;
+  --z-progress: 35;
+  --z-dock: 45;
+  --z-intro: 60;
+  --z-volume: 65;
+  --z-feedback: 70;
+  --z-catalog: 75;
+  --z-auth: 90;
+  --z-sync: 95;
+  --z-toast: 95;
+
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 仅控制搜索框自身的展开与收起。进入详情页的移动时间见 config/motion.ts。 */
+  --search-expand-duration: 600ms;
+  --search-collapse-duration: 480ms;
+  --dock-enter-duration: 280ms;
+}

@@ -1,0 +1,273 @@
+/* 手机单手操作：底栏常驻，播放设置与队列共用底部抽屉。 */
+@media (max-width: 767px), (pointer:coarse) and (max-width:960px) and (max-height:500px) {
+  :root { --phone-bottom: calc(78px + env(safe-area-inset-bottom)); }
+  [aria-label="选歌首页"] {
+    padding: calc(22px + env(safe-area-inset-top)) 20px calc(var(--phone-bottom) + 60px);
+    justify-content: flex-start;
+    gap: 20px;
+  }
+  .account-action { top: calc(16px + env(safe-area-inset-top)); right: 16px; }
+  .phone-title { align-self: flex-start; font-size: 24px; font-weight: 700; letter-spacing: -.04em; }
+  .search-command-shell { width: 100%; height: 48px; padding-left: 24px; }
+  .search-command-shell.is-dimmed { --search-opacity: 1; }
+  .search-results { height: max(140px, calc(100dvh - 235px - env(safe-area-inset-bottom))); }
+  [aria-label="选歌首页"][data-search-open="true"] .phone-picks { visibility: hidden; }
+  .phone-picks { width:100%; min-height: 0; flex: 1; }
+  .hero-picks-title { padding-left: 0; margin-bottom: 10px; }
+  .hero-rail { display: flex; flex: 1; min-height: 0; }
+  .hero-rail-viewport {
+    display: block;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y pinch-zoom;
+    mask-image: linear-gradient(black 96%, transparent);
+    -webkit-mask-image: linear-gradient(black 96%, transparent);
+  }
+  .hero-rail-viewport.is-overflowing {
+    mask-image: linear-gradient(black 96%, transparent);
+    -webkit-mask-image: linear-gradient(black 96%, transparent);
+    mask-size: auto;
+    -webkit-mask-size: auto;
+    mask-position: 0 0;
+    -webkit-mask-position: 0 0;
+    mask-repeat: repeat;
+    -webkit-mask-repeat: repeat;
+    mask-clip: border-box;
+    -webkit-mask-clip: border-box;
+  }
+  .hero-rail-track {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+    margin: 0;
+    padding: 0 0 16px;
+    transform: none !important;
+    will-change: auto;
+  }
+  .hero-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 6px 10px 6px 6px;
+    border-radius: var(--radius-card);
+    text-align: left;
+  }
+  .hero-card-art {
+    width: 54px;
+    height: 54px;
+    flex: 0 0 54px;
+    aspect-ratio: auto;
+    border-radius: var(--radius-control);
+    transform: none !important;
+    filter: none !important;
+    box-shadow: none !important;
+    transition: none;
+  }
+  .hero-card.is-focused .hero-card-art { box-shadow: none !important; }
+  .hero-card-sheen { display: none; }
+  .hero-card:focus-visible .hero-card-art { outline-offset: 2px; }
+  .hero-card-meta { flex: 1; height: auto; min-height: 32px; gap: 2px; text-align: left; }
+  .hero-card.is-focused .hero-card-meta { width: 100%; }
+  .hero-card-name { font-size: 15px; line-height: 1.35; }
+  .hero-card-artist { font-size: 12px; line-height: 1.35; color: rgb(var(--content-rgb) / .55); }
+  .hero-card.is-focused .hero-card-artist { color: rgb(var(--content-rgb) / .55); }
+  .hero-card:not(.is-focused) .hero-card-name,
+  .hero-card:not(.is-focused) .hero-card-artist { opacity: 1; transform: none; }
+  .hero-card:active, .hero-card:has(.eq-indicator) { background: rgb(var(--surface-rgb) / 0.0784); }
+  .hero-card .eq-indicator { transform: scale(.72); transform-origin: bottom right; bottom: 3px; right: 3px; }
+  .hero-skeleton {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 6px 10px 6px 6px;
+  }
+  .hero-skeleton-art { width: 54px; height: 54px; flex: 0 0 54px; aspect-ratio: auto; border-radius: var(--radius-control); }
+  .hero-skeleton-meta { flex: 1; align-items: flex-start; gap: 9px; height: auto; }
+  .hero-skeleton-line:first-child { width: 46%; }
+  .hero-skeleton-line:last-child { width: 32%; }
+  .hero-rail-empty { min-height: 160px; }
+  [aria-label="沉浸播放舞台"] {
+    padding: calc(18px + env(safe-area-inset-top)) 14px calc(var(--phone-bottom) + 48px);
+  }
+  [aria-label="沉浸播放舞台"] header { max-width: 100%; }
+  .track-edge { display: none; }
+  .lyrics-reel-mask { padding: 0; }
+  .reel-line > div:first-child { font-size: clamp(23px, 6.6vw, 32px); overflow-wrap: anywhere; }
+  /* 前后句按 72% 缩放，按缩放后的可用宽度换行，减少短屏上的额外换行。 */
+  .reel-line.is-neighbor > .lyric-text:first-child { width: calc(100% / 0.72); }
+  .reel-trans { font-size: clamp(16px, 4.5vw, 19px); }
+  .progress-footer { bottom: var(--phone-bottom); padding: 0 22px 3px; gap: 3px; font-size: 12px; }
+  .dock-root { inset: auto 0 0; }
+  .phone-controls {
+    padding: 6px 6vw calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--phone-controls-shade));
+    touch-action: none;
+  }
+  .phone-controls button { display: grid; place-items: center; width: 46px; height: 50px; color: rgb(var(--content-rgb) / 0.8549); }
+  .phone-controls button:active { transform: scale(.9); }
+  .phone-controls button[aria-pressed="true"] { color: var(--accent-lit); }
+  .phone-controls .phone-play { border-radius: 50%; width: 56px; height: 56px; background: rgb(var(--action-rgb)); color: var(--phone-play-text); }
+  .phone-play:disabled { opacity: .5; }
+  .dock-root .player-dock {
+    --dock-open-duration: 320ms;
+    width: 100%; position: relative; max-height: calc(94dvh - var(--phone-bottom));
+    padding: 0 20px 20px; gap: 10px; margin: 0;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0; box-shadow: none;
+  }
+  .player-dock[aria-hidden="true"] { transform: translateY(100%); }
+  .dock-controls button:not(.dock-volume button) { min-height: 44px; min-width: 44px; }
+  .player-dock .dock-controls { gap: 8px; }
+}
+@media (max-width: 767px) and (max-height: 560px), (pointer:coarse) and (max-width:960px) and (max-height:500px) {
+  [aria-label="选歌首页"] { padding-top: 12px; gap: 8px; padding-bottom: 80px; }
+  .phone-title { display: none; }
+  .search-command-shell { width: calc(100% - 54px); align-self: flex-start; }
+  .search-results { height: calc(100dvh - 84px); }
+  body:has([data-search-open="true"]) :is(.dock-root,.progress-footer) { display: none; }
+}
+
+.dock-actions .phone-add { display:none }
+.loop-status:empty { display:none }
+@media (max-width:767px), (pointer:coarse) and (max-width:960px) and (max-height:500px) {
+  [aria-label="选歌首页"]:has([data-search-page=true]) {
+    padding:0; gap:0; touch-action:auto !important;
+    background:var(--phone-search-bg);
+  }
+  [data-player-background]:has([data-search-page=true][data-search-visible=true]) > .account-action,
+  [aria-label="选歌首页"]:has([data-search-page=true]) :is(.phone-title,.phone-picks) { display:none }
+  [data-search-page=true] {
+    flex:1; min-height:0; max-width:none;
+    padding:calc(14px + env(safe-area-inset-top)) 14px calc(var(--phone-bottom) + 42px);
+    animation:dock-in 220ms ease-out;
+  }
+  .search-back { position:absolute; left:5px; width:44px; height:46px; display:grid; place-items:center }
+  [data-search-page=true] .search-command-shell {
+    width:calc(100% - 38px); align-self:end; flex:none; height:46px;
+    padding:0 3px 0 14px; gap:4px; transition:none !important;
+  }
+  [data-search-page=true] .search-command-shell > svg { display:none }
+  [data-search-page=true] .search-command-shell :is(input, .search-label, .search-submit) { transition:none }
+  [data-search-page=true] input { font-size:16px }
+  [data-search-page=true] form > button { width:42px; height:42px }
+  [data-search-page=true] .source-trigger { height:42px; padding-inline:4px }
+  [data-search-page=true] :is(.search-history,.search-results) {
+    position:static; margin-top:10px; flex:1; min-height:0; width:100%; height:auto;
+    background:none; backdrop-filter:none; box-shadow:none; border:0; border-radius:0; padding:0;
+  }
+  .search-results [role=group] { border-bottom:1px solid rgb(var(--line-rgb) / 0.0784) }
+  .search-results [role=group] button { height:46px; background:none; border-radius:0; position:relative }
+  .search-results [role=group] button[aria-pressed=true]::after {
+    content:""; position:absolute; bottom:0; left:36%; right:36%; background:var(--accent-lit); height:3px; border-radius:3px;
+  }
+  .search-results [aria-label="关闭结果"] { display:none }
+  .search-history button { min-height:44px; opacity:1 }
+  .search-history { overflow-y:auto }
+  .search-song { padding:9px 0; gap:0 }
+  .search-song img { width:46px; height:46px }
+  .search-song .text-sm .truncate { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
+  .search-song > span { padding:0 0 0 6px }
+  .search-skeleton > div {
+    height:46px; margin:0 0 18px; border-radius:10px;
+    background:linear-gradient(rgb(var(--surface-rgb) / 0.0706) 0 0) left/46px 100%,
+      linear-gradient(rgb(var(--surface-rgb) / 0.0824) 0 0) 60px 6px/48% 12px,linear-gradient(rgb(var(--surface-rgb) / 0.0431) 0 0) 60px 29px/32% 9px;
+    background-repeat:no-repeat;
+  }
+  .lyrics-reel-mask .lyrics-reel { gap:clamp(16px,3dvh,30px) }
+  .reel-line { max-width:100%; min-width:0; --line-size:7vw }
+  .reel-line[data-length=medium] { --line-size:5.85vw }
+  .reel-line[data-length=long] { --line-size:5.25vw }
+  .reel-line > .lyric-text:first-child, .reel-line.is-neighbor > .lyric-text:first-child {
+    width:auto; max-width:100%; text-wrap:balance; word-break:normal; line-height:1.55;
+    letter-spacing:.015em; font-size:clamp(17px,4.9vw,22px); font-weight:600;
+  }
+  .reel-line.is-active > .lyric-text:first-child { font-size:clamp(19px,var(--line-size),32px); font-weight:800 }
+  .reel-line:not(.is-active) rt { display:none }
+  .reel-line.is-active rt { font-size:.39em }
+  .reel-trans { text-wrap:balance }
+  .reel-line.is-active .reel-trans { max-height:none }
+  .phone-controls { padding:9px 10px calc(12px + env(safe-area-inset-bottom)) 16px; gap:1px }
+  .phone-controls button { width:clamp(40px,10.5vw,50px); height:48px; flex-shrink:0 }
+  .phone-controls .phone-play { width:44px; height:44px }
+  .phone-controls button svg { width:19px; height:19px }
+  .phone-controls .phone-song { display:flex; gap:10px; min-width:0; flex:1; text-align:left; touch-action:none }
+  .phone-settings { order:1 }
+  .phone-queue { order:2 }
+  .phone-controls .phone-song img { flex-shrink:0 }
+  .dock-root .player-dock { gap:4px; padding:0 16px 12px }
+  .player-dock > :is(.dock-track,.dock-tabs) { display:none }
+  .sheet-tabs { display:flex; align-items:center; justify-content:center; gap:24px; height:42px; font-size:14px; font-weight:600 }
+  .sheet-tabs button { min-width:64px; height:44px; color:rgb(var(--content-rgb) / 0.502) }
+  .sheet-tabs button[aria-pressed=true] { color:var(--accent-lit) }
+  .dock-actions { grid-template-columns:repeat(4,1fr); margin:0 }
+  .dock-actions .phone-add { display:flex }
+  .player-dock[data-sheet=controls] :is(.dock-adjustments > :not(:first-child),.loop-actions,.loop-status),
+  .player-dock[data-sheet=practice] :is(.dock-actions,[aria-label="背景模式"],.dock-adjustments > :first-child) { display:none }
+  .player-dock[data-sheet=practice] .loop-status { display:block; height:44px }
+  .loop-actions .dock-action { background:rgb(var(--surface-rgb) / 0.0431) }
+  .player-dock:is([data-sheet=queue],[data-sheet=playlist]) .dock-body { height:min(48dvh,430px) }
+  .player-dock .dock-controls[aria-hidden=true] { display:none }
+  .phone-queue-list button { flex-shrink:0 }
+  .phone-queue-list .text-xs { font-size:14px }
+  .phone-queue-list img { width:42px; height:42px }
+  .phone-queue-list, .dock-controls, .search-history { touch-action:pan-y pinch-zoom; overscroll-behavior:contain }
+  body:has([data-sheet=practice][aria-hidden=false]) [aria-label="沉浸播放舞台"] {
+    padding-bottom:calc(var(--phone-bottom) + 340px);
+  }
+  [data-view=player]:has([data-sheet=practice][aria-hidden=false]) [aria-label="关闭面板"] { display:none }
+}
+@media (max-width:767px) and (max-height:560px), (pointer:coarse) and (max-width:960px) and (max-height:500px) {
+  [data-search-page=true] { padding-bottom:10px }
+  body:has([data-search-page=true][data-search-visible=true]) .progress-footer { display:none }
+}
+
+@media (pointer:coarse) and (min-width:768px) and (max-width:960px) and (max-height:500px) {
+  .dock-root .phone-controls, .player-dock .sheet-tabs { display:flex }
+  .dock-root > .hidden, .dock-controls > .hidden, .dock-root > div:last-child { display:none }
+  .dock-root > button, .player-dock > button { display:grid }
+  .player-dock { margin:0; bottom:auto; right:auto }
+  .progress-footer .dock-root { position:fixed }
+  footer.progress-footer { padding:0 20px 3px; gap:3px }
+  .lyrics-reel-mask[aria-live] { padding:0 }
+  main[aria-label="沉浸播放舞台"] { padding-top:8px; padding-bottom:90px }
+  .dock-root .player-dock { position:relative; margin-bottom:0 }
+  .phone-picks { align-items:stretch; width:100% }
+  .phone-picks .hero-rail-track { align-items:stretch }
+  .search-song .md\:hidden { display:inline }
+  .player-top-bar { max-width:100% }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  .dock-root .phone-controls { padding:2px 18px 4px }
+  .phone-controls button { margin-left:12px }
+  .phone-controls .phone-song { margin:0 }
+  .phone-controls .phone-song > span { display:flex; gap:10px; align-items:center }
+  :root { --phone-bottom:56px }
+  [aria-label="沉浸播放舞台"] { padding:8px 22px 90px; flex-direction:row; gap:10px }
+  .player-top-bar { width:34%; align-self:center; padding-right:0 }
+  .lyrics-reel-mask { height:100% }
+  .reel-line.is-active > .lyric-text:first-child { font-size:21px }
+  .reel-line > .lyric-text:first-child { font-size:16px }
+  .reel-trans { font-size:14px; margin-top:3px }
+  .lyrics-reel-mask .lyrics-reel { gap:12px }
+  .dock-root .player-dock { max-height:calc(100dvh - 60px); width: min(45vw,390px); margin-left:auto }
+  body:has([data-sheet=practice][aria-hidden=false]) [aria-label="沉浸播放舞台"] { padding:8px min(46vw,400px) 80px 14px }
+  body:has([data-sheet=practice][aria-hidden=false]) :is(.player-top-bar,.account-action) { display:none }
+  .player-dock .dock-controls { gap:3px }
+  .dock-root .player-dock { padding-bottom:4px }
+  .player-dock > button[aria-label="收起面板"] { height:20px }
+  .sheet-tabs { height:34px }
+}
+
+.search-suggestions { display:flex; align-content:flex-start; flex-wrap:wrap; width:100%; gap:10px; padding:24px 4px; overflow-y:auto }
+.search-suggestions button { padding:10px 16px; background:rgb(var(--surface-rgb) / 0.051); border-radius:24px; font-size:14px; color:rgb(var(--content-rgb) / 0.8118); text-align:left }
+
+@media (max-width: 350px) {
+  .phone-controls { padding-inline:8px }
+  .phone-controls .phone-song { gap:6px }
+  .phone-controls .phone-song img { width:32px; height:32px }
+}

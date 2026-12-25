@@ -1,0 +1,108 @@
+/* 透明度只作用于实际绘制的图层，避免父层截断搜索框的背景采样。 */
+.phone-title,
+.phone-picks,
+[data-search-page] > :not(.search-command-shell) {
+  opacity: var(--hero-opacity, 1);
+}
+
+@property --search-opacity {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* 首页搜索框 */
+.search-command-shell {
+  --search-duration: var(--search-collapse-duration);
+  --search-shell-fill: var(--search-bg);
+  position: relative;
+  z-index: 0;
+  border: none;
+  background-color: var(--search-shell-fill);
+  backdrop-filter: var(--search-filter);
+  -webkit-backdrop-filter: var(--search-filter);
+  opacity: calc(var(--hero-opacity, 1) * var(--search-opacity, 1));
+  box-shadow: var(--surface-shadow);
+  transition: width var(--search-duration) var(--ease-cinema),
+    padding-left var(--search-duration) var(--ease-cinema),
+    box-shadow 400ms ease, background-color 400ms ease, --search-opacity 300ms ease;
+}
+
+.search-command-shell.is-expanded {
+  --search-duration: var(--search-expand-duration);
+  --search-shell-fill: var(--search-open-bg);
+}
+
+/* 播放时弱化首页搜索框。 */
+.search-command-shell.is-dimmed {
+  --search-shell-fill: var(--search-dim-bg);
+  box-shadow: none;
+  --search-opacity: 0.44;
+}
+
+.search-label {
+  transition: opacity 180ms ease 150ms;
+}
+
+.is-expanded .search-label {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
+}
+
+.search-command-shell input {
+  transition: opacity 150ms ease;
+}
+
+.search-command-shell.is-expanded input {
+  transition: opacity 250ms ease 100ms;
+}
+
+.search-submit {
+  transition: opacity 300ms ease 150ms, transform 300ms var(--ease-cinema) 150ms, background-color 180ms ease;
+}
+
+.search-command-shell:not(.is-expanded) :is(input, .search-submit) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.search-command-shell:not(.is-expanded) .search-submit {
+  transform: scale(.75);
+  transition: opacity 150ms ease, transform 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-command-shell,
+  .search-command-shell :is(input, .search-label, .search-submit) {
+    transition: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  [data-player-background="soft"] .hero-card.is-focused .hero-card-art {
+    box-shadow: var(--surface-shadow), 0 0 24px var(--accent-soft);
+  }
+}
+
+[data-player-background="focus"] .hero-card-art,
+[data-player-background="focus"] .hero-card.is-focused .hero-card-art,
+[data-player-background="focus"] .player-dock {
+  box-shadow: none;
+}
+
+[data-player-background="focus"] .search-command-shell {
+  --search-shell-fill: var(--search-focus-bg);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-player-background="focus"] .search-command-shell.is-dimmed {
+  --search-shell-fill: var(--search-focus-dim-bg);
+  --search-opacity: 1;
+}
+
+[data-player-background="focus"] .search-command-shell.is-expanded {
+  --search-shell-fill: var(--search-focus-open-bg);
+  box-shadow: none;
+}

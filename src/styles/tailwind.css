@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  button, input, textarea, select {
+    font-weight: 500;
+  }
+}
+
+/* 组件层与 Tailwind 指令保持在同一文件，兼容 Next.js 按文件编译。 */
+@layer components {
+  .catalog-action {
+    @apply inline-flex items-center gap-2 rounded-pill text-xs;
+  }
+
+  .dialog-action {
+    @apply inline-flex items-center justify-center rounded-pill text-xs font-medium;
+  }
+
+  .catalog-action, .dialog-action {
+    min-height: var(--button-height);
+    padding: var(--button-padding-y) var(--button-padding-x);
+  }
+
+  @media (pointer: coarse) {
+    .dialog-action, .catalog-action { min-height: var(--touch-height); }
+  }
+}

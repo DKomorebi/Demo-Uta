@@ -1,0 +1,11 @@
+.surface-shadow {
+  box-shadow: var(--surface-shadow);
+}
+
+.thin-glass {
+  background: var(--glass-bg);
+  border: 1px solid rgb(var(--line-rgb) / 0.14);
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+}

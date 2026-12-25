@@ -1,5 +1,6 @@
 "use client";
 
+import { MOTION } from "@/config/motion";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { DEFAULT_PALETTE, extractAlbumPalette, type AlbumPalette } from "@/lib/client-utils";
@@ -42,7 +43,7 @@ function drawCover(canvas: HTMLCanvasElement, image: Artwork, mirror: boolean) {
   if (canvas.height !== h) canvas.height = h;
   if ("filter" in ctx) ctx.filter = "none";
   // 用不透明底色填充边缘，避免模糊后透出上一张封面。
-  ctx.fillStyle = "#0a0d16";
+  ctx.fillStyle = getComputedStyle(canvas).getPropertyValue("--fluid-base").trim();
   ctx.fillRect(0, 0, w, h);
   const tone = "saturate(110%) brightness(0.48)";
   if ("filter" in ctx) ctx.filter = `blur(${42 * ratio}px) ${tone}`;
@@ -85,7 +86,7 @@ function CoverPair({ image, mirror = false, holdingHero }: { image: Artwork | nu
       next.style.opacity = "1";
       if (previous && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         transition.current = next.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 1200, easing: "ease-in-out",
+          duration: MOTION.coverFade, easing: "ease-in-out",
         });
       }
     }
@@ -258,7 +259,7 @@ export function FluidBackground({
 
   return (
     <div
-      className="fixed inset-0 z-0 overflow-hidden bg-[#0a0d16] pointer-events-none"
+      className="fixed inset-0 z-0 overflow-hidden bg-[var(--fluid-base)] pointer-events-none"
       aria-hidden="true"
     >
       <div
@@ -286,8 +287,7 @@ export function FluidBackground({
       <div
         className="absolute inset-0"
         style={{
-          background:
-            "radial-gradient(ellipse 88% 76% at 50% 48%, rgba(6, 8, 13, 0.42) 0%, rgba(5, 6, 11, 0.32) 38%, rgba(5, 6, 11, 0.56) 72%, rgba(3, 4, 7, 0.85) 100%), linear-gradient(to bottom, rgba(4, 5, 9, 0.42) 0%, transparent 22%, transparent 78%, rgba(3, 4, 8, 0.72) 100%)",
+          background: "var(--fluid-shade)",
         }}
       />
       <div className="cinema-grain absolute inset-0 opacity-[0.015] mix-blend-overlay" />

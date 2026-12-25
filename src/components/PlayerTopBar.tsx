@@ -50,7 +50,7 @@ export function PlayerTopBar({
           onClick={onBack}
           aria-label="返回首页"
           title="返回首页（上方空白处下滑也可返回）"
-          className="group pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/60 transition duration-200 hover:-translate-x-0.5 hover:scale-110 hover:text-white hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
+          className="group pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-content/60 transition duration-200 hover:-translate-x-0.5 hover:scale-110 hover:text-content hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
         >
           <ChevronLeft className="h-6 w-6" strokeWidth={1.85} />
         </button>
@@ -59,21 +59,21 @@ export function PlayerTopBar({
           ref={metaGroupRef}
           className="pointer-events-none flex min-w-0 max-w-full flex-col gap-1"
         >
-          <h2 className="truncate text-[clamp(1.45rem,2.2vw,2.05rem)] font-extrabold leading-tight tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
+          <h2 className="truncate text-[clamp(1.45rem,2.2vw,2.05rem)] font-extrabold leading-tight tracking-[-0.025em] text-content drop-shadow-[0_4px_24px_rgba(0,0,0,0.42)]">
             {track?.name || ""}
           </h2>
-          <p className="no-scrollbar overflow-x-auto whitespace-nowrap text-base font-medium text-white/75">
+          <p className="no-scrollbar overflow-x-auto whitespace-nowrap text-base font-medium text-content/75">
             {track?.artistLinks?.length ? track.artistLinks.map(({ id, name }, i) => (
               <span key={id + i}>
                 {i > 0 && " / "}
-                {id ? <button type="button" data-stop-stage-click className="pointer-events-auto hover:text-white transition hover:brightness-125 hover:drop-shadow-[0_0_8px_currentColor] focus-visible:text-white"
+                {id ? <button type="button" data-stop-stage-click className="pointer-events-auto hover:text-content transition hover:brightness-125 hover:drop-shadow-[0_0_8px_currentColor] focus-visible:text-content"
                   onClick={() => onArtist(id, name)}>{name}</button> : name}
               </span>
             )) : track?.artists}
           </p>
           <p className="truncate text-sm font-semibold tracking-[0.02em]" style={{ color: "var(--accent-lit)" }}>
             {track?.albumId ? (
-              <button type="button" data-stop-stage-click className="pointer-events-auto block max-w-full truncate transition hover:brightness-125 hover:drop-shadow-[0_0_8px_currentColor] focus-visible:text-white"
+              <button type="button" data-stop-stage-click className="pointer-events-auto block max-w-full truncate transition hover:brightness-125 hover:drop-shadow-[0_0_8px_currentColor] focus-visible:text-content"
                 onClick={() => onAlbum(track.albumId!, track.album)}>
                 {track.album}
               </button>

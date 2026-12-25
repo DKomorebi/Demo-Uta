@@ -1,7 +1,8 @@
+import { HOME_SONG_SLOTS } from "../config/layout.ts";
 import type { HistoryRecord, SongMeta } from "@/types/music";
 import { getProxiedCoverUrl } from "./client-utils.ts";
 
-export const HOME_SONG_SLOTS = 8;
+export { HOME_SONG_SLOTS };
 
 export function historyToSongMeta(
   record: Pick<HistoryRecord, "songId" | "name" | "artists" | "album" | "cover" | "duration">,
@@ -23,7 +24,7 @@ export function historyToSongMeta(
 export function buildHomeSongs(
   historySongs: readonly SongMeta[],
   featuredSongs: readonly SongMeta[],
-  limit = HOME_SONG_SLOTS,
+  limit: number = HOME_SONG_SLOTS,
 ): SongMeta[] {
   if (limit <= 0) return [];
   const seen = new Set<string>();

@@ -16,7 +16,7 @@ export function DockSlider({ label, value, min = 0, disabled, icon, action, onAc
   const display = min ? Number(value.toFixed(3)) + "×" : Math.round(value * 100) + "%";
   return <div className="dock-volume">
     <button type="button" disabled={disabled} onClick={onAction} aria-label={action} title={action}
-      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:text-white">
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:text-content">
       {icon}
     </button>
     <div className="volume-range">
@@ -50,7 +50,7 @@ export function DockSlider({ label, value, min = 0, disabled, icon, action, onAc
       <span aria-hidden="true" className="volume-track">
         <span className="volume-fill" style={{ transform: "scaleX(" + progress + ")" }} />
         {[25, 50, 75].map(percent => <span key={percent} className="slider-mark"
-          style={{ left: percent + "%", background: progress * 100 >= percent ? "rgba(0,0,0,.19)" : "rgba(255,255,255,.24)" }} />)}
+          style={{ left: percent + "%", background: progress * 100 >= percent ? "var(--slider-mark-active)" : "var(--slider-mark)" }} />)}
       </span>
     </div>
     <button type="button" disabled={disabled} onClick={onAction} title={action} aria-label={label + " " + display + "，" + action}

@@ -70,7 +70,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
   const login = mode === "login";
   const reset = mode === "reset";
   const title = login ? "登录" : reset ? "重置密码" : "注册";
-  const input = "min-w-0 w-full rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-base placeholder:text-white/45 outline-none transition focus:border-white/40 focus:bg-white/10 sm:text-sm";
+  const input = "min-w-0 w-full rounded-2xl border border-line/10 bg-surface/[0.06] px-4 py-3 text-base placeholder:text-content/45 outline-none transition focus:border-line/40 focus:bg-surface/10 sm:text-sm";
 
   useEffect(() => {
     if (!counting) return;
@@ -142,21 +142,21 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none"
+      className="fixed inset-0 z-auth flex items-center justify-center p-4 pointer-events-none"
       inert={!open} style={{pointerEvents:open ? "auto" : "none"}} aria-hidden={!open}
     >
       <div
         ref={backdropRef}
         onClick={onClose}
-        className="absolute inset-0 bg-black/55 opacity-0 backdrop-blur-[8px]"
+        className="absolute inset-0 bg-scrim/55 opacity-0 backdrop-blur-[8px]"
       />
       <div
         ref={cardRef} role="dialog" aria-modal="true" aria-labelledby="auth-title"
-        className="thin-glass relative z-10 flex max-h-[calc(100dvh-32px)] overflow-y-auto w-full max-w-[400px] flex-col gap-5 rounded-[28px] p-7 opacity-0"
+        className="thin-glass relative z-10 flex max-h-[calc(100dvh-32px)] overflow-y-auto w-full max-w-[400px] flex-col gap-5 rounded-modal p-7 opacity-0"
       >
         <div className="flex items-center justify-between">
           <h2 id="auth-title" className="text-xl font-bold">{title}</h2>
-          <button aria-label="关闭登录弹窗" className="rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white" onClick={onClose}><X size={18}/></button>
+          <button aria-label="关闭登录弹窗" className="rounded-pill p-2 text-content/60 hover:bg-surface/10 hover:text-content" onClick={onClose}><X size={18}/></button>
         </div>
         {formKey > 0 && <form key={`${formKey}-${mode}`} onSubmit={submit} className="flex flex-col gap-4">
           {login ? (
@@ -173,7 +173,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
                 <input key={email} className={input} required name="code" aria-label="邮箱验证码" placeholder="6 位验证码"
                   autoComplete="one-time-code" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" />
                 <button type="button" disabled={!!busy || !!seconds} onClick={() => void submit()}
-                  className="min-w-24 shrink-0 rounded-2xl bg-white/10 px-3 text-sm hover:bg-white/20 disabled:opacity-50">
+                  className="min-w-24 shrink-0 rounded-2xl bg-surface/10 px-3 text-sm hover:bg-surface/20 disabled:opacity-50">
                   {busy === "send" ? "发送中…" : seconds ? seconds + " 秒" : "获取验证码"}
                 </button>
               </div>
@@ -186,17 +186,17 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
             {!login && <input className={input} type="password" name="confirmPassword" required minLength={6}
               autoComplete="new-password" aria-label="确认密码" placeholder="确认密码" />}
           </div>
-          {error && <p role="alert" className="-mt-2 px-1 text-sm text-rose-300">{error}</p>}
-          {notice && <p role="status" className="-mt-2 px-1 text-sm text-white/75">{notice}</p>}
-          <button type="submit" disabled={!!busy} className="mt-1 rounded-full bg-white py-3 text-sm font-bold text-slate-950 transition active:scale-[.98] disabled:opacity-60">
+          {error && <p role="alert" className="-mt-2 px-1 text-sm text-error">{error}</p>}
+          {notice && <p role="status" className="-mt-2 px-1 text-sm text-content/75">{notice}</p>}
+          <button type="submit" disabled={!!busy} className="mt-1 rounded-pill bg-action py-3 text-sm font-bold text-on-play transition active:scale-[.98] disabled:opacity-60">
             {busy === "submit" ? "处理中…" : title}
           </button>
         </form>}
-        <div className="flex justify-between text-sm text-white/70">
+        <div className="flex justify-between text-sm text-content/70">
           {login ? <>
-            <button disabled={!!busy} className="hover:text-white" onClick={() => switchMode("reset")}>忘记密码？</button>
-            <button disabled={!!busy} className="hover:text-white" onClick={() => switchMode("register")}>注册账号</button>
-          </> : <button disabled={!!busy} className="mx-auto hover:text-white" onClick={() => switchMode("login")}>返回登录</button>}
+            <button disabled={!!busy} className="hover:text-content" onClick={() => switchMode("reset")}>忘记密码？</button>
+            <button disabled={!!busy} className="hover:text-content" onClick={() => switchMode("register")}>注册账号</button>
+          </> : <button disabled={!!busy} className="mx-auto hover:text-content" onClick={() => switchMode("login")}>返回登录</button>}
         </div>
       </div>
     </div>

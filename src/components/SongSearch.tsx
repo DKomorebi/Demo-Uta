@@ -1,3 +1,4 @@
+import { SEARCH_DEBOUNCE_MS } from "@/config/interaction";
 import { phoneQuery } from "@/lib/mobile";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ChevronLeft, ArrowRight, History, Search, X } from "lucide-react";
@@ -75,7 +76,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
   const draft = heroQuery.trim();
   useEffect(() => {
     if (draft === keyword) return;
-    const timer = window.setTimeout(() => setKeyword(draft), 250);
+    const timer = window.setTimeout(() => setKeyword(draft), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [draft, keyword]);
 
@@ -183,7 +184,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
   return (
     <div ref={host} data-search-page={pageOpen} data-search-visible={onHome}
       data-has-playback={hasActivePlayback} data-stop-stage-click
-      className="search-host hero-anim-in relative z-20 flex w-full max-w-[640px] flex-col items-center"
+      className="search-host hero-anim-in relative z-20 flex w-full max-w-[var(--search-max-width)] flex-col items-center"
       onClick={event => {
         if (!detail || heroResultsOpen || showHistoryPanel) return;
         const target = event.target as Element;
@@ -214,12 +215,12 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
         className={`search-command-shell flex h-[56px] items-center gap-3 rounded-full cursor-text ${
           searchExpanded
             ? "is-expanded w-full pl-5 pr-2.5"
-            : `w-[210px] pl-[56px] pr-2.5 ${hasActivePlayback ? "is-dimmed" : ""}`
+            : `w-[var(--search-width)] pl-[56px] pr-2.5 ${hasActivePlayback ? "is-dimmed" : ""}`
         }`}
       >
-        <Search className="h-[18px] w-[18px] shrink-0 text-white/80" strokeWidth={2} />
+        <Search className="h-[18px] w-[18px] shrink-0 text-content/80" strokeWidth={2} />
         <div className="relative min-w-0 flex-1 text-[15px] font-medium">
-          <span aria-hidden="true" className="search-label pointer-events-none absolute inset-y-0 left-0 flex items-center whitespace-nowrap text-white/80">
+          <span aria-hidden="true" className="search-label pointer-events-none absolute inset-y-0 left-0 flex items-center whitespace-nowrap text-content/80">
             听点什么
           </span>
           <input
@@ -235,7 +236,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
             onBlur={() => setSearchFocused(false)}
             onChange={e => edit(e.target.value)}
             aria-label="搜索歌曲、歌手或专辑"
-            className="block w-full bg-transparent text-white placeholder:text-white/60 outline-none"
+            className="block w-full bg-transparent text-content placeholder:text-content/60 outline-none"
           />
         </div>
         {searchExpanded && heroQuery && (
@@ -247,7 +248,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
               edit("");
               heroSearchInputRef.current?.focus();
             }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/45 transition hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-content/45 transition hover:bg-surface/10 hover:text-content"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -263,7 +264,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
           type="submit"
           aria-label="执行搜索"
           tabIndex={searchExpanded ? 0 : -1}
-          className="search-submit flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:scale-105 hover:bg-white/25"
+          className="search-submit flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface/15 text-content hover:scale-105 hover:bg-surface/25"
         >
           <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
         </button>
@@ -276,9 +277,9 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
         </div>
       )}
       {showHistoryPanel && (
-        <div className="search-history thin-glass absolute left-0 right-0 top-[calc(100%+14px)] overflow-hidden rounded-[26px] p-3">
+        <div className="search-history thin-glass absolute left-0 right-0 top-[calc(100%+14px)] overflow-hidden rounded-panel p-3">
           <div className="flex items-center justify-between px-2 pb-2">
-            <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-white/45">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-content/45">
               <History className="h-3.5 w-3.5" />
               搜索历史
             </span>
@@ -286,7 +287,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={clearHistory}
-              className="rounded-full px-2 py-0.5 text-[11px] text-white/50 transition hover:bg-white/10 hover:text-white"
+              className="rounded-pill px-2 py-0.5 text-[11px] text-content/50 transition hover:bg-surface/10 hover:text-content"
             >
               清空
             </button>
@@ -295,15 +296,15 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
             {history.map((term) => (
               <div
                 key={term}
-                className="group flex w-full items-center gap-1 rounded-xl pr-1 transition hover:bg-white/10"
+                className="group flex w-full items-center gap-1 rounded-xl pr-1 transition hover:bg-surface/10"
               >
                 <button
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => submit(term)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-2 text-left text-sm text-white/80 transition hover:text-white"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-2 text-left text-sm text-content/80 transition hover:text-content"
                 >
-                  <History className="h-3.5 w-3.5 shrink-0 text-white/40" />
+                  <History className="h-3.5 w-3.5 shrink-0 text-content/40" />
                   <span className="truncate">{term}</span>
                 </button>
                 <button
@@ -311,7 +312,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleRemoveHistory(term)}
                   aria-label={`删除搜索历史 ${term}`}
-                  className="rounded-full p-1 text-white/35 opacity-0 transition hover:bg-white/10 hover:text-white group-hover:opacity-100"
+                  className="rounded-pill p-1 text-content/35 opacity-0 transition hover:bg-surface/10 hover:text-content group-hover:opacity-100"
                 >
                   <X className="h-3 w-3" />
                 </button>

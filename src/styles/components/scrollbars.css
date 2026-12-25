@@ -1,0 +1,22 @@
+/* 滚动条 */
+.subtle-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--content-rgb) / 0.22) transparent;
+}
+
+.subtle-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.subtle-scroll::-webkit-scrollbar-thumb {
+  background: rgb(var(--content-rgb) / 0.22);
+  border-radius: var(--radius-pill);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

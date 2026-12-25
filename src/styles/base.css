@@ -1,0 +1,20 @@
+html,
+body {
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--page-bg);
+  color: rgb(var(--content-rgb));
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* 确保 SVG 遵循 hidden 属性，同时隐藏 Next.js 开发提示。 */
+[hidden],
+svg[hidden],
+nextjs-portal,
+#__next-build-indicator {
+  display: none !important;
+}

@@ -1,11 +1,14 @@
+import { MOTION } from "@/config/motion";
+import { LYRIC_LAYOUT } from "@/config/layout";
+import { LYRIC_RESUME_MS } from "@/config/interaction";
 import { phoneQuery } from "@/lib/mobile";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import gsap from "gsap";
 import { timedFill, lineIndexAt, type PreparedLyricLine } from "@/lib/lyric-timeline";
 import type { AudioPlayer } from "./useAudioPlayer";
 
-const neighborScale = 0.72;
-const lyricAnchor = 0.46;
+const { anchor: lyricAnchor, neighborScale, phoneAnchor } = LYRIC_LAYOUT;
+const timing = MOTION.lyrics;
 
 export function useLyricTimeline(
   preparedLyrics: PreparedLyricLine[], player: AudioPlayer, visible: boolean,
@@ -74,7 +77,7 @@ export function useLyricTimeline(
       : active.offsetTop + active.offsetHeight;
     const minY = edgeInset - top;
     const maxY = height - edgeInset - bottom;
-    const desiredY = height * (phone ? .4 : lyricAnchor) - center;
+    const desiredY = height * (phone ? phoneAnchor : lyricAnchor) - center;
     // 三句放得下时避开遮罩边缘，极长歌词则优先让当前句留在视口内。
     const activeMinY = edgeInset - active.offsetTop;
     const activeMaxY = height - edgeInset - active.offsetTop - active.offsetHeight;
@@ -104,7 +107,7 @@ export function useLyricTimeline(
       });
 
       const phone = window.matchMedia(phoneQuery).matches;
-      const dur = animate && !reduceMotionRef.current ? 0.66 : 0;
+      const dur = animate && !reduceMotionRef.current ? timing.scroll / 1000 : 0;
 
       // 手动浏览期间只更新播放进度，不自动滚动到当前句。
       if (!manualBrowseRef.current.active) {
@@ -124,14 +127,14 @@ export function useLyricTimeline(
             const distance = i - nextIdx;
             const alpha = distance === -1 ? .39 : [0, .78, .56, .34][distance] ?? 0;
             if (alpha || (i >= prevIdx - 1 && i <= prevIdx + 3)) {
-              gsap.to(el, { scale: 1, autoAlpha: alpha, duration: dur ? .28 : 0, overwrite: true });
+              gsap.to(el, { scale: 1, autoAlpha: alpha, duration: dur ? timing.phoneFade / 1000 : 0, overwrite: true });
             } else if (el.style.visibility !== "hidden") gsap.set(el, { autoAlpha: 0, overwrite: true });
           } else if (i === nextIdx) {
-            gsap.to(el, { scale: 1, autoAlpha: 1, duration: dur ? 0.6 : 0, ease: "power3.out", overwrite: "auto" });
+            gsap.to(el, { scale: 1, autoAlpha: 1, duration: dur ? timing.active / 1000 : 0, ease: "power3.out", overwrite: "auto" });
           } else if (Math.abs(i - nextIdx) === 1) {
-            gsap.to(el, { scale: neighborScale, autoAlpha: 0.6, duration: dur ? 0.62 : 0, ease: "power3.out", overwrite: "auto" });
+            gsap.to(el, { scale: neighborScale, autoAlpha: 0.6, duration: dur ? timing.neighbor / 1000 : 0, ease: "power3.out", overwrite: "auto" });
           } else if (prevIdx >= 0 && Math.abs(i - prevIdx) <= 1) {
-            gsap.to(el, { scale: neighborScale, autoAlpha: 0, duration: dur ? 0.44 : 0, ease: "power2.out", overwrite: "auto" });
+            gsap.to(el, { scale: neighborScale, autoAlpha: 0, duration: dur ? timing.leave / 1000 : 0, ease: "power2.out", overwrite: "auto" });
           } else {
             gsap.set(el, { scale: neighborScale, autoAlpha: 0, overwrite: "auto" });
           }
@@ -193,9 +196,9 @@ export function useLyricTimeline(
           if (!el) return;
           const isCur = i === activeLyricIdxRef.current;
           gsap.to(el, {
-            scale: isCur || direct ? 1 : 0.84,
+            scale: isCur || direct ? 1 : LYRIC_LAYOUT.browseScale,
             autoAlpha: isCur ? 1 : 0.62,
-            duration: 0.34,
+            duration: timing.browse / 1000,
             ease: "power2.out",
             overwrite: "auto",
           });
@@ -204,14 +207,14 @@ export function useLyricTimeline(
 
       const nextY = Math.max(minScrollY, Math.min(maxScrollY, manualBrowseRef.current.currentY - deltaY * (direct ? 1 : 0.92)));
       manualBrowseRef.current.currentY = nextY;
-      gsap.to(reel, { y: nextY, duration: direct ? 0 : 0.28, ease: "power2.out", overwrite: "auto" });
+      gsap.to(reel, { y: nextY, duration: direct ? 0 : timing.browseScroll / 1000, ease: "power2.out", overwrite: "auto" });
 
       if (manualBrowseRef.current.timer !== null) {
         window.clearTimeout(manualBrowseRef.current.timer);
       }
       manualBrowseRef.current.timer = window.setTimeout(() => {
         exitManualBrowse(true);
-      }, 3500);
+      }, LYRIC_RESUME_MS);
     },
     [audioUnavailable, exitManualBrowse]
   );
@@ -309,9 +312,9 @@ export function useLyricTimeline(
       if (!row) continue;
       const active = i === index;
       entrance.from(row.firstElementChild, {
-        opacity: 0, y: active ? 12 : 6, duration: active ? .6 : .5,
+        opacity: 0, y: active ? 12 : 6, duration: (active ? timing.intro : timing.introNeighbor) / 1000,
         ease: "power2.out", clearProps: "opacity,transform",
-      }, active ? 0 : .08);
+      }, active ? 0 : timing.introDelay / 1000);
     }
     return () => { entrance.progress(1).kill(); };
   }, [visible, preparedLyrics, audioUnavailable, getCurrentSec, syncLyricsFrame, positionReel, reduceMotionRef]);

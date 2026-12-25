@@ -35,7 +35,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
   ][section];
 
   return (
-    <div className="search-results thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex h-[min(54dvh,460px)] flex-col gap-2 overflow-hidden rounded-[26px] p-3"
+    <div className="search-results thin-glass absolute left-0 right-0 top-[calc(100%+14px)] flex h-[min(54dvh,460px)] flex-col gap-2 overflow-hidden rounded-panel p-3"
       data-stop-stage-click style={{ touchAction: "pan-y pinch-zoom" }}
       onMouseLeave={() => updateHeroHoverWallpaper("")}
       onPointerDown={e => {
@@ -76,19 +76,19 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
       }}>
       <div role="group" aria-label="搜索分类" className="flex shrink-0 items-center gap-1">
         {sections.map((label, i) => <button key={label} type="button" aria-pressed={section === i}
-          className="h-9 flex-1 rounded-full text-sm font-medium text-white/60 transition-colors hover:bg-white/10 aria-pressed:bg-white/15 aria-pressed:text-white"
+          className="h-9 flex-1 rounded-full text-sm font-medium text-content/60 transition-colors hover:bg-surface/10 aria-pressed:bg-surface/15 aria-pressed:text-content"
           onClick={() => setSection(i)}>{label}</button>)}
-        <button type="button" aria-label="关闭结果" className="grid h-9 w-9 place-items-center rounded-full text-white/60 hover:bg-white/10"
+        <button type="button" aria-label="关闭结果" className="grid h-9 w-9 place-items-center rounded-full text-content/60 hover:bg-surface/10"
           onClick={() => setHeroResultsOpen(false)}><X size={16} /></button>
       </div>
       <div key={section} style={{ touchAction: "pan-y pinch-zoom" }} className="dock-content subtle-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 pb-1">
         {heroSearching ? (
-          <div role="status" className="px-3 py-4 text-center text-sm text-white/55">
+          <div role="status" className="px-3 py-4 text-center text-sm text-content/55">
             <span className="max-md:sr-only">正在搜索…</span>
             <div aria-hidden className="search-skeleton md:hidden">{Array.from({length: 5}, (_, i) => <div key={i}/>)}</div>
           </div>
         ) : searchError || resultCount === 0 ? (
-          <p role="status" className="py-6 text-center text-sm text-white/75">{searchError ? <button type="button" className="p-3" onClick={() => results.retry()}>搜索失败，点此重试</button> : "没有找到匹配的结果"}</p>
+          <p role="status" className="py-6 text-center text-sm text-content/75">{searchError ? <button type="button" className="p-3" onClick={() => results.retry()}>搜索失败，点此重试</button> : "没有找到匹配的结果"}</p>
         ) : (
           <>
             {/* 歌手和专辑排在单曲之前。 */}
@@ -107,7 +107,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                           setHeroResultsOpen(false);
                           setCatalogTarget({ type: "artist", id: ar.id, name: ar.name });
                         }}
-                        className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/[0.12]"
+                        className="flex min-w-0 items-center gap-3 rounded-2xl border border-line/10 bg-surface/[0.06] px-3 py-2 text-left transition hover:border-line/25 hover:bg-surface/[0.12]"
                       >
                         <CoverImage
                           cover={ar.avatar} name={ar.name}
@@ -115,11 +115,11 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                           className="h-10 w-10 shrink-0 rounded-full object-cover"
                         />
                         <div className="min-w-0 max-w-[140px]">
-                          <div className="flex min-w-0 items-center gap-1 text-xs font-bold text-white">
+                          <div className="flex min-w-0 items-center gap-1 text-xs font-bold text-content">
                             <SongSourceIcon source={ar.source} className="h-[12px] w-[12px]" />
                             <span className="truncate">{ar.name}</span>
                           </div>
-                          <div className="text-[10px] text-white/50">歌手</div>
+                          <div className="text-[10px] text-content/50">歌手</div>
                         </div>
                       </button>
                     ))}
@@ -139,19 +139,19 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                           setHeroResultsOpen(false);
                           setCatalogTarget({ type: "album", id: al.id, name: al.name });
                         }}
-                        className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-2 text-left transition hover:border-white/25 hover:bg-white/[0.11]"
+                        className="flex min-w-0 items-center gap-3 rounded-2xl border border-line/10 bg-surface/[0.05] p-2 text-left transition hover:border-line/25 hover:bg-surface/[0.11]"
                       >
                         <CoverImage
                           cover={al.cover} name={al.name}
                           alt={al.name}
-                          className="h-10 w-10 shrink-0 rounded-[7px] object-cover"
+                          className="h-10 w-10 shrink-0 rounded-[calc(var(--radius-card)-9px)] object-cover"
                         />
                         <div className="min-w-0 max-w-[160px]">
-                          <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-white">
+                          <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-content">
                             <SongSourceIcon source={al.source} className="h-[12px] w-[12px]" />
                             <span className="truncate">{al.name}</span>
                           </div>
-                          <div className="flex items-center gap-1 truncate text-[10px] text-white/50">
+                          <div className="flex items-center gap-1 truncate text-[10px] text-content/50">
                             <Disc3 className="h-2.5 w-2.5 shrink-0" />
                             <span className="truncate">{al.artistName || "专辑"}</span>
                           </div>
@@ -170,7 +170,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                   key={item.id}
                   onMouseEnter={() => item.cover && updateHeroHoverWallpaper(item.cover)}
                   onMouseLeave={() => updateHeroHoverWallpaper("")}
-                  className="search-song group flex w-full items-center gap-2 rounded-2xl p-2 text-white/90 transition hover:bg-white/10 hover:text-white"
+                  className="search-song group flex w-full items-center gap-2 rounded-2xl p-2 text-content/90 transition hover:bg-surface/10 hover:text-content"
                 >
                   <button
                     type="button"
@@ -184,7 +184,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                     <CoverImage
                       cover={item.cover} name={item.name}
                       alt=""
-                      className="h-10 w-10 shrink-0 rounded-lg bg-white/10 object-cover"
+                      className="h-10 w-10 shrink-0 rounded-lg bg-surface/10 object-cover"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
@@ -193,13 +193,13 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
                           {item.tns ? `${item.name} (${item.tns})` : item.name}
                         </span>
                       </div>
-                      <div className="truncate text-xs text-white/60">
+                      <div className="truncate text-xs text-content/60">
                         {item.artists}{item.album && item.album !== item.name && <span className="md:hidden"> · {item.album}</span>}
                       </div>
                     </div>
                   </button>
                   <SongButtons song={item} actions={songActions} onAction={rememberCurrentSearch} />
-                  <span className="shrink-0 pr-1 text-xs text-white/45">
+                  <span className="shrink-0 pr-1 text-xs text-content/45">
                     {formatTime(item.duration / 1000)}
                   </span>
                 </div>
@@ -209,7 +209,7 @@ export function SearchPreview({ results, section, setSection, setHeroResultsOpen
           </>
         )}
       </div>
-      <button className="shrink-0 rounded-xl py-2 text-xs text-white/65 hover:bg-white/5 hover:text-white" onClick={submit}>
+      <button className="shrink-0 rounded-xl py-2 text-xs text-content/65 hover:bg-surface/5 hover:text-content" onClick={submit}>
         查看全部搜索结果
       </button>
     </div>

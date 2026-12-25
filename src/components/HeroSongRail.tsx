@@ -1,13 +1,12 @@
 "use client";
 
+import { RAIL_ART, RAIL_PUSH_RATIO, RAIL_PUSH_FALLOFF } from "@/config/layout";
+import { MOTION } from "@/config/motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import gsap from "gsap";
 import { phoneQuery } from "@/lib/mobile";
 import type { SongMeta } from "@/types/music";
 import { HeroSongCard } from "./HeroSongCard";
-
-const RAIL_PUSH_RATIO = 0.16;
-const RAIL_PUSH_FALLOFF = 0.35;
 
 function cardPose(index: number, focus: number) {
   const distance = index - focus;
@@ -106,18 +105,18 @@ export function HeroSongRail({
       const shift = pose.shift * width;
       const brightness = 0.70 + 0.30 * weight;
       const saturation = 0.88 + 0.12 * weight;
+      const scale = RAIL_ART.scale + RAIL_ART.focusGrowth * weight;
       const eq = card.querySelector<HTMLElement>(".hero-card-eq");
-      if (eq) eq.style.transform = reduced ? "" : `scale(${(1 / (0.94 + 0.30 * weight)).toFixed(4)})`;
+      if (eq) eq.style.transform = reduced ? "" : `scale(${(1 / scale).toFixed(4)})`;
       const meta = card.querySelector<HTMLElement>(".hero-card-meta");
       if (meta) meta.style.transform = `translate3d(${shift.toFixed(2)}px, 0, 0)`;
       if (reduced) {
         art.style.transform = "none";
       } else {
-        const scale = 0.94 + 0.30 * weight;
-        const lift = -4 * weight;
+        const lift = -RAIL_ART.lift * weight;
         const tilt = tiltRef.current;
-        const tiltX = i === tilt.index ? -tilt.y * 9 : 0;
-        const tiltY = i === tilt.index ? tilt.x * 12 : 0;
+        const tiltX = i === tilt.index ? -tilt.y * RAIL_ART.tiltX : 0;
+        const tiltY = i === tilt.index ? tilt.x * RAIL_ART.tiltY : 0;
         art.style.transform = `translate3d(${shift.toFixed(2)}px, ${lift.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
       }
       art.style.filter = `brightness(${brightness.toFixed(3)}) saturate(${saturation.toFixed(3)})`;
@@ -185,7 +184,7 @@ export function HeroSongRail({
     const progress = { value: 0 };
     const tween = gsap.to(progress, {
       value: 1,
-      duration: 0.24,
+      duration: MOTION.rail.reorder / 1000,
       ease: "power3.out",
       onUpdate: () => {
         const t = progress.value;
@@ -218,7 +217,7 @@ export function HeroSongRail({
     tiltTweenRef.current = gsap.to(state, {
       x: 0,
       y: 0,
-      duration: 0.28,
+      duration: MOTION.rail.enter / 1000,
       ease: "power3.out",
       onUpdate: () => {
         tiltRef.current = { index, x: state.x, y: state.y };

@@ -64,14 +64,14 @@ export function PlaylistPicker({ userId, song, playlists, create, add, onClose, 
 
   return (
     <dialog ref={dialog} aria-labelledby="picker-title" aria-busy={busy !== null}
-      className="playlist-picker m-auto w-[min(380px,calc(100vw-32px))] rounded-3xl border border-white/10 bg-[#171b25]/95 text-white surface-shadow backdrop-blur-xl backdrop:bg-black/40"
+      className="playlist-picker m-auto w-[min(380px,calc(100vw-32px))] rounded-3xl border border-line/10 bg-picker/95 text-content surface-shadow backdrop-blur-xl backdrop:bg-scrim/40"
       onCancel={event => { event.preventDefault(); if (busy === null) onClose(); }}
       onClick={event => { if (event.target === event.currentTarget && busy === null) onClose(); }}>
       <div className="flex max-h-[min(560px,80dvh)] flex-col p-4">
         <div className="mb-3 flex shrink-0 items-center justify-between px-1">
-          <h2 id="picker-title" className="text-base font-bold text-white">添加至歌单</h2>
+          <h2 id="picker-title" className="text-base font-bold text-content">添加至歌单</h2>
           <button type="button" disabled={busy !== null} onClick={onClose} aria-label="关闭歌单选择"
-            className="rounded-full p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white">
+            className="rounded-full p-1.5 text-content/55 transition hover:bg-surface/10 hover:text-content">
             <X size={16} />
           </button>
         </div>
@@ -79,33 +79,33 @@ export function PlaylistPicker({ userId, song, playlists, create, add, onClose, 
           <CoverImage cover={song.cover} name={song.name} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold" title={song.name}>{song.name}</p>
-            <p className="mt-1 truncate text-xs text-white/60" title={song.artists}>{song.artists}</p>
+            <p className="mt-1 truncate text-xs text-content/60" title={song.artists}>{song.artists}</p>
           </div>
         </div>
         {creating ? (
           <form onSubmit={event => { event.preventDefault(); void save(); }}>
             <input autoFocus maxLength={40} value={name} disabled={busy !== null || !!created}
               onChange={event => setName(event.target.value)} placeholder="歌单名称" aria-label="歌单名称"
-              className="w-full rounded-xl bg-white/10 px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-white/30" />
+              className="w-full rounded-xl bg-surface/10 px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-line/30" />
             <div className="mt-4 flex justify-end gap-2 text-xs font-medium">
-              <button type="button" disabled={busy !== null} className="dialog-action bg-white/10"
+              <button type="button" disabled={busy !== null} className="dialog-action bg-surface/10"
                 onClick={() => { setCreating(false); setError(""); setCreated(null); setName(""); }}>
                 {created ? "返回" : "取消"}
               </button>
-              <button disabled={!name.trim() || busy !== null} className="dialog-action bg-white text-black disabled:opacity-50">
+              <button disabled={!name.trim() || busy !== null} className="dialog-action bg-action text-on-action disabled:opacity-50">
                 {busy !== null ? "正在保存…" : created ? "重试加入" : "创建并加入"}
               </button>
             </div>
           </form>
         ) : (
           <>
-            <label className="mx-1 flex items-center gap-2 rounded-xl bg-white/[.07] px-3 py-2.5 text-white/60">
+            <label className="mx-1 flex items-center gap-2 rounded-xl bg-surface/[.07] px-3 py-2.5 text-content/60">
               <Search size={16} />
               <input type="search" value={query} onChange={event => setQuery(event.target.value)}
-                aria-label="搜索歌单" placeholder="搜索歌单" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none" />
+                aria-label="搜索歌单" placeholder="搜索歌单" className="min-w-0 flex-1 bg-transparent text-sm text-content outline-none" />
             </label>
             <button type="button" disabled={busy !== null} onClick={() => { setCreating(true); setError(""); setName(query.trim().slice(0, 40)); }}
-              className="mt-2 flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm text-[var(--accent-lit)] hover:bg-white/5">
+              className="mt-2 flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm text-[var(--accent-lit)] hover:bg-surface/5">
               <Plus size={17} />新建歌单
             </button>
             <div className="subtle-scroll min-h-0 overflow-y-auto overscroll-contain">
@@ -115,27 +115,27 @@ export function PlaylistPicker({ userId, song, playlists, create, add, onClose, 
                 const source = playlistSource(pl);
                 return (
                   <button key={pl.id} type="button" disabled={exists || busy !== null}
-                    onClick={() => void save(pl)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left enabled:hover:bg-white/10">
+                    onClick={() => void save(pl)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left enabled:hover:bg-surface/10">
                     <span className="size-10 shrink-0 overflow-hidden rounded-lg"><PlaylistCover playlist={pl} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">{pl.name}</span>
-                      <span className="block text-xs text-white/50">{pl.songs.length} 首
+                      <span className="block text-xs text-content/50">{pl.songs.length} 首
                         {source && " · " + source}
                       </span>
                     </span>
-                    {exists ? <Check aria-label="已添加" size={17} className="text-emerald-300" />
+                    {exists ? <Check aria-label="已添加" size={17} className="text-success" />
                       : busy === pl.id ? <LoaderCircle size={16} className="animate-spin" />
-                      : hidden && <span className="text-xs text-white/60">恢复</span>}
+                      : hidden && <span className="text-xs text-content/60">恢复</span>}
                   </button>
                 );
               })}
-              {!filtered.length && <p className="py-6 text-center text-sm text-white/50">
+              {!filtered.length && <p className="py-6 text-center text-sm text-content/50">
                 {playlists.length ? "没有找到歌单" : "暂无歌单"}
               </p>}
             </div>
           </>
         )}
-        {error && <p role="alert" className="mt-3 px-1 text-xs text-amber-200">{error}</p>}
+        {error && <p role="alert" className="mt-3 px-1 text-xs text-warning">{error}</p>}
       </div>
     </dialog>
   );

@@ -73,19 +73,19 @@ export function ConfirmLibraryAction({
           cancel();
         }
       }}
-      className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-sm overflow-y-auto rounded-2xl border border-white/15 bg-[#171d2a] p-5 text-white surface-shadow backdrop:bg-black/65"
+      className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-sm overflow-y-auto rounded-2xl border border-line/15 bg-confirm p-5 text-content surface-shadow backdrop:bg-scrim/65"
     >
       <h2 id={`${id}-title`} className="break-words text-lg font-bold">{title}</h2>
-      <p id={`${id}-description`} className="mt-2 text-sm leading-relaxed text-white/75">{description}</p>
-      {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
-      {busy && <p role="status" className="mt-3 text-sm text-white/75">正在处理…</p>}
+      <p id={`${id}-description`} className="mt-2 text-sm leading-relaxed text-content/75">{description}</p>
+      {error && <p role="alert" className="mt-3 text-sm text-error-soft">{error}</p>}
+      {busy && <p role="status" className="mt-3 text-sm text-content/75">正在处理…</p>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button ref={cancelRef} type="button" aria-disabled={busy} onClick={cancel}
-          className="dialog-action bg-white/10 hover:bg-white/15 aria-disabled:opacity-50">
+          className="dialog-action bg-surface/10 hover:bg-surface/15 aria-disabled:opacity-50">
           取消
         </button>
         <button type="button" aria-disabled={busy} onClick={() => void submit()}
-          className="dialog-action bg-rose-700 font-semibold hover:bg-rose-600 aria-disabled:opacity-50">
+          className="dialog-action bg-danger font-semibold hover:bg-danger-hover aria-disabled:opacity-50">
           {actionLabel}
         </button>
       </div>

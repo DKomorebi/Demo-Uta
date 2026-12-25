@@ -1,0 +1,254 @@
+/* 胶片颗粒 */
+.cinema-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 首页歌曲焦点轨道 */
+.hero-rail {
+  position: relative;
+  width: 100%;
+}
+.hero-rail-viewport {
+  position: relative;
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 48px;
+  touch-action: pan-y pinch-zoom;
+}
+.hero-rail-viewport.is-overflowing {
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-size: 100% calc(100% + 96px);
+  -webkit-mask-size: 100% calc(100% + 96px);
+  mask-position: 0 -48px;
+  -webkit-mask-position: 0 -48px;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-clip: no-clip;
+  -webkit-mask-clip: no-clip;
+}
+.hero-rail-track {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  flex: 0 0 auto;
+  width: max-content;
+  margin-inline: auto;
+  gap: 20px;
+  padding: 22px 28px 10px;
+  will-change: transform;
+}
+.hero-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: clamp(100px, 8.2vw, 122px);
+  flex: none;
+  perspective: 900px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--home-cover-radius);
+  background: none;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero-card-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--home-cover-radius);
+  overflow: hidden;
+  background: rgb(var(--surface-rgb) / 0.05);
+  box-shadow: var(--surface-shadow);
+  transform-origin: 50% 50%;
+  will-change: transform, filter;
+  transition: box-shadow 180ms var(--ease-cinema);
+}
+.hero-card.is-focused .hero-card-art {
+  box-shadow:
+    var(--surface-shadow),
+    0 0 0 1px rgb(var(--surface-rgb) / 0.2),
+    0 0 38px var(--accent-soft);
+}
+.hero-card:focus-visible .hero-card-art {
+  outline: 2px solid var(--accent-lit);
+  outline-offset: 4px;
+}
+.hero-card-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.hero-card-sheen {
+  position: absolute;
+  inset: -35%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(112deg, transparent 34%, rgb(var(--surface-rgb) / 0.26) 47%, var(--cover-sheen) 52%, transparent 66%);
+  transform: translateX(-55%);
+}
+.hero-card.is-focused .hero-card-sheen {
+  animation: hero-sheen 640ms var(--ease-cinema) both;
+}
+@keyframes hero-sheen {
+  0% { opacity: 0; transform: translateX(-55%); }
+  22% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateX(55%); }
+}
+.hero-card-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+}
+.hero-card-name,
+.hero-card-artist {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: rgb(var(--content-rgb) / 0.86);
+  transition: color 260ms ease, opacity 280ms ease, transform 360ms var(--ease-cinema);
+}
+.hero-card-artist {
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgb(var(--content-rgb) / 0.46);
+  transition: color 260ms ease, opacity 280ms ease, transform 360ms var(--ease-cinema);
+}
+.hero-card.is-focused .hero-card-name { color: rgb(var(--content-rgb)); }
+.hero-card.is-focused .hero-card-artist { color: rgb(var(--content-rgb) / 0.72); }
+/* 只显示聚焦卡片的文字，其余封面保留占位，与 PS5 主页一致。 */
+.hero-card:not(.is-focused) .hero-card-name,
+.hero-card:not(.is-focused) .hero-card-artist {
+  opacity: 0;
+  transform: translateY(-18px);
+  transition: color 160ms ease, opacity 120ms ease-in, transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition-delay: 0ms;
+}
+/* 退场与入场顺序相反：歌手先收起，歌名稍后收起，封面随焦点移走缩小。
+   歌名先上移，透明度延迟到位移过半后再淡出，让上移过程可见。 */
+.hero-card:not(.is-focused) .hero-card-name {
+  opacity: 0;
+  transform: translateY(-18px);
+  transition: color 160ms ease, opacity 160ms ease-in 60ms, transform 240ms cubic-bezier(0.4, 0, 0.2, 1) 30ms;
+  transition-delay: 0ms;
+}
+/* 只有聚焦卡片显示文字，因此它的文字区域可以比封面更宽，居中向两侧展开，减少省略。 */
+.hero-card.is-focused .hero-card-meta {
+  width: 260px;
+}
+/* 入场顺序：封面先放大，歌名稍后出现，歌手再跟上，形成拖尾式的层次。 */
+.hero-card.is-focused .hero-card-name {
+  transition-delay: 60ms;
+}
+.hero-card.is-focused .hero-card-artist {
+  transition-delay: 120ms;
+}
+
+/* 骨架屏 */
+.hero-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: clamp(100px, 8.2vw, 122px);
+  flex: none;
+  pointer-events: none;
+}
+.hero-skeleton-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--home-cover-radius);
+}
+.hero-skeleton-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+}
+.hero-skeleton-line {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-pill);
+}
+.hero-skeleton-line:first-child { width: 72%; height: 12px; }
+.hero-skeleton-line:last-child { width: 46%; }
+.hero-skeleton-art,
+.hero-skeleton-line {
+  position: relative;
+  overflow: hidden;
+  background: rgb(var(--surface-rgb) / 0.07);
+}
+.hero-skeleton-art::after,
+.hero-skeleton-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgb(var(--surface-rgb) / 0.13) 45%, transparent 70%);
+  transform: translateX(-100%);
+  animation: hero-shimmer 1.6s ease-in-out infinite;
+  animation-delay: var(--sk-delay, 0ms);
+}
+@keyframes hero-shimmer {
+  to { transform: translateX(100%); }
+}
+.hero-rail-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 190px;
+  padding: 24px 28px 36px;
+  font-size: 13px;
+  color: rgb(var(--content-rgb) / 0.55);
+}
+.hero-rail-empty button {
+  padding: 7px 16px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--surface-rgb) / 0.1);
+  color: rgb(var(--content-rgb) / 0.85);
+  font-size: 12px;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.hero-rail-empty button:hover {
+  background: rgb(var(--surface-rgb) / 0.18);
+  color: rgb(var(--content-rgb));
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-card-art, .hero-card-name, .hero-card-artist,
+  .hero-card:not(.is-focused) .hero-card-name, .hero-card:not(.is-focused) .hero-card-artist,
+  .hero-card.is-focused .hero-card-name, .hero-card.is-focused .hero-card-artist { transition: none; transition-delay: 0ms; }
+  .hero-card-sheen { display: none; }
+  .hero-skeleton-art::after,
+  .hero-skeleton-line::after {
+    animation: none;
+    opacity: 0.35;
+    transform: none;
+  }
+}
