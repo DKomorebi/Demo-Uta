@@ -4,7 +4,7 @@ import { HOLD_RING_DELAY_MS, LONG_PRESS_MS } from "@/config/interaction";
 export interface Guide {
   title: string;
   text: string;
-  demo?: "lyrics" | "pitch" | "loop";
+  demo?: "lyrics" | "adjustments" | "loop" | "background";
   steps?: string[];
 }
 
@@ -29,7 +29,7 @@ export const guides: Guide[] = [
   {
     title: "调整音调、速度和人声",
     text: `打开播放控制面板，手机上选择「练唱」。点 − 或 ＋，每次改变一个半音，最多上下各调 ${MAX_SEMITONES} 个半音。长按可连续调整，点中间的数值恢复原调。`,
-    demo: "pitch",
+    demo: "adjustments",
     steps: [`拖动秒表旁的滑条，可从原速放慢到 ${MIN_PLAYBACK_RATE}×。点秒表恢复原速。`, "向左拖动麦克风旁的滑条，逐渐弱化原唱。点麦克风可在原声和上次的弱化程度之间切换。"],
   },
   {
@@ -48,7 +48,8 @@ export const guides: Guide[] = [
   },
   {
     title: "切换背景",
-    text: "在播放控制面板底部切换沉浸、柔和或专注。前两种模式随封面取色，专注模式使用纯色背景。触屏设备可能使用静态背景。选择会保存在当前浏览器。",
+    demo: "background",
+    text: "上方从左到右是沉浸、柔和、专注。点击即可切换全局背景，也可以在播放控制面板底部切换。前两种模式随封面取色，专注模式使用纯色背景。触屏设备可能使用静态背景。选择会保存在当前浏览器。",
   },
 ];
 

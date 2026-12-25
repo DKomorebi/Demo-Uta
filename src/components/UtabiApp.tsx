@@ -23,7 +23,7 @@ import { PlatformSyncModal } from "./PlatformSyncModal";
 import { TrackNavigation } from "./TrackNavigation";
 import { PlayerTopBar } from "./PlayerTopBar";
 import { VolumeHoldRing, type VolumeRingPhase } from "./VolumeHoldRing";
-import { PlayerControlDock } from "./PlayerControlDock";
+import { BackgroundSelector, PlayerControlDock } from "./PlayerControlDock";
 import {
   DEFAULT_PALETTE,
   extractAlbumPalette,
@@ -1494,6 +1494,7 @@ export function UtabiApp() {
       </div>
 
       <LibraryDrawer
+        backgroundSelector={<BackgroundSelector background={background ?? "immersive"} onBackgroundChange={selectBackground} />}
         sync={library}
         open={drawerOpen}
         isPlaying={isPlaying}

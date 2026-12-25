@@ -149,13 +149,7 @@
   align-items: center;
   column-gap: 10px;
   padding: 0 12px 0 4px;
-  border-radius: calc(var(--radius-segment) - 4px);
   color: rgb(var(--content-rgb) / .78);
-  transition: background-color 240ms ease, color 180ms ease;
-}
-.dock-volume:has(input[data-dragging]), .dock-volume:focus-within {
-  background: rgb(var(--surface-rgb) / .05);
-  color: rgb(var(--content-rgb));
 }
 .volume-range {
   position: relative;
@@ -204,9 +198,6 @@
   outline: 2px solid rgb(var(--content-rgb));
   outline-offset: 4px;
   height: 10px;
-}
-@media (hover: hover) {
-  .volume-range input:hover + .volume-track { height: 9px; }
 }
 .volume-range input[data-dragging] + .volume-track {
   height: 16px;

@@ -1,53 +1,30 @@
-import { useState } from "react";
-import { Minus, Pause, Play, Plus } from "lucide-react";
-import { MAX_SEMITONES } from "@/config/player";
+import { type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { AdjustmentDemo, LoopDemo } from "./PracticeDemo";
 import { articles, guides, questions, shortcuts } from "@/content/help";
 import { releases, unreleased } from "@/content/changelog";
 
-function PitchDemo() {
-  const [pitch, setPitch] = useState(0);
-  return (
-    <div className="about-demo">
-      <div className="mx-auto flex max-w-60 items-center justify-between">
-        <button aria-label="示例降低一个半音" disabled={pitch <= -MAX_SEMITONES} onClick={() => setPitch(pitch - 1)}><Minus size={18} /></button>
-        <button aria-label="示例恢复原调" onClick={() => setPitch(0)}>
-          <span aria-live="polite">{pitch === 0 ? "原调" : `${pitch > 0 ? "+" : ""}${pitch} 半音`}</span>
-        </button>
-        <button aria-label="示例升高一个半音" disabled={pitch >= MAX_SEMITONES} onClick={() => setPitch(pitch + 1)}><Plus size={18} /></button>
-      </div>
-      <p>试试调整音调，不会改变歌曲设置</p>
-    </div>
-  );
+function Fold({ title, detail, children }: { title: string; detail?: string; children: ReactNode }) {
+  return <details className="about-fold">
+    <summary>
+      <span className="min-w-0 flex-1">{title}</span>
+      {detail && <span className="max-w-[45%] text-right text-xs text-content/65">{detail}</span>}
+      <ChevronDown aria-hidden="true" size={16} className="shrink-0 text-content/55" />
+    </summary>
+    <div className="about-fold-body">{children}</div>
+  </details>;
 }
 
-function LoopDemo() {
-  const [playing, setPlaying] = useState(false);
-  return (
-    <div className="about-demo">
-      <div className="mx-5 mb-8 mt-4 h-1 rounded-full bg-surface/15">
-        <div className="relative ml-[20%] h-full w-[60%] bg-current">
-          <span className="absolute -left-1 top-2">A</span>
-          <span className="absolute -right-1 top-2">B</span>
-          <span className="about-playhead" style={{ animationPlayState: playing ? "running" : "paused" }} />
-        </div>
-      </div>
-      <button className="mx-auto gap-2" onClick={() => setPlaying(!playing)}>
-        {playing ? <Pause size={16} /> : <Play size={16} />}
-        {playing ? "暂停演示" : "演示 AB 循环"}
-      </button>
-    </div>
-  );
-}
-
-function GuideBody({ index }: { index: number }) {
+function GuideBody({ index, backgroundSelector }: { index: number; backgroundSelector: ReactNode }) {
   const guide = guides[index];
   return <>
+    {guide.demo === "background" && <div className="mb-3">{backgroundSelector}</div>}
     {guide.demo === "loop" && <LoopDemo />}
-    {guide.demo === "pitch" && <PitchDemo />}
+    {guide.demo === "adjustments" && <AdjustmentDemo />}
     {guide.demo === "lyrics" && (
-      <div className="about-demo">
+      <div className="about-demo py-4 text-center text-[var(--accent-lit)]">
         <div className="text-2xl font-semibold" lang="ja"><ruby>海<rt>うみ</rt></ruby>の<ruby>色<rt>いろ</rt></ruby></div>
-        <p>海的颜色</p>
+        <p className="mt-1 text-sm text-content/80">海的颜色</p>
       </div>
     )}
     <p>{guide.text}</p>
@@ -80,12 +57,17 @@ export const titles = {
 export type Page = keyof typeof titles;
 
 export interface BuildInfo {
+  contributors?: { total: number; avatars: { login: string; avatar: string }[] };
   version: string;
   commit?: string;
   packages: { name: string; version: string; license: string; url: string; text: string }[];
 }
 
-export function AboutContent({ page, info }: { page: Exclude<Page, "home">; info?: BuildInfo }) {
+export function AboutContent({ page, info, backgroundSelector }: {
+  page: Exclude<Page, "home">;
+  info?: BuildInfo;
+  backgroundSelector: ReactNode;
+}) {
   switch (page) {
     case "changes":
       return <div className="about-history">
@@ -101,15 +83,11 @@ export function AboutContent({ page, info }: { page: Exclude<Page, "home">; info
         </section>)}
       </div>;
     case "help":
-      return guides.map((guide, index) => <details key={guide.title} className="about-fold">
-        <summary>{guide.title}</summary>
-        <div><GuideBody index={index} /></div>
-      </details>);
+      return guides.map((guide, index) => <Fold key={guide.title} title={guide.title}>
+        <GuideBody index={index} backgroundSelector={backgroundSelector} />
+      </Fold>);
     case "faq":
-      return questions.map(([question, answer]) => <details key={question} className="about-fold">
-        <summary>{question}</summary>
-        <div>{answer}</div>
-      </details>);
+      return questions.map(([question, answer]) => <Fold key={question} title={question}>{answer}</Fold>);
     case "keys":
       return Object.entries(shortcuts).map(([name, rows]) => <section key={name} className="mb-6">
         <h3>{name}</h3>
@@ -121,18 +99,12 @@ export function AboutContent({ page, info }: { page: Exclude<Page, "home">; info
         </dl>
       </section>);
     case "licenses":
-      return info?.packages.map(pkg => <details key={pkg.name} className="about-fold">
-        <summary>
-          <span className="min-w-0 flex-1">{pkg.name}</span>
-          <span className="max-w-[45%] text-right text-xs text-content/65">{pkg.license}</span>
-        </summary>
-        <div>
-          <a href={pkg.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-            {pkg.version} · {pkg.text ? "查看项目" : "查看许可与项目说明"} ↗
-          </a>
-          {pkg.text && <pre className="mt-3 select-text whitespace-pre-wrap break-words text-xs leading-5">{pkg.text}</pre>}
-        </div>
-      </details>);
+      return info?.packages.map(pkg => <Fold key={pkg.name} title={pkg.name} detail={pkg.license}>
+        <a href={pkg.url} target="_blank" rel="noopener noreferrer" className="text-sm text-[var(--accent-lit)] hover:underline underline-offset-4">
+          {pkg.version} · {pkg.text ? "查看项目" : "查看许可与项目说明"} ↗
+        </a>
+        {pkg.text && <pre className="mt-4 select-text whitespace-pre-wrap text-xs leading-5 [overflow-wrap:anywhere]">{pkg.text}</pre>}
+      </Fold>);
     case "resources":
     case "privacy":
       return articles[page].map(([title, text]) => <section key={title} className="mb-5">

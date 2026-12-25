@@ -42,6 +42,32 @@ const backgroundOptions = [
 const tabBarClass = "dock-tabs grid grid-cols-3 bg-surface/[0.06]";
 const tabButtonClass = "flex h-11 md:h-9 items-center justify-center transition text-content/50 hover:text-content/85 aria-pressed:text-content";
 
+export function BackgroundSelector({ background, onBackgroundChange }: Pick<PlayerControlDockProps, "background" | "onBackgroundChange">) {
+  return (
+    <div
+      role="group"
+      aria-label="背景模式"
+      className={tabBarClass}
+      style={{ "--tab": backgroundOptions.findIndex(option => option.mode === background) } as CSSProperties}
+    >
+      {backgroundOptions.map(({ mode, label, icon: Icon }) => (
+        <button
+          key={mode}
+          type="button"
+          title={label}
+          aria-label={label}
+          aria-pressed={background === mode}
+          onClick={() => onBackgroundChange(mode)}
+          className={tabButtonClass}
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+
 type DockSubView = "controls" | "queue" | "playlist";
 
 interface PlayerControlDockProps extends PracticeProps {
@@ -325,26 +351,7 @@ export function PlayerControlDock({
                 action={volume === 0 ? "取消静音" : "静音"} onAction={handleToggleMute}
                 icon={<span key={VolumeIcon.displayName} className="dock-icon"><VolumeIcon size={18} /></span>} />
             </PracticeControls>
-            <div
-              role="group"
-              aria-label="背景模式"
-              className={tabBarClass}
-              style={{ "--tab": backgroundOptions.findIndex(option => option.mode === background) } as CSSProperties}
-            >
-              {backgroundOptions.map(({ mode, label, icon: Icon }) => (
-                <button
-                  key={mode}
-                  type="button"
-                  title={label}
-                  aria-label={label}
-                  aria-pressed={background === mode}
-                  onClick={() => onBackgroundChange(mode)}
-                  className={tabButtonClass}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
+            <BackgroundSelector background={background} onBackgroundChange={onBackgroundChange} />
           </div>
 
           {/* 播放队列 */}

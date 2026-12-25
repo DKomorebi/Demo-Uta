@@ -18,6 +18,7 @@ import { LibraryDetail } from "./LibraryDetail";
 gsap.registerPlugin(useGSAP);
 
 interface LibraryDrawerProps {
+  backgroundSelector: React.ReactNode;
   sync: ReturnType<typeof useLibrary>;
   open: boolean;
   currentTrack: SongMeta | null;
@@ -37,7 +38,7 @@ type Confirmation = { userId: number; trigger: HTMLButtonElement } & (
 );
 
 export function LibraryDrawer({
-  sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, guestHistory, onLogin, onPlayQueue, onClearHistory,
+  backgroundSelector, sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, guestHistory, onLogin, onPlayQueue, onClearHistory,
 }: LibraryDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -276,7 +277,7 @@ export function LibraryDrawer({
                     else showToast("退出失败，请检查网络");
                   }} />
               ) : selection === "about" ? (
-                <AboutPage page={aboutSection} setPage={setAboutSection} />
+                <AboutPage backgroundSelector={backgroundSelector} page={aboutSection} setPage={setAboutSection} />
               ) : (
                 <LibraryDetail selection={selection} sync={sync} guestHistory={guestHistory} currentTrack={currentTrack} isPlaying={isPlaying}
                   adding={addingTo === playlist?.id} showToast={showToast} onPlayQueue={playFromLibrary} />
