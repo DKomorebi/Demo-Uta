@@ -21,10 +21,6 @@ const OUTER_SIZE = RING_SIZE + VOLUME_RING.inset * 2;
 const timing = MOTION.volumeRing;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-const HOLD_START = "#ff5a5f";
-const HOLD_END = "#4ade80";
-const VOLUME_COLOR = "#7fd7ff";
-
 export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
   const active = phase !== "idle";
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -53,6 +49,8 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
     if (!root || !ring || !pointer || !icon || !label) return;
     if (!active && lastActiveRef.current.phase === "idle") return;
 
+    // GSAP 需要具体的颜色值才能在两种主题色之间插值。
+    const colors = getComputedStyle(root);
     const animation = gsap.timeline();
     if (!active) {
       animation.to(root, { scale: 1.16, autoAlpha: 0, duration: timing.exit / 1000, delay: timing.exitDelay / 1000, ease: "power2.in" });
@@ -61,11 +59,11 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
         .set([icon, label], { opacity: 0 })
         .fromTo(root, { scale: .78, autoAlpha: 0 },
           { scale: 1, autoAlpha: .96, duration: timing.enter / 1000, ease: "power2.out" }, 0)
-        .fromTo(ring, { color: HOLD_START, strokeDashoffset: CIRCUMFERENCE },
-          { color: HOLD_END, strokeDashoffset: 0, autoRound: false, duration: LONG_PRESS_MS / 1000, ease: "none" }, 0);
+        .fromTo(ring, { color: colors.getPropertyValue("--ring-start").trim(), strokeDashoffset: CIRCUMFERENCE },
+          { color: colors.getPropertyValue("--ring-end").trim(), strokeDashoffset: 0, autoRound: false, duration: LONG_PRESS_MS / 1000, ease: "none" }, 0);
     } else {
       animation.to(root, { scale: 1.04, duration: .13, repeat: 1, yoyo: true, ease: "sine.inOut" })
-        .to(ring, { color: VOLUME_COLOR, duration: .28 }, 0)
+        .to(ring, { color: colors.getPropertyValue("--ring-volume").trim(), duration: .28 }, 0)
         .to(pointer, { opacity: 0, scale: .75, duration: .12 }, 0)
         .fromTo(icon, { opacity: 0, scale: .8 }, { opacity: 1, scale: 1, duration: .18 }, .08)
         .fromTo(label, { opacity: 0, y: 3 }, { opacity: 1, y: 0, duration: .2 }, .12);
@@ -92,7 +90,7 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
       style={{ width: OUTER_SIZE, height: OUTER_SIZE }}
       data-stop-stage-click
       aria-hidden="true"
-      className="thin-glass pointer-events-none fixed left-1/2 top-1/2 z-[65] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden rounded-full invisible opacity-0 text-white"
+      className="thin-glass pointer-events-none fixed left-1/2 top-1/2 z-volume grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden rounded-full invisible opacity-0 text-content"
     >
       <svg
         width={RING_SIZE}
@@ -105,7 +103,7 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
           cy={RING_SIZE / 2}
           r={RADIUS}
           fill="none"
-          stroke="rgba(255,255,255,0.18)"
+          stroke="var(--ring-track)"
           strokeWidth={STROKE}
         />
         <circle

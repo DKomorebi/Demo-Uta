@@ -94,7 +94,7 @@
   inset: -35%;
   pointer-events: none;
   opacity: 0;
-  background: linear-gradient(112deg, transparent 34%, rgb(var(--surface-rgb) / 0.26) 47%, rgba(255, 226, 170, 0.18) 52%, transparent 66%);
+  background: linear-gradient(112deg, transparent 34%, rgb(var(--surface-rgb) / 0.26) 47%, var(--cover-sheen) 52%, transparent 66%);
   transform: translateX(-55%);
 }
 .hero-card.is-focused .hero-card-sheen {

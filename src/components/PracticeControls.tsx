@@ -75,7 +75,7 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
   }
 
   return <>
-    <div className="dock-adjustments rounded-[14px] bg-white/[0.05] p-1">
+    <div className="dock-adjustments rounded-segment bg-surface/[0.05] p-1">
       {children}
       <DockSlider label="播放倍速" value={rate} min={MIN_PLAYBACK_RATE} onChange={setRate}
         icon={<Timer size={18} />} action="恢复原速" onAction={() => setRate(1)} />
@@ -88,7 +88,7 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
         action={vocalReduction.level < 1 ? "恢复原声" : "弱化人声"}
         onAction={vocalReduction.toggle}
       />
-      <div role="group" aria-label="调性" className="grid grid-cols-3 gap-2 text-white/85">
+      <div role="group" aria-label="调性" className="grid grid-cols-3 gap-2 text-content/85">
         <PitchStep pitch={player.pitch} direction={-1} ready={ready} />
         <button type="button" className="dock-action text-sm tabular-nums" data-active={semitones !== 0}
           aria-label="恢复原调" title="恢复原调" disabled={!semitones} onClick={resetPitch}>
@@ -97,7 +97,7 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
         <PitchStep pitch={player.pitch} direction={1} ready={ready} />
       </div>
     </div>
-    {error && <p role="alert" className="text-center text-xs text-white/75">{error}</p>}
+    {error && <p role="alert" className="text-center text-xs text-content/75">{error}</p>}
     <div className="loop-actions grid grid-cols-2 gap-2">
       <button className="dock-action text-xs" type="button" disabled={!ready || !lines.length} aria-pressed={single} onClick={toggleLine} title="单句循环" aria-label="单句循环"><Repeat2 size={18} /><span className="md:hidden">单句</span></button>
       <button className="dock-action ab-loop text-sm leading-none" type="button" disabled={!ready} aria-pressed={ab} title={lines.length ? "A 取当前句开头，B 取当前句结尾" : "按当前播放时间设置"} onClick={() => markAB(lines)}
@@ -107,7 +107,7 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
         <span className={!ab && pointA === null ? "opacity-50" : ""}>B</span>
       </button>
     </div>
-    <div className="loop-status">{(loop || pointA !== null) && <div role="status" className="dock-content flex items-center justify-between text-xs text-white/80">
+    <div className="loop-status">{(loop || pointA !== null) && <div role="status" className="dock-content flex items-center justify-between text-xs text-content/80">
       {loop ? (single ? "单句 " : "AB ") + formatTime(loop.start) + " – " + formatTime(loop.end) : "A " + formatTime(pointA!)}
       <button aria-label="清除循环" className="p-2" onClick={() => setLoop(null)}><X size={16}/></button>
     </div>}</div>

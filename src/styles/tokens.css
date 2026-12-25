@@ -20,8 +20,12 @@
   --dock-width: 324px;
   --dock-padding: 16px;
   --dock-cover-size: 68px;
+  --lyric-gap: 1rem;
+  --lyric-gap-small: 0.75rem;
   --lyric-size: clamp(2.2rem, 4.6vw, 4.1rem);
   --lyric-size-small: clamp(1.7rem, 7.2vw, 2.55rem);
+  --translation-delay: 180ms;
+  --translation-duration: 300ms;
   --translation-size: clamp(1.24rem, 1.78vw, 1.62rem);
   --ruby-size: 0.33em;
 

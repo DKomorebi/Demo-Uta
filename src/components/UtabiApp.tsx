@@ -284,12 +284,9 @@ export function UtabiApp() {
   useEffect(() => {
     if (albumPalette === DEFAULT_PALETTE) return;
     const style = document.documentElement.style;
-    const rgb = albumPalette.accent.join(", ");
-    style.setProperty("--accent-lit", `rgb(${rgb})`);
-    style.setProperty("--accent-soft", `rgba(${rgb}, 0.24)`);
-    style.setProperty("--accent-glow", `rgba(${rgb}, 0.52)`);
+    style.setProperty("--album-accent-rgb", albumPalette.accent.join(" "));
     return () => {
-      for (const key of ["--accent-lit", "--accent-soft", "--accent-glow"]) style.removeProperty(key);
+      style.removeProperty("--album-accent-rgb");
     };
   }, [albumPalette]);
   // 首页先展示播放历史，剩余位置用精选歌曲补齐。
@@ -480,7 +477,7 @@ export function UtabiApp() {
         x: 0,
         y: 0,
         scale: 1,
-        borderRadius: 18,
+        borderRadius: "var(--home-cover-radius)",
         filter: "blur(0px)",
         autoAlpha: 0.96,
       });
@@ -1183,7 +1180,7 @@ export function UtabiApp() {
   };
 
   return (
-    <div ref={appRootRef} className="relative h-dvh w-full overflow-hidden bg-[#18181b]"
+    <div ref={appRootRef} className="relative h-dvh w-full overflow-hidden bg-canvas"
       data-player-background={background}>
       <HomeIntro reduceMotion={reduceMotion} onDone={revealHero} />
       {staticMode && (
@@ -1219,9 +1216,9 @@ export function UtabiApp() {
         {/* 首页壁纸与遮罩 */}
         <div
           ref={heroBgRef}
-          className="fixed inset-0 z-[5] overflow-hidden pointer-events-none"
+          className="fixed inset-0 z-wallpaper overflow-hidden pointer-events-none"
           style={{ background: showImmersive
-            ? "linear-gradient(155deg, #1b2438 0%, #161d2f 48%, #121726 100%)"
+            ? "var(--hero-base)"
             : "inherit" }}
           aria-hidden="true"
         >
@@ -1242,8 +1239,7 @@ export function UtabiApp() {
               <div
                 className="absolute inset-0"
                 style={{
-                  background:
-                    "radial-gradient(ellipse 80% 62% at 50% 20%, rgba(28, 38, 62, 0.14) 0%, rgba(16, 22, 36, 0.54) 64%, rgba(13, 18, 30, 0.82) 100%), linear-gradient(to bottom, rgba(20, 26, 42, 0.14) 0%, rgba(16, 21, 35, 0.50) 56%, rgba(13, 17, 28, 0.84) 94%)",
+                  background: "var(--hero-shade)",
                 }}
               />
               <div className="cinema-grain absolute inset-0 opacity-[0.028] mix-blend-overlay" />
@@ -1294,7 +1290,7 @@ export function UtabiApp() {
 
         {/* 首页歌曲列表 */}
         <div className="hero-anim-in phone-picks flex w-full max-w-[1280px] flex-col items-center">
-          <h2 className="hero-picks-title mb-3 self-start text-base font-semibold tracking-wide text-white/85 md:hidden">
+          <h2 className="hero-picks-title mb-3 self-start text-base font-semibold tracking-wide text-content/85 md:hidden">
             {historySongs.length ? "最近播放" : "精选歌曲"}
           </h2>
           <HeroSongRail
@@ -1373,13 +1369,13 @@ export function UtabiApp() {
             e.stopPropagation();
           }
         }}
-        className="progress-footer pointer-events-none fixed inset-x-0 bottom-0 z-[35] flex flex-col gap-3 px-6 pb-6 pt-2 md:px-16 md:pb-8"
+        className="progress-footer pointer-events-none fixed inset-x-0 bottom-0 z-progress flex flex-col gap-3 px-6 pb-6 pt-2 md:px-16 md:pb-8"
       >
-        <div className="flex min-w-0 items-center gap-1 text-sm text-white/45">
+        <div className="flex min-w-0 items-center gap-1 text-sm text-content/45">
           <span hidden={!showProgress} className="min-w-0 flex-1 truncate tracking-[0.04em] max-md:hidden">
             {view === "hero" && currentTrack ? `${currentTrack.name} · ${currentTrack.artists}` : statusHint}
           </span>
-          <span hidden={!showProgress} className="min-w-0 flex-1 truncate text-left text-xs text-white/80 md:hidden">{statusHint}</span>
+          <span hidden={!showProgress} className="min-w-0 flex-1 truncate text-left text-xs text-content/80 md:hidden">{statusHint}</span>
           <span hidden={!showProgress} ref={clockRef} className="shrink-0 tracking-[0.04em] tabular-nums">
             0:00 / 0:00
           </span>
@@ -1465,23 +1461,23 @@ export function UtabiApp() {
         >
           <div
             ref={progressTipRef}
-            className="pointer-events-none absolute bottom-6 left-0 -translate-x-1/2 rounded-full bg-[#0a0e16]/85 px-2.5 py-0.5 text-xs font-semibold text-white opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100 group-[.is-dragging]:opacity-100"
+            className="pointer-events-none absolute bottom-6 left-0 -translate-x-1/2 rounded-pill bg-progress-label/85 px-2.5 py-0.5 text-xs font-semibold text-content opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100 group-[.is-dragging]:opacity-100"
           >
             0:00
           </div>
-          <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/[0.18] transition-[height] duration-150 group-hover:h-[6px] group-[.is-dragging]:h-[6px]">
+          <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-surface/[0.18] transition-[height] duration-150 group-hover:h-[6px] group-[.is-dragging]:h-[6px]">
             <div
               ref={progressFillRef}
               className="h-full w-full origin-left scale-x-0 will-change-transform"
               style={{
-                background: "linear-gradient(90deg, rgba(255,255,255,0.78), var(--accent-lit))",
+                background: "linear-gradient(90deg, var(--progress-start), var(--accent-lit))",
                 boxShadow: "0 0 14px var(--accent-glow)",
               }}
             />
           </div>
           <div
             ref={progressThumbRef}
-            className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full bg-white shadow-[0_0_14px_var(--accent-glow)] transition-transform duration-150 group-hover:scale-100 group-[.is-dragging]:scale-100"
+            className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full bg-action shadow-[0_0_14px_var(--accent-glow)] transition-transform duration-150 group-hover:scale-100 group-[.is-dragging]:scale-100"
           />
         </div>
       </footer>
@@ -1489,7 +1485,7 @@ export function UtabiApp() {
       {/* 反馈图标放在 main 外，避免被播放页的层叠上下文遮挡。 */}
       <div
         ref={playbackToastRef}
-        className="thin-glass fixed left-1/2 top-1/2 z-[70] flex h-[74px] w-[74px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-white opacity-0 invisible pointer-events-none"
+        className="thin-glass fixed left-1/2 top-1/2 z-feedback flex h-[74px] w-[74px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-content opacity-0 invisible pointer-events-none"
         aria-hidden="true"
       >
         {toastPlaying ? (
@@ -1559,7 +1555,7 @@ export function UtabiApp() {
           onSaved={message => { setPicker(null); notifySong(message); }} />
       )}
       {songNotice && <div role="status"
-        className="pointer-events-none fixed inset-x-0 bottom-[15vh] z-[95] mx-auto w-fit max-w-[90vw] truncate rounded-full bg-[#212531]/95 px-4 py-2 text-sm text-white surface-shadow">
+        className="pointer-events-none fixed inset-x-0 bottom-[15vh] z-toast mx-auto w-fit max-w-[90vw] truncate rounded-pill bg-toast/95 px-4 py-2 text-sm text-content surface-shadow">
         {songNotice}
       </div>}
 

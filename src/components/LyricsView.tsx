@@ -43,7 +43,7 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
     <section
       ref={lyricsViewportRef}
       onWheel={handleLyricsWheel}
-      className="lyrics-reel-mask relative z-[3] min-h-0 flex-1 overflow-hidden px-2 pb-14 md:px-20"
+      className="lyrics-reel-mask relative z-lyrics min-h-0 flex-1 overflow-hidden px-2 pb-14 md:px-20"
       aria-live="polite"
     >
       {audioUnavailableMsg ? (
@@ -51,30 +51,30 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
           data-stop-stage-click
           className="flex h-full w-full flex-col items-center justify-center gap-4 text-center cursor-default"
         >
-          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/75 backdrop-blur-xl">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-line/15 bg-surface/[0.06] text-content/75 backdrop-blur-xl">
             <AlertCircle className="h-7 w-7" strokeWidth={1.6} />
           </div>
-          <div className="text-2xl font-bold tracking-wide text-white md:text-3xl">
+          <div className="text-2xl font-bold tracking-wide text-content md:text-3xl">
             {audioUnavailableMsg || "找不到对应音源"}
           </div>
-          <p className="max-w-md text-sm text-white/55">
+          <p className="max-w-md text-sm text-content/55">
             请检查网络或平台账号，或尝试其他歌曲
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
             <button type="button" onClick={onRetry}
-              className="rounded-full bg-white/90 px-5 py-2 text-xs font-bold text-[#0c101a] transition hover:bg-white"
+              className="rounded-pill bg-action/90 px-5 py-2 text-xs font-bold text-on-catalog transition hover:bg-action"
             >
               重新播放
             </button>
             <button
               type="button"
               onClick={onBack}
-              className="rounded-full bg-white/10 px-5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+              className="rounded-pill bg-surface/10 px-5 py-2 text-xs font-semibold text-content transition hover:bg-surface/20"
             >
               返回选歌
             </button>
             <button type="button" onClick={onBind}
-              className="rounded-full bg-white/10 px-5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+              className="rounded-pill bg-surface/10 px-5 py-2 text-xs font-semibold text-content transition hover:bg-surface/20"
             >
               绑定平台会员音源
             </button>
@@ -89,12 +89,12 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
               <i /><i /><i />
             </div>
             {showHint && !pending && (
-              <div className="text-2xl font-semibold text-white/55">{hint}</div>
+              <div className="text-2xl font-semibold text-content/55">{hint}</div>
             )}
           </div>
           <FadingReel>
             {preparedLyrics.length ? (
-              <div key={songId} ref={lyricsReelRef} className="lyrics-reel relative flex w-full flex-col items-center gap-3 will-change-transform md:gap-4">
+              <div key={songId} ref={lyricsReelRef} className="lyrics-reel relative flex w-full flex-col items-center gap-[var(--lyric-gap-small)] will-change-transform md:gap-[var(--lyric-gap)]">
                 {preparedLyrics.map((line, lineIdx) => {
                   const isActive = lineIdx === activeLyricIdx;
                   const isNeighbor = activeLyricIdx >= 0 && Math.abs(lineIdx - activeLyricIdx) === 1;
@@ -118,7 +118,7 @@ export function LyricsView({ lyrics, timeline, audioUnavailableMsg, onRetry, onB
                         isActive ? "is-active" : isNeighbor && !isBrowsingLyrics ? "is-neighbor" : ""
                       } ${canSeek ? "pointer-events-auto" : "pointer-events-none"} ${isBrowsingLyrics ? "hover:!opacity-95" : ""}`}
                     >
-                      <div lang={line.language} className="lyric-text text-[clamp(1.7rem,7.2vw,2.55rem)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[0_8px_28px_rgba(0,0,0,0.44)] md:text-[clamp(2.2rem,4.6vw,4.1rem)]">
+                      <div lang={line.language} className="lyric-text text-[length:var(--lyric-size-small)] font-extrabold leading-[1.56] tracking-[0.035em] [word-break:keep-all] drop-shadow-[var(--lyric-shadow)] md:text-[length:var(--lyric-size)]">
                         {line.units.map((u, uIdx) =>
                           u.type === "space" ? (
                             <span

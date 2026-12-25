@@ -150,6 +150,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .reel-line.is-active .reel-trans {
-    animation: lyric-translation-in 300ms var(--ease-cinema) 180ms backwards;
+    animation: lyric-translation-in var(--translation-duration) var(--ease-cinema) var(--translation-delay) backwards;
   }
 }

@@ -118,7 +118,7 @@
     --dock-open-duration: 320ms;
     width: 100%; position: relative; max-height: calc(94dvh - var(--phone-bottom));
     padding: 0 20px 20px; gap: 10px; margin: 0;
-    border-radius: 26px 26px 0 0; box-shadow: none;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0; box-shadow: none;
   }
   .player-dock[aria-hidden="true"] { transform: translateY(100%); }
   .dock-controls button:not(.dock-volume button) { min-height: 44px; min-width: 44px; }

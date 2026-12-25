@@ -1,5 +1,12 @@
 /* 封面、工具页和播放状态的过渡相互独立，快速操作时不阻塞点击。 */
+[data-player-background="focus"] .player-dock {
+  background: var(--focus-dock-bg);
+}
+
 .player-dock {
+  width: min(var(--dock-width), calc(100vw - 40px));
+  padding: var(--dock-padding);
+  background: var(--dock-bg, var(--album-panel-bg));
   --dock-open-duration: var(--dock-enter-duration);
   visibility: hidden;
   opacity: 0;

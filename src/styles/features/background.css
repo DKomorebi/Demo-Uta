@@ -65,9 +65,9 @@
 }
 
 [data-player-background="focus"] {
-  --accent-lit: #ffd98a;
-  --accent-soft: rgba(255, 217, 138, 0.24);
-  --accent-glow: rgba(255, 217, 138, 0.16);
+  --accent-lit: rgb(var(--focus-accent-rgb));
+  --accent-soft: rgb(var(--focus-accent-rgb) / 24%);
+  --accent-glow: rgb(var(--focus-accent-rgb) / 16%);
 }
 
 [data-player-background="focus"] .search-submit {

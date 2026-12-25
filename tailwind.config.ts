@@ -30,6 +30,7 @@ const config: Config = {
         picker: "rgb(var(--dialog-picker-rgb) / <alpha-value>)",
         menu: "var(--menu-bg)",
         "source-menu": "var(--source-menu-bg)",
+        "progress-label": "rgb(var(--progress-label-rgb) / <alpha-value>)",
         toast: "rgb(var(--toast-rgb) / <alpha-value>)",
       },
       borderRadius: {
