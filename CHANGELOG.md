@@ -2,7 +2,7 @@
 
 <!-- 由 npm run changelog 生成，请编辑 src/content/changelog.ts -->
 
-## 尚未发布
+## v2.1.0 · 练唱工具与日语注音（2026-12-26）
 
 ### 新增
 
