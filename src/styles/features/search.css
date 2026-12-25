@@ -14,15 +14,13 @@
   padding-bottom: 94px;
 }
 [aria-label="选歌首页"]:has(.search-host[data-detail]) { justify-content: flex-end; }
-.search-host[data-detail][data-search-page=false]::before {
+/* 遮罩跟随全屏壁纸淡入淡出，避开搜索容器的缩放和位移。 */
+[data-player-background]:not([data-player-background=focus]):has(.search-host[data-detail][data-search-page=false]) .hero-wallpaper::after {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: -1;
-  pointer-events: none;
   background: var(--search-overlay);
 }
-[data-player-background=focus] .search-host[data-detail]::before { background: transparent; }
 .search-host[data-search-page=false] .search-command-shell.is-expanded {
   width: min(var(--search-max-width), 100%);
 }

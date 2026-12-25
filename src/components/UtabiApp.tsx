@@ -1216,7 +1216,7 @@ export function UtabiApp() {
         {/* 首页壁纸与遮罩 */}
         <div
           ref={heroBgRef}
-          className="fixed inset-0 z-wallpaper overflow-hidden pointer-events-none"
+          className="hero-wallpaper fixed inset-0 z-wallpaper overflow-hidden pointer-events-none"
           style={{ background: showImmersive
             ? "var(--hero-base)"
             : "inherit" }}
