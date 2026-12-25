@@ -1,5 +1,6 @@
 @import "../styles/tailwind.css";
 @import "../styles/tokens.css";
+/* 新增主题时，将带 :root[data-theme] 选择器的样式文件导入到默认主题之后。 */
 @import "../styles/themes/default.css";
 @import "../styles/features/background.css";
 @import "../styles/base.css";
