@@ -46,6 +46,7 @@
   max-height: calc(100dvh - 120px);
 }
 .search-detail-body {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -71,7 +72,18 @@
   height: 2px;
   background: var(--accent-lit);
 }
-.search-detail-list { padding: 24px 8px 120px 0; }
+.search-detail-list { padding: 24px 0 120px; }
+/* 搜索区居中且有最大宽度，按钮中心与页脚控制入口对齐。 */
+@media (min-width: 768px) {
+  [data-search-page=false] .search-detail-body .back-to-top {
+    right: calc(84px - (100vw - 100%) / 2);
+    translate: 50% 0;
+    bottom: 104px;
+  }
+  [data-search-page=false][data-has-playback=true] .search-detail-body .back-to-top {
+    bottom: 10px;
+  }
+}
 .search-host[data-detail][data-has-playback=true] .search-detail-list {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent 100%);

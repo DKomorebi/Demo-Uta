@@ -8,6 +8,7 @@ import { formatTime } from "@/lib/client-utils";
 import { SongButtons, type SongActions } from "./SongActions";
 import { CoverImage } from "./CoverImage";
 import { SongSourceIcon } from "./SongSourceIcon";
+import { BackToTop } from "./BackToTop";
 
 export const sections = ["综合", "单曲", "歌手", "专辑"];
 
@@ -53,6 +54,7 @@ interface Props extends SearchActions {
 export function SearchDetail({ results, keyword, section, select, source, setCatalogTarget,
   transitionToPlayer, songActions, currentId, playing }: Props) {
   const { items, hasMore, partial } = results.data;
+  const listRef = useRef<HTMLDivElement>(null);
   const all = section === 0;
   const overview = useMemo(() => all ? searchOverview(results.data, keyword) : null, [all, results.data, keyword]);
   const artistGroup = overview?.artistGroup;
@@ -133,7 +135,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
       <div className="search-detail-tabs flex shrink-0 gap-8" role="group" aria-label="详情分类">
         {sections.map((label, i) => <button key={label} aria-pressed={section === i} onClick={() => select(i)}>{label}</button>)}
       </div>
-      <div className="search-detail-list subtle-scroll min-h-0 flex-1 space-y-8 overflow-y-auto overscroll-contain">
+      <div ref={listRef} className="search-detail-list no-scrollbar min-h-0 flex-1 space-y-8 overflow-y-auto overscroll-contain">
         {partial && all && !results.loading && !results.error && <button className="text-sm text-content/60" onClick={results.retry}>部分结果暂不可用，点击重试</button>}
         {albumError && <p role="alert">{albumError}</p>}
         {empty && !partial && !results.loading && !results.error && <p className="py-20 text-center text-sm text-content/55">没有找到匹配的结果</p>}
@@ -201,6 +203,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
             {hasMore && <button className="w-full py-4 text-sm text-content/60" ref={bottom} onClick={results.more}>加载更多</button>}
           </>}
       </div>
+      <BackToTop target={listRef} />
     </>
   );
 }

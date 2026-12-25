@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { BackToTop } from "./BackToTop";
 import { useGSAP } from "@gsap/react";
 import { ChevronLeft, Ellipsis, Plus, Settings, Trash2, X } from "lucide-react";
 import { AboutPage } from "./about/AboutPage";
@@ -282,6 +283,7 @@ export function LibraryDrawer({
               )}
             </div>
           )}
+          <BackToTop key={overview ? "overview" : "detail"} target={overview ? overviewRef : detailRef} />
           {feedbackMsg && (
             <p role="status" className="pointer-events-none absolute inset-x-5 bottom-6 mx-auto w-fit max-w-[90%] truncate rounded-pill bg-scrim/90 px-5 py-3 text-sm">
               {feedbackMsg}

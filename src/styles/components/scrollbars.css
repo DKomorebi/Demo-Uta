@@ -1,4 +1,24 @@
 /* 滚动条 */
+.back-to-top {
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  background-color: color-mix(in srgb, var(--menu-bg) 84%, transparent);
+}
+.back-to-top:disabled {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+}
+.back-to-top:enabled:hover {
+  color: var(--accent-lit);
+  background-color: color-mix(in srgb, var(--menu-bg) 92%, rgb(var(--surface-rgb)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .back-to-top { transition: opacity 180ms ease, transform 180ms ease, background-color 180ms ease, color 180ms ease; }
+}
+@media (pointer: coarse) {
+  .back-to-top { width: var(--touch-height); height: var(--touch-height); }
+}
+
 .subtle-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--content-rgb) / 0.22) transparent;
