@@ -1,6 +1,6 @@
 "use client";
 
-import { PLAYER_DEFAULTS } from "@/config/player";
+import { MIN_LOOP_SECONDS, PLAYER_DEFAULTS } from "@/config/player";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LyricLine, SongMeta, TrackPayload } from "@/types/music";
 import { usePitchShift } from "./usePitchShift";
@@ -133,8 +133,8 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     if (pointA === null) {
       setLoop(null);
       setPointA(now);
-    } else if (now - pointA < 0.25) {
-      setStatusHint("B 点须在 A 点之后至少 0.25 秒");
+    } else if (now - pointA < MIN_LOOP_SECONDS) {
+      setStatusHint(`B 点须在 A 点之后至少 ${MIN_LOOP_SECONDS} 秒`);
     } else setLoop({ kind: "ab", start: pointA, end: now });
   }
 

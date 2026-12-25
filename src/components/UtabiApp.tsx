@@ -139,6 +139,7 @@ export function UtabiApp() {
     noticeTimer.current = window.setTimeout(() => setSongNotice(""), NOTICE_MS);
   }, []);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const afterLogin = useRef<(() => void) | undefined>(undefined);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [catalogTarget, setCatalogTarget] = useState<CatalogTarget>(null);
 
@@ -251,7 +252,7 @@ export function UtabiApp() {
   }, [loadFeaturedSongs,featuredKey]);
   useEffect(() => {
     if (drawerOpen && user) void refreshUserLibrary();
-    if (!user) { setDrawerOpen(false); setSyncModalOpen(false); }
+    if (!user) setSyncModalOpen(false);
   }, [drawerOpen, user?.id, refreshUserLibrary]);
   const bindingKey = user && platformAccounts.length
     ? JSON.stringify([user.id, ...platformAccounts.map(a => a.platform + a.updatedAt).sort()])
@@ -664,9 +665,13 @@ export function UtabiApp() {
 
   const handleAccount = useCallback(() => {
     setDockOpen(false);
-    if (!user) setAuthModalOpen(true);
-    else setDrawerOpen(true);
-  }, [user]);
+    setDrawerOpen(true);
+  }, []);
+
+  const closeLogin = useCallback(() => {
+    afterLogin.current = undefined;
+    setAuthModalOpen(false);
+  }, []);
 
   // 上滑统一从当前歌曲或待播队列进入播放页。
   const openPlayerFromSwipe = () => {
@@ -1065,11 +1070,7 @@ export function UtabiApp() {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (authModalOpen) {
-        if (e.key === "Escape") setAuthModalOpen(false);
-        return;
-      }
-      if (picker || drawerOpen) return;
+      if (authModalOpen || picker || drawerOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tag === "BUTTON" && e.code === "Space")) {
         if (e.key === "Escape") {
@@ -1147,9 +1148,6 @@ export function UtabiApp() {
       setPicker({ song, owner: user?.id });
       if (!user) setAuthModalOpen(true);
     },
-  };
-  const handleLogout = async () => {
-    if (await library.logout()) setDrawerOpen(false);
   };
   const handleClearHistory = useCallback(async () => {
     setGuestHistory([]);
@@ -1274,7 +1272,7 @@ export function UtabiApp() {
           detail={searchDetail} setDetail={setSearchDetail} scope={bindingKey || String(user?.id ?? "guest")}
           blocked={Boolean(picker || catalogTarget || drawerOpen || dockOpen || authModalOpen || syncModalOpen)}
           closeLayer={() => {
-            if (authModalOpen) setAuthModalOpen(false);
+            if (authModalOpen) closeLogin();
             else if (picker) setPicker(null);
             else if (syncModalOpen) setSyncModalOpen(false);
             else if (drawerOpen) setDrawerOpen(false);
@@ -1505,7 +1503,11 @@ export function UtabiApp() {
           setDrawerOpen(false);
           setSyncModalOpen(true);
         }}
-        onLogout={handleLogout}
+        guestHistory={guestHistory}
+        onLogin={resume => {
+          afterLogin.current = resume;
+          setAuthModalOpen(true);
+        }}
         onPlayQueue={(queue, start) => {
           if (!queue.length || transitioningRef.current) return;
           if (typeof start !== "number") changePlayMode(start);
@@ -1524,9 +1526,10 @@ export function UtabiApp() {
 
       <AuthModal
         open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={closeLogin}
         onAuthSuccess={account => {
           library.signedIn(account);
+          afterLogin.current?.();
           setPicker(prev => prev && { ...prev, owner: account.id });
         }}
       />

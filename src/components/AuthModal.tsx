@@ -15,7 +15,7 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDialogElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   // 退场完成后卸载表单，快速重开时也用新 key 清空非受控的密码和验证码。
@@ -26,6 +26,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
       if (!backdropRef.current || !cardRef.current || !rootRef.current) return;
       gsap.killTweensOf([backdropRef.current, cardRef.current]);
       if (open) {
+        if (!rootRef.current.open) rootRef.current.showModal();
         resetForm();
         setFormKey(key => key + 1);
         gsap.to(backdropRef.current, { autoAlpha: 1, duration: 0.25, ease: "power2.out" });
@@ -45,6 +46,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
           duration: 0.22,
           ease: "power2.in",
           onComplete: () => {
+            rootRef.current?.close();
             setFormKey(0);
             resetForm();
           },
@@ -140,10 +142,11 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
   }
 
   return (
-    <div
+    <dialog
       ref={rootRef}
-      className="fixed inset-0 z-auth flex items-center justify-center p-4 pointer-events-none"
-      inert={!open} style={{pointerEvents:open ? "auto" : "none"}} aria-hidden={!open}
+      aria-labelledby="auth-title"
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-transparent p-4 text-content open:flex open:items-center open:justify-center backdrop:bg-transparent"
     >
       <div
         ref={backdropRef}
@@ -151,8 +154,8 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
         className="absolute inset-0 bg-scrim/55 opacity-0 backdrop-blur-[8px]"
       />
       <div
-        ref={cardRef} role="dialog" aria-modal="true" aria-labelledby="auth-title"
-        className="thin-glass relative z-10 flex max-h-[calc(100dvh-32px)] overflow-y-auto w-full max-w-[400px] flex-col gap-5 rounded-modal p-7 opacity-0"
+        ref={cardRef}
+        className="thin-glass no-scrollbar relative z-10 flex max-h-[calc(100dvh-32px)] overflow-y-auto w-full max-w-[400px] flex-col gap-5 rounded-modal p-7 opacity-0"
       >
         <div className="flex items-center justify-between">
           <h2 id="auth-title" className="text-xl font-bold">{title}</h2>
@@ -199,6 +202,6 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
           </> : <button disabled={!!busy} className="mx-auto hover:text-content" onClick={() => switchMode("login")}>返回登录</button>}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownUp, Check, Ellipsis, Pin, PinOff, Play, Shuffle, Trash2, ChevronRight, Clock3, Heart, Plus, Settings2, X } from "lucide-react";
+import { User, ArrowDownUp, Check, Ellipsis, Pin, PinOff, Play, Shuffle, Trash2, ChevronRight, Clock3, Heart, Plus, Settings2, X } from "lucide-react";
 import type { useLibrary } from "@/hooks/useLibrary";
 import type { PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
 import { historyToSongMeta } from "@/lib/home-songs";
@@ -60,7 +60,21 @@ export function Avatar({ user }: { user: UserProfile }) {
     : <span className="grid size-14 shrink-0 place-items-center rounded-full bg-surface/10">{user.username.slice(0, 1).toUpperCase()}</span>;
 }
 
-export function LibraryProfile({ user, sync }: Pick<OverviewProps, "user" | "sync">) {
+export function GuestProfile({ onLogin }: { onLogin: () => void }) {
+  return (
+    <button className="flex w-full min-w-0 items-center gap-3 rounded-2xl pl-1 text-left sm:pl-2" onClick={onLogin}>
+      <span className="grid size-14 shrink-0 place-items-center rounded-full bg-surface/10 text-content/75">
+        <User size={24} strokeWidth={1.6} />
+      </span>
+      <span>
+        <span className="block text-xl font-bold">未登录</span>
+        <span className="text-xs text-content/55"><span className="text-[var(--accent-lit)]">点击登录</span>，同步曲库</span>
+      </span>
+    </button>
+  );
+}
+
+export function LibraryProfile({ user, sync }: { user: UserProfile; sync: OverviewProps["sync"] }) {
   return (
     <header className="flex min-w-0 flex-1 items-center gap-3 pl-1 sm:pl-2">
       <Avatar user={user} />
@@ -76,7 +90,9 @@ export function LibraryProfile({ user, sync }: Pick<OverviewProps, "user" | "syn
 }
 
 interface OverviewProps {
-  user: UserProfile;
+  user: UserProfile | null;
+  guestHistoryCount: number;
+  onLogin: (resume?: () => void) => void;
   sync: ReturnType<typeof useLibrary>;
   creating: boolean;
   setCreating: (value: boolean) => void;
@@ -88,11 +104,16 @@ interface OverviewProps {
 }
 
 export function LibraryOverview({
-  user, sync, creating, setCreating, onOpenSyncModal, onNavigate, onPlayQueue, onDelete, showToast,
+  user, sync, guestHistoryCount, onLogin, creating, setCreating, onOpenSyncModal, onNavigate, onPlayQueue, onDelete, showToast,
 }: OverviewProps) {
-  const storageKey = `demo-uta:playlist-order:${user.id}`;
+  const storageKey = `demo-uta:playlist-order:${user?.id ?? "guest"}`;
   const [preferences, setPreferences] = useState(() => readPlaylistPreferences(storageKey));
   const playlists = useMemo(() => orderPlaylists(sync.playlists, preferences), [sync.playlists, preferences]);
+
+  function requireUser(action: () => void) {
+    if (user) action();
+    else onLogin(action);
+  }
 
   function save(next: PlaylistPreferences) {
     setPreferences(next);
@@ -130,48 +151,53 @@ export function LibraryOverview({
 
   return (
     <div className="px-5 pb-10 sm:px-8">
-      <div className="-mx-5 mt-4 sm:-mx-8"><LibrarySync sync={sync} email={user.email} /></div>
-      <button className="library-link" onClick={onOpenSyncModal}>
+      <div className="-mx-5 mt-4 sm:-mx-8">{user && <LibrarySync sync={sync} email={user.email} />}</div>
+      <button className="library-link" onClick={() => requireUser(onOpenSyncModal)}>
         <Settings2 size={18} />音源与账号同步
         <span className="ml-auto text-xs text-content/55">{count ? `已连接 ${count} 个平台` : "连接平台"}</span>
         <ChevronRight size={16} />
       </button>
       <div className="mb-6 mt-3 grid grid-cols-2 gap-3">
-        <button className="library-shortcut" onClick={event => onNavigate("favorites", event.currentTarget)}>
+        <button className="library-shortcut" onClick={({ currentTarget }) => requireUser(() => onNavigate("favorites", currentTarget))}>
           <Heart size={18} className="text-error" />
           喜爱
-          <span className="text-xs tabular-nums text-content/55">{sync.favorites.length}<span className="max-[399px]:sr-only"> 首</span></span>
+          {user && <span className="text-xs tabular-nums text-content/55">{sync.favorites.length}<span className="max-[399px]:sr-only"> 首</span></span>}
         </button>
         <button className="library-shortcut" onClick={event => onNavigate("history", event.currentTarget)}>
           <Clock3 size={18} className="text-[var(--accent-lit)]" />
           最近播放
-          <span className="text-xs tabular-nums text-content/55">{sync.history.length}<span className="max-[399px]:sr-only"> 首</span></span>
+          <span className="text-xs tabular-nums text-content/55">{user ? sync.history.length : guestHistoryCount}<span className="max-[399px]:sr-only"> 首</span></span>
         </button>
       </div>
       <div className="mb-3 flex items-center gap-2">
         <h3 className="font-semibold">我的歌单</h3>
-        <span className="text-xs text-content/50">{sync.playlists.length}</span>
-        <PlaylistMenu className="relative ml-auto" label={`歌单排序：${playlistOrders[preferences.order]}`} icon={<ArrowDownUp size={17} />}>
+        {user && <span className="text-xs text-content/50">{sync.playlists.length}</span>}
+        {user && <PlaylistMenu className="relative ml-auto" label={`歌单排序：${playlistOrders[preferences.order]}`} icon={<ArrowDownUp size={17} />}>
           {() => (Object.keys(playlistOrders) as PlaylistPreferences["order"][]).map(order => (
             <button key={order} aria-pressed={preferences.order === order} onClick={() => save({ ...preferences, order })}>
               <span className="w-4">{preferences.order === order && <Check size={16} />}</span>
               {playlistOrders[order]}
             </button>
           ))}
-        </PlaylistMenu>
-        <button className="library-icon" aria-label={creating ? "取消新建" : "新建歌单"}
-          disabled={saving} aria-expanded={creating} onClick={() => setCreating(!creating)}>
+        </PlaylistMenu>}
+        <button className={user ? "library-icon" : "library-icon ml-auto"} aria-label={creating ? "取消新建" : "新建歌单"}
+          disabled={saving} aria-expanded={creating} onClick={() => requireUser(() => setCreating(!creating))}>
           {creating ? <X size={18} /> : <Plus size={19} />}
         </button>
       </div>
-      {creating && (
+      {user && creating && (
         <form className="mb-4 flex gap-2 text-sm" onSubmit={create}>
           <input autoFocus required name="name" aria-label="歌单名称" placeholder="歌单名称" readOnly={saving}
             className="min-w-0 flex-1 rounded-xl bg-surface/[.07] px-4 py-3" />
           <button disabled={saving} className="px-2 text-[var(--accent-lit)]">{saving ? "创建中" : "创建"}</button>
         </form>
       )}
-      {!sync.playlists.length && !creating && <p className="py-10 text-center text-sm text-content/45">暂无歌单</p>}
+      {!user ? (
+        <div className="py-10 text-center text-sm text-content/55">
+          <p>登录后创建歌单，或从音乐平台导入</p>
+          <button className="mt-4 rounded-pill bg-action px-7 py-2.5 font-medium text-on-action" onClick={() => onLogin()}>登录</button>
+        </div>
+      ) : !sync.playlists.length && !creating && <p className="py-10 text-center text-sm text-content/45">暂无歌单</p>}
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 min-[520px]:grid-cols-3">
         {playlists.map(playlist => {
           const pinned = preferences.pinned.includes(playlist.id);

@@ -13,3 +13,4 @@ export const PLAYER_DEFAULTS = {
 /** 倍速滑块的左端值，须大于 0 且小于 1。 */
 export const MIN_PLAYBACK_RATE = 0.5;
 export const MAX_SEMITONES = 12;
+export const MIN_LOOP_SECONDS = 0.25;

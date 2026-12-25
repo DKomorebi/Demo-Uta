@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Eye, EyeOff, LogOut, X } from "lucide-react";
+import { ChevronRight, Info, Eye, EyeOff, LogOut, X } from "lucide-react";
 import type { useLibrary } from "@/hooks/useLibrary";
 import type { UserProfile } from "@/types/music";
 import { Avatar } from "./LibraryOverview";
@@ -8,7 +8,6 @@ type Editor = "username" | "password";
 interface Props {
   user: UserProfile;
   sync: ReturnType<typeof useLibrary>;
-  onLogout: () => void;
   showToast: (message: string) => void;
 }
 
@@ -27,7 +26,7 @@ function PasswordField({ name, label }: { name: string; label: string }) {
   );
 }
 
-function AccountEditModal({ user, sync, mode, close, showToast }: Omit<Props, "onLogout"> & {
+function AccountEditModal({ user, sync, mode, close, showToast }: Props & {
   mode: Editor;
   close: () => void;
 }) {
@@ -96,30 +95,36 @@ function AccountEditModal({ user, sync, mode, close, showToast }: Omit<Props, "o
 
 const settingRow = "grid w-full grid-cols-[auto_minmax(0,1fr)_1rem] items-center gap-2 rounded-xl px-2 py-4 text-left sm:px-4";
 
-export function AccountSettings({ user, sync, onLogout, showToast }: Props) {
+export function AccountSettings({ sync, onAbout, onLogout, showToast }: Omit<Props, "user"> & {
+  onAbout: () => void;
+  onLogout: () => void;
+}) {
   const [editor, setEditor] = useState<Editor | null>(null);
+  const { user } = sync;
   return (
     <section className="flex min-h-full flex-col px-5 pb-5 text-sm sm:px-8">
-      <header className="flex flex-col items-center gap-3 pb-8">
-        <Avatar user={user} />
-        <h2 className="text-lg font-semibold">账号设置</h2>
-      </header>
-      <button className={`${settingRow} hover:bg-surface/[.06]`} onClick={() => setEditor("username")}>
-        用户名<span className="truncate text-right text-content/60" title={user.username}>{user.username}</span>
-        <ChevronRight size={16} className="text-content/55" />
+      {user && <>
+        <div className="mb-5 flex justify-center"><Avatar user={user} /></div>
+        <button className={`${settingRow} hover:bg-surface/[.06]`} onClick={() => setEditor("username")}>
+          用户名<span className="truncate text-right text-content/60" title={user.username}>{user.username}</span>
+          <ChevronRight size={16} className="text-content/55" />
+        </button>
+        <div className={settingRow}>
+          邮箱<span className="col-span-2 truncate text-right text-content/60" title={user.email}>{user.email}</span>
+        </div>
+        <div className={settingRow}>
+          注册时间<span className="col-span-2 text-right text-content/60">{new Date(user.createdAt).toLocaleDateString("zh-CN")}</span>
+        </div>
+        <button className={`${settingRow} my-6 hover:bg-surface/[.06]`} onClick={() => setEditor("password")}>
+          修改密码<ChevronRight className="col-start-3 text-content/55" size={16} />
+        </button>
+      </>}
+      <button data-page="about" className="library-link mb-4 bg-surface/5" onClick={onAbout}>
+        <Info size={18} />关于 Demo-Uta<ChevronRight className="ml-auto" size={16} />
       </button>
-      <div className={settingRow}>
-        邮箱<span className="col-span-2 truncate text-right text-content/60" title={user.email}>{user.email}</span>
-      </div>
-      <div className={settingRow}>
-        注册时间<span className="col-span-2 text-right text-content/60">{new Date(user.createdAt).toLocaleDateString("zh-CN")}</span>
-      </div>
-      <button className={`${settingRow} my-6 hover:bg-surface/[.06]`} onClick={() => setEditor("password")}>
-        修改密码<ChevronRight className="col-start-3 text-content/55" size={16} />
-      </button>
-      <button className="mt-auto flex min-h-11 items-center gap-2 self-start rounded-xl px-2 text-content/60 transition hover:bg-surface/[.06] hover:text-error sm:px-4"
-        onClick={onLogout}><LogOut size={16} />退出登录</button>
-      {editor && <AccountEditModal user={user} sync={sync} mode={editor} close={() => setEditor(null)} showToast={showToast} />}
+      {user && <button className="mt-auto flex min-h-11 items-center gap-2 self-start rounded-xl px-2 text-content/60 transition hover:bg-surface/[.06] hover:text-error sm:px-4"
+        onClick={onLogout}><LogOut size={16} />退出登录</button>}
+      {user && editor && <AccountEditModal user={user} sync={sync} mode={editor} close={() => setEditor(null)} showToast={showToast} />}
     </section>
   );
 }

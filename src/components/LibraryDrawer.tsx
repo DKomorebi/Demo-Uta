@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ChevronLeft, Ellipsis, Plus, Settings, Trash2, X } from "lucide-react";
+import { AboutPage } from "./about/AboutPage";
+import { titles, type Page as AboutSection } from "./about/AboutContent";
 import { AccountSettings } from "./AccountSettings";
 import type { LibraryActionResult, useLibrary } from "@/hooks/useLibrary";
 import type { PlaylistRecord, SongMeta } from "@/types/music";
 import { ConfirmLibraryAction } from "./ConfirmLibraryAction";
-import { LibraryOverview, LibraryProfile } from "./LibraryOverview";
+import { GuestProfile, LibraryOverview, LibraryProfile } from "./LibraryOverview";
 import { CoverImage } from "./CoverImage";
 import { LibraryDetail } from "./LibraryDetail";
 
@@ -21,19 +23,20 @@ interface LibraryDrawerProps {
   isPlaying: boolean;
   onClose: () => void;
   onOpenSyncModal: () => void;
-  onLogout: () => void;
+  guestHistory: SongMeta[];
+  onLogin: (resume?: () => void) => void;
   onPlayQueue: (queue: SongMeta[], start: number | "list" | "shuffle") => void;
   onClearHistory: () => Promise<LibraryActionResult>;
 }
 
-type Page = "overview" | "account" | "favorites" | "history" | number;
+type Page = "overview" | "settings" | "about" | "favorites" | "history" | number;
 
 type Confirmation = { userId: number; trigger: HTMLButtonElement } & (
   { type: "history" } | { type: "playlist"; playlist: PlaylistRecord }
 );
 
 export function LibraryDrawer({
-  sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, onLogout, onPlayQueue, onClearHistory,
+  sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, guestHistory, onLogin, onPlayQueue, onClearHistory,
 }: LibraryDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -49,9 +52,26 @@ export function LibraryDrawer({
   const [menu, setMenu] = useState(false);
   const [addingTo, setAddingTo] = useState<number | null>(null);
   const [page, setPage] = useState<Page>("overview");
+  const [aboutSection, setAboutSection] = useState<AboutSection>("home");
+  const returnTo = useRef<string | null>(null);
   const { user } = sync;
   const playlist = typeof page === "number" ? sync.playlists.find(item => item.id === page) : null;
-  const selection = typeof page === "number" ? playlist : page;
+  const selection = typeof page === "number" ? playlist : page === "favorites" && !user ? null : page;
+  const settings = selection === "settings";
+  const about = selection === "about";
+  const title = settings ? "设置" : about ? titles[aboutSection] : "";
+  const backLabel = about ? (aboutSection === "home" ? "返回设置" : "返回关于首页") : "返回音乐库";
+
+  function back() {
+    if (about) {
+      returnTo.current = aboutSection === "home" ? "about" : aboutSection;
+      if (aboutSection === "home") setPage("settings");
+      else setAboutSection("home");
+    } else {
+      setPage("overview");
+    }
+  }
+
   const overview = !selection || selection === "overview";
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -62,6 +82,11 @@ export function LibraryDrawer({
   useEffect(() => {
     if (!open || confirmation?.userId !== userId) setConfirmation(null);
   }, [open, userId, confirmation]);
+  useEffect(() => {
+    if (!userId) setCreating(false);
+    setFeedbackMsg("");
+    setMenu(false);
+  }, [userId]);
   useEffect(() => () => {
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
   }, []);
@@ -91,7 +116,9 @@ export function LibraryDrawer({
         setMounted(false);
         setCreating(false);
         originRef.current = null;
+        returnTo.current = null;
         setPage("overview");
+        setAboutSection("home");
         setMenu(false);
         setFeedbackMsg("");
       },
@@ -109,13 +136,17 @@ export function LibraryDrawer({
       (origin?.isConnected ? origin : closeRef.current)?.focus({ preventScroll: true });
       originRef.current = null;
     } else {
-      target.focus({ preventScroll: true });
+      target.scrollTop = 0;
+      const button = returnTo.current && target.querySelector<HTMLButtonElement>(`[data-page="${returnTo.current}"]`);
+      returnTo.current = null;
+      if (button) button.focus();
+      else target.focus({ preventScroll: true });
     }
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       gsap.fromTo(target, { x: overview ? -18 : 18, opacity: 0 },
         { x: 0, opacity: 1, duration: 0.25, ease: "power2.out", clearProps: "transform,opacity" });
     }
-  }, { dependencies: [overview, open], revertOnUpdate: true });
+  }, { dependencies: [page, aboutSection, overview, open], revertOnUpdate: true });
 
   const showToast = (msg: string) => {
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
@@ -152,7 +183,7 @@ export function LibraryDrawer({
         if (menu) {
           setMenu(false);
           menuRef.current?.focus();
-        } else if (!overview) setPage("overview");
+        } else if (!overview) back();
         else if (creating) setCreating(false);
         else onClose();
       }} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-clip border-0 bg-transparent p-0 text-content backdrop:bg-transparent">
@@ -164,23 +195,27 @@ export function LibraryDrawer({
             </div>
           )}
           <div className={`relative z-10 flex shrink-0 items-center gap-1 px-4 pt-7 sm:px-6 ${overview ? "pb-1" : "pb-4"}`}>
-            {mounted && user && (
-              <div inert={!overview} className={`min-w-0 flex-1 ${overview ? "" : "invisible"}`}>
-                <LibraryProfile user={user} sync={sync} />
-              </div>
-            )}
-            {!overview && (
-              <button className="library-icon absolute left-4 sm:left-6" aria-label="返回音乐库" onClick={() => setPage("overview")}>
-                <ChevronLeft size={21} />
-              </button>
-            )}
-            {!showMenu && (
-              <button className={`library-icon ${overview ? "" : "invisible"}`} aria-label="账号设置" title="账号设置" onClick={event => {
-                originRef.current = event.currentTarget;
-                setPage("account");
-              }}>
-                <Settings size={18} />
-              </button>
+            {overview ? (
+              <>
+                <div className="min-w-0 flex-1">
+                  {mounted && (user
+                    ? <LibraryProfile user={user} sync={sync} />
+                    : <GuestProfile onLogin={() => onLogin()} />)}
+                </div>
+                <button className="library-icon" aria-label="设置" title="设置" onClick={event => {
+                  originRef.current = event.currentTarget;
+                  setPage("settings");
+                }}>
+                  <Settings size={18} />
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="library-icon" aria-label={backLabel} onClick={back}>
+                  <ChevronLeft size={21} />
+                </button>
+                <div className="flex-1">{title && <h2 className="text-center font-semibold">{title}</h2>}</div>
+              </>
             )}
             {showMenu && (
               <div className="relative" onBlur={event => {
@@ -218,11 +253,11 @@ export function LibraryDrawer({
             <button ref={closeRef} className="library-icon" aria-label="关闭曲库" onClick={onClose}><X size={20} /></button>
           </div>
           {/* 详情打开时保留概览节点，返回时沿用原滚动位置。 */}
-          <div ref={overviewRef} hidden={!overview} className="subtle-scroll flex-1 overflow-y-auto overscroll-contain">
-            {mounted && user && (
-              <LibraryOverview key={user.id} user={user} sync={sync} showToast={showToast}
+          <div ref={overviewRef} hidden={!overview} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
+            {mounted && (
+              <LibraryOverview key={user?.id ?? "guest"} guestHistoryCount={guestHistory.length} onLogin={onLogin} user={user} sync={sync} showToast={showToast}
                 onPlayQueue={playFromLibrary}
-                onDelete={(playlist, trigger) => setConfirmation({ type: "playlist", playlist, userId: user.id, trigger })}
+                onDelete={(playlist, trigger) => user && setConfirmation({ type: "playlist", playlist, userId: user.id, trigger })}
                 creating={creating} setCreating={setCreating}
                 onOpenSyncModal={onOpenSyncModal} onNavigate={(next, trigger) => {
                   originRef.current = trigger;
@@ -231,11 +266,18 @@ export function LibraryDrawer({
             )}
           </div>
           {!overview && (
-            <div ref={detailRef} tabIndex={-1} className="subtle-scroll flex-1 overflow-y-auto overscroll-contain outline-none">
-              {selection === "account" ? (
-                user && <AccountSettings key={user.id} user={user} sync={sync} showToast={showToast} onLogout={onLogout} />
+            <div ref={detailRef} tabIndex={-1} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain outline-none">
+              {selection === "settings" ? (
+                <AccountSettings key={user?.id ?? "guest"} sync={sync} showToast={showToast}
+                  onAbout={() => setPage("about")}
+                  onLogout={async () => {
+                    if (await sync.logout()) setPage("overview");
+                    else showToast("退出失败，请检查网络");
+                  }} />
+              ) : selection === "about" ? (
+                <AboutPage page={aboutSection} setPage={setAboutSection} />
               ) : (
-                <LibraryDetail selection={selection} sync={sync} currentTrack={currentTrack} isPlaying={isPlaying}
+                <LibraryDetail selection={selection} sync={sync} guestHistory={guestHistory} currentTrack={currentTrack} isPlaying={isPlaying}
                   adding={addingTo === playlist?.id} showToast={showToast} onPlayQueue={playFromLibrary} />
               )}
             </div>
