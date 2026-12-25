@@ -1,4 +1,51 @@
+/* 支持 Tailwind 透明度修饰符的颜色使用空格分隔的 RGB 通道。 */
 :root {
+  --page-bg: #121724;
+  --canvas-rgb: 24 24 27;
+  --content-rgb: 255 255 255;
+  --surface-rgb: 255 255 255;
+  --line-rgb: 255 255 255;
+  --scrim-rgb: 0 0 0;
+  --action-rgb: 255 255 255;
+  --on-action: #000;
+  --on-play: #020617;
+  --on-import: #0f172a;
+  --on-catalog: #0c101a;
+  --on-sync: #0b101d;
+
+  --dialog-account: #1b1e28;
+  --dialog-confirm: #171d2a;
+  --dialog-picker-rgb: 23 27 37;
+  --menu-bg: #262832;
+  --source-menu-bg: #222630;
+  --toast-rgb: 33 37 49;
+  --library-bg: rgb(16 20 29 / 80%);
+  --library-soft-bg: rgb(28 29 35 / 76%);
+  --library-focus-bg: #19191c;
+  --glass-bg: rgb(20 26 38 / 50%);
+  --glass-filter: blur(40px) saturate(180%);
+  --library-filter: blur(36px) saturate(115%);
+  --library-soft-filter: blur(44px) saturate(75%);
+  --search-filter: blur(36px) saturate(165%);
+  --search-bg: rgb(var(--surface-rgb) / 8.5%);
+  --search-open-bg: rgb(var(--surface-rgb) / 12.5%);
+  --search-dim-bg: rgb(var(--surface-rgb) / 5.5%);
+  --search-focus-bg: #2b2b30;
+  --search-focus-open-bg: #333338;
+  --search-focus-dim-bg: #232326;
+  --search-overlay: #08091066;
+  --phone-search-bg: linear-gradient(155deg, #182234f7, #0d111dfc 74%);
+  --phone-controls-shade: #080b184a;
+  --phone-play-text: #121528;
+
+  --success-rgb: 110 231 183;
+  --warning: #fde68a;
+  --error: #fda4af;
+  --error-soft: #fecdd3;
+  --danger: #be123c;
+  --danger-hover: #e11d48;
+  --favorite: #ff8799;
+
   --surface-shadow:
     0 1px 2px #00000014,
     0 4px 8px #00000014,
@@ -6,5 +53,4 @@
   --accent-lit: #ffd98a;
   --accent-soft: rgba(255, 217, 138, 0.24);
   --accent-glow: rgba(255, 217, 138, 0.52);
-  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
 }

@@ -7,7 +7,7 @@
   display: flex;
   justify-content: center;
   gap: 10px;
-  color: white;
+  color: rgb(var(--content-rgb));
   opacity: 0;
   transition: opacity 180ms ease-out;
 }
@@ -87,8 +87,8 @@
     90deg,
     var(--accent-lit) 0%,
     var(--accent-lit) var(--fill, 0%),
-    rgba(255, 255, 255, 0.94) var(--fill, 0%),
-    rgba(255, 255, 255, 0.94) 100%
+    rgb(var(--content-rgb) / 0.94) var(--fill, 0%),
+    rgb(var(--content-rgb) / 0.94) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -97,7 +97,7 @@
 }
 
 .kara-unit rt {
-  font-size: 0.33em;
+  font-size: var(--ruby-size);
   font-weight: 600;
   letter-spacing: 0.05em;
   line-height: 1.22;
@@ -106,8 +106,8 @@
     90deg,
     var(--accent-lit) 0%,
     var(--accent-lit) var(--fill, 0%),
-    rgba(255, 255, 255, 0.70) var(--fill, 0%),
-    rgba(255, 255, 255, 0.70) 100%
+    rgb(var(--content-rgb) / 0.70) var(--fill, 0%),
+    rgb(var(--content-rgb) / 0.70) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -118,9 +118,9 @@
 /* 只有当前句展开译文。 */
 .reel-trans {
   margin-top: 8px;
-  font-size: clamp(1.24rem, 1.78vw, 1.62rem);
+  font-size: var(--translation-size);
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgb(var(--content-rgb) / 0.88);
   letter-spacing: 0.05em;
   line-height: 1.45;
   max-width: 64ch;

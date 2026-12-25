@@ -3,8 +3,8 @@ body {
   width: 100%;
   height: 100dvh;
   overflow: hidden;
-  background-color: #121724;
-  color: #ffffff;
+  background-color: var(--page-bg);
+  color: rgb(var(--content-rgb));
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;

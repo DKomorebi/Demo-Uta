@@ -54,7 +54,7 @@
     gap: 14px;
     width: 100%;
     padding: 6px 10px 6px 6px;
-    border-radius: 16px;
+    border-radius: var(--radius-card);
     text-align: left;
   }
   .hero-card-art {
@@ -62,7 +62,7 @@
     height: 54px;
     flex: 0 0 54px;
     aspect-ratio: auto;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
     transform: none !important;
     filter: none !important;
     box-shadow: none !important;
@@ -74,11 +74,11 @@
   .hero-card-meta { flex: 1; height: auto; min-height: 32px; gap: 2px; text-align: left; }
   .hero-card.is-focused .hero-card-meta { width: 100%; }
   .hero-card-name { font-size: 15px; line-height: 1.35; }
-  .hero-card-artist { font-size: 12px; line-height: 1.35; color: rgba(255,255,255,.55); }
-  .hero-card.is-focused .hero-card-artist { color: rgba(255,255,255,.55); }
+  .hero-card-artist { font-size: 12px; line-height: 1.35; color: rgb(var(--content-rgb) / .55); }
+  .hero-card.is-focused .hero-card-artist { color: rgb(var(--content-rgb) / .55); }
   .hero-card:not(.is-focused) .hero-card-name,
   .hero-card:not(.is-focused) .hero-card-artist { opacity: 1; transform: none; }
-  .hero-card:active, .hero-card:has(.eq-indicator) { background: #ffffff14; }
+  .hero-card:active, .hero-card:has(.eq-indicator) { background: rgb(var(--surface-rgb) / 0.0784); }
   .hero-card .eq-indicator { transform: scale(.72); transform-origin: bottom right; bottom: 3px; right: 3px; }
   .hero-skeleton {
     flex-direction: row;
@@ -87,7 +87,7 @@
     width: 100%;
     padding: 6px 10px 6px 6px;
   }
-  .hero-skeleton-art { width: 54px; height: 54px; flex: 0 0 54px; aspect-ratio: auto; border-radius: 12px; }
+  .hero-skeleton-art { width: 54px; height: 54px; flex: 0 0 54px; aspect-ratio: auto; border-radius: var(--radius-control); }
   .hero-skeleton-meta { flex: 1; align-items: flex-start; gap: 9px; height: auto; }
   .hero-skeleton-line:first-child { width: 46%; }
   .hero-skeleton-line:last-child { width: 32%; }
@@ -106,13 +106,13 @@
   .dock-root { inset: auto 0 0; }
   .phone-controls {
     padding: 6px 6vw calc(14px + env(safe-area-inset-bottom));
-    background: linear-gradient(transparent, #080b184a);
+    background: linear-gradient(transparent, var(--phone-controls-shade));
     touch-action: none;
   }
-  .phone-controls button { display: grid; place-items: center; width: 46px; height: 50px; color: #ffffffda; }
+  .phone-controls button { display: grid; place-items: center; width: 46px; height: 50px; color: rgb(var(--content-rgb) / 0.8549); }
   .phone-controls button:active { transform: scale(.9); }
   .phone-controls button[aria-pressed="true"] { color: var(--accent-lit); }
-  .phone-controls .phone-play { border-radius: 50%; width: 56px; height: 56px; background: white; color: #121528; }
+  .phone-controls .phone-play { border-radius: 50%; width: 56px; height: 56px; background: rgb(var(--action-rgb)); color: var(--phone-play-text); }
   .phone-play:disabled { opacity: .5; }
   .dock-root .player-dock {
     --dock-open-duration: 320ms;
@@ -137,7 +137,7 @@
 @media (max-width:767px), (pointer:coarse) and (max-width:960px) and (max-height:500px) {
   [aria-label="选歌首页"]:has([data-search-page=true]) {
     padding:0; gap:0; touch-action:auto !important;
-    background:linear-gradient(155deg,#182234f7,#0d111dfc 74%);
+    background:var(--phone-search-bg);
   }
   [data-player-background]:has([data-search-page=true][data-search-visible=true]) > .account-action,
   [aria-label="选歌首页"]:has([data-search-page=true]) :is(.phone-title,.phone-picks) { display:none }
@@ -160,7 +160,7 @@
     position:static; margin-top:10px; flex:1; min-height:0; width:100%; height:auto;
     background:none; backdrop-filter:none; box-shadow:none; border:0; border-radius:0; padding:0;
   }
-  .search-results [role=group] { border-bottom:1px solid #ffffff14 }
+  .search-results [role=group] { border-bottom:1px solid rgb(var(--line-rgb) / 0.0784) }
   .search-results [role=group] button { height:46px; background:none; border-radius:0; position:relative }
   .search-results [role=group] button[aria-pressed=true]::after {
     content:""; position:absolute; bottom:0; left:36%; right:36%; background:var(--accent-lit); height:3px; border-radius:3px;
@@ -174,8 +174,8 @@
   .search-song > span { padding:0 0 0 6px }
   .search-skeleton > div {
     height:46px; margin:0 0 18px; border-radius:10px;
-    background:linear-gradient(#ffffff12 0 0) left/46px 100%,
-      linear-gradient(#ffffff15 0 0) 60px 6px/48% 12px,linear-gradient(#ffffff0b 0 0) 60px 29px/32% 9px;
+    background:linear-gradient(rgb(var(--surface-rgb) / 0.0706) 0 0) left/46px 100%,
+      linear-gradient(rgb(var(--surface-rgb) / 0.0824) 0 0) 60px 6px/48% 12px,linear-gradient(rgb(var(--surface-rgb) / 0.0431) 0 0) 60px 29px/32% 9px;
     background-repeat:no-repeat;
   }
   .lyrics-reel-mask .lyrics-reel { gap:clamp(16px,3dvh,30px) }
@@ -202,14 +202,14 @@
   .dock-root .player-dock { gap:4px; padding:0 16px 12px }
   .player-dock > :is(.dock-track,.dock-tabs) { display:none }
   .sheet-tabs { display:flex; align-items:center; justify-content:center; gap:24px; height:42px; font-size:14px; font-weight:600 }
-  .sheet-tabs button { min-width:64px; height:44px; color:#ffffff80 }
+  .sheet-tabs button { min-width:64px; height:44px; color:rgb(var(--content-rgb) / 0.502) }
   .sheet-tabs button[aria-pressed=true] { color:var(--accent-lit) }
   .dock-actions { grid-template-columns:repeat(4,1fr); margin:0 }
   .dock-actions .phone-add { display:flex }
   .player-dock[data-sheet=controls] :is(.dock-adjustments > :not(:first-child),.loop-actions,.loop-status),
   .player-dock[data-sheet=practice] :is(.dock-actions,[aria-label="背景模式"],.dock-adjustments > :first-child) { display:none }
   .player-dock[data-sheet=practice] .loop-status { display:block; height:44px }
-  .loop-actions .dock-action { background:#ffffff0b }
+  .loop-actions .dock-action { background:rgb(var(--surface-rgb) / 0.0431) }
   .player-dock:is([data-sheet=queue],[data-sheet=playlist]) .dock-body { height:min(48dvh,430px) }
   .player-dock .dock-controls[aria-hidden=true] { display:none }
   .phone-queue-list button { flex-shrink:0 }
@@ -264,7 +264,7 @@
 }
 
 .search-suggestions { display:flex; align-content:flex-start; flex-wrap:wrap; width:100%; gap:10px; padding:24px 4px; overflow-y:auto }
-.search-suggestions button { padding:10px 16px; background:#ffffff0d; border-radius:24px; font-size:14px; color:#ffffffcf; text-align:left }
+.search-suggestions button { padding:10px 16px; background:rgb(var(--surface-rgb) / 0.051); border-radius:24px; font-size:14px; color:rgb(var(--content-rgb) / 0.8118); text-align:left }
 
 @media (max-width: 350px) {
   .phone-controls { padding-inline:8px }

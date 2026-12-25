@@ -20,11 +20,11 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: #08091066;
+  background: var(--search-overlay);
 }
 [data-player-background=focus] .search-host[data-detail]::before { background: transparent; }
 .search-host[data-search-page=false] .search-command-shell.is-expanded {
-  width: min(640px, 100%);
+  width: min(var(--search-max-width), 100%);
 }
 [data-detail][data-search-page=false] .search-command-shell {
   align-self: flex-start;
@@ -41,10 +41,10 @@
   border-radius: 50%;
 }
 .search-back { position: absolute; }
-.search-back:hover { background: #ffffff12; }
+.search-back:hover { background: rgb(var(--surface-rgb) / 0.0706); }
 [data-detail][data-search-page=false] :is(.search-results, .search-history) {
   top: 98px;
-  width: min(640px, 100%);
+  width: min(var(--search-max-width), 100%);
   max-height: calc(100dvh - 120px);
 }
 .search-detail-body {
@@ -56,22 +56,22 @@
 }
 .search-detail-tabs {
   padding-top: 14px;
-  border-bottom: 1px solid #ffffff1a;
+  border-bottom: 1px solid rgb(var(--line-rgb) / 0.102);
 }
 .search-detail-tabs button {
   position: relative;
   padding: 16px 2px;
-  color: #ffffff90;
+  color: rgb(var(--content-rgb) / 0.5647);
   font-weight: 600;
   transition: color 180ms ease;
 }
-.search-detail-tabs button:is(:hover, [aria-pressed=true]) { color: white; }
+.search-detail-tabs button:is(:hover, [aria-pressed=true]) { color: rgb(var(--content-rgb)); }
 .search-detail-tabs button[aria-pressed=true]::after {
   content: "";
   position: absolute;
   inset: auto 0 -1px;
   height: 2px;
-  background: var(--accent-lit, white);
+  background: var(--accent-lit);
 }
 .search-detail-list { padding: 24px 8px 120px 0; }
 .search-host[data-detail][data-has-playback=true] .search-detail-list {
@@ -97,11 +97,11 @@
   width: 34px;
   height: 36px;
   border-radius: 50%;
-  color: #ffffffa6;
+  color: rgb(var(--content-rgb) / 0.651);
   transition: background-color 160ms, color 160ms;
 }
-.song-buttons button:hover { background: #ffffff14; color: white; }
-.song-buttons button[aria-pressed=true] { color: #ff8799; }
+.song-buttons button:hover { background: rgb(var(--surface-rgb) / 0.0784); color: rgb(var(--content-rgb)); }
+.song-buttons button[aria-pressed=true] { color: var(--favorite); }
 .song-buttons button:disabled { opacity: .5; }
 .playlist-picker::backdrop { backdrop-filter: blur(4px); }
 .playlist-picker button:disabled { cursor: default; }

@@ -51,7 +51,7 @@
   perspective: 900px;
   padding: 0;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--home-cover-radius);
   background: none;
   color: inherit;
   text-align: center;
@@ -64,9 +64,9 @@
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 18px;
+  border-radius: var(--home-cover-radius);
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--surface-rgb) / 0.05);
   box-shadow: var(--surface-shadow);
   transform-origin: 50% 50%;
   will-change: transform, filter;
@@ -75,7 +75,7 @@
 .hero-card.is-focused .hero-card-art {
   box-shadow:
     var(--surface-shadow),
-    0 0 0 1px rgba(255, 255, 255, 0.2),
+    0 0 0 1px rgb(var(--surface-rgb) / 0.2),
     0 0 38px var(--accent-soft);
 }
 .hero-card:focus-visible .hero-card-art {
@@ -94,7 +94,7 @@
   inset: -35%;
   pointer-events: none;
   opacity: 0;
-  background: linear-gradient(112deg, transparent 34%, rgba(255, 255, 255, 0.26) 47%, rgba(255, 226, 170, 0.18) 52%, transparent 66%);
+  background: linear-gradient(112deg, transparent 34%, rgb(var(--surface-rgb) / 0.26) 47%, rgba(255, 226, 170, 0.18) 52%, transparent 66%);
   transform: translateX(-55%);
 }
 .hero-card.is-focused .hero-card-sheen {
@@ -127,17 +127,17 @@
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgb(var(--content-rgb) / 0.86);
   transition: color 260ms ease, opacity 280ms ease, transform 360ms var(--ease-cinema);
 }
 .hero-card-artist {
   font-size: 11px;
   line-height: 1.35;
-  color: rgba(255, 255, 255, 0.46);
+  color: rgb(var(--content-rgb) / 0.46);
   transition: color 260ms ease, opacity 280ms ease, transform 360ms var(--ease-cinema);
 }
-.hero-card.is-focused .hero-card-name { color: #fff; }
-.hero-card.is-focused .hero-card-artist { color: rgba(255, 255, 255, 0.72); }
+.hero-card.is-focused .hero-card-name { color: rgb(var(--content-rgb)); }
+.hero-card.is-focused .hero-card-artist { color: rgb(var(--content-rgb) / 0.72); }
 /* 只显示聚焦卡片的文字，其余封面保留占位，与 PS5 主页一致。 */
 .hero-card:not(.is-focused) .hero-card-name,
 .hero-card:not(.is-focused) .hero-card-artist {
@@ -180,7 +180,7 @@
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 18px;
+  border-radius: var(--home-cover-radius);
 }
 .hero-skeleton-meta {
   display: flex;
@@ -194,7 +194,7 @@
 .hero-skeleton-line {
   display: block;
   height: 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .hero-skeleton-line:first-child { width: 72%; height: 12px; }
 .hero-skeleton-line:last-child { width: 46%; }
@@ -202,14 +202,14 @@
 .hero-skeleton-line {
   position: relative;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgb(var(--surface-rgb) / 0.07);
 }
 .hero-skeleton-art::after,
 .hero-skeleton-line::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.13) 45%, transparent 70%);
+  background: linear-gradient(100deg, transparent 20%, rgb(var(--surface-rgb) / 0.13) 45%, transparent 70%);
   transform: translateX(-100%);
   animation: hero-shimmer 1.6s ease-in-out infinite;
   animation-delay: var(--sk-delay, 0ms);
@@ -226,19 +226,19 @@
   min-height: 190px;
   padding: 24px 28px 36px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--content-rgb) / 0.55);
 }
 .hero-rail-empty button {
   padding: 7px 16px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.85);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--surface-rgb) / 0.1);
+  color: rgb(var(--content-rgb) / 0.85);
   font-size: 12px;
   transition: background-color 180ms ease, color 180ms ease;
 }
 .hero-rail-empty button:hover {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  background: rgb(var(--surface-rgb) / 0.18);
+  color: rgb(var(--content-rgb));
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-card-art, .hero-card-name, .hero-card-artist,

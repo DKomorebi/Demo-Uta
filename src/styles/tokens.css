@@ -1,0 +1,44 @@
+/* 尺寸与层级保持在同一入口。局部布局仍使用 Tailwind 的间距刻度。 */
+:root {
+  --radius-sm: 8px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-dialog: 24px;
+  --radius-panel: 26px;
+  --radius-modal: 28px;
+  --radius-catalog: 30px;
+  --radius-segment: 14px;
+  --radius-pill: 9999px;
+  --button-height: 32px;
+  --button-padding-x: 16px;
+  --button-padding-y: 8px;
+  --touch-height: 44px;
+
+  --home-cover-radius: 18px;
+  --search-width: 210px;
+  --search-max-width: 640px;
+  --dock-width: 324px;
+  --dock-padding: 16px;
+  --dock-cover-size: 68px;
+  --lyric-size: clamp(2.2rem, 4.6vw, 4.1rem);
+  --lyric-size-small: clamp(1.7rem, 7.2vw, 2.55rem);
+  --translation-size: clamp(1.24rem, 1.78vw, 1.62rem);
+  --ruby-size: 0.33em;
+
+  --z-lyrics: 3;
+  --z-wallpaper: 5;
+  --z-progress: 35;
+  --z-dock: 45;
+  --z-intro: 60;
+  --z-volume: 65;
+  --z-feedback: 70;
+  --z-catalog: 75;
+  --z-auth: 90;
+  --z-sync: 95;
+  --z-toast: 95;
+
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+  --search-expand-duration: 600ms;
+  --search-collapse-duration: 480ms;
+  --dock-enter-duration: 280ms;
+}

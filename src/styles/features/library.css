@@ -1,12 +1,12 @@
 .library-panel {
   color-scheme: dark;
-  background: rgb(16 20 29 / 80%);
-  backdrop-filter: blur(36px) saturate(115%);
+  background: var(--library-bg);
+  backdrop-filter: var(--library-filter);
 }
 
 @media (min-width: 640px) {
   .library-panel {
-    border: 1px solid rgb(255 255 255 / 9%);
+    border: 1px solid rgb(var(--line-rgb) / 9%);
     box-shadow: var(--surface-shadow);
   }
 }
@@ -27,8 +27,8 @@
 }
 
 [data-player-background="soft"] .library-panel {
-  background: rgb(28 29 35 / 76%);
-  backdrop-filter: blur(44px) saturate(75%);
+  background: var(--library-soft-bg);
+  backdrop-filter: var(--library-soft-filter);
   box-shadow: var(--surface-shadow);
 }
 
@@ -38,7 +38,7 @@
 }
 
 [data-player-background="focus"] .library-panel {
-  background: #19191c;
+  background: var(--library-focus-bg);
   backdrop-filter: none;
   box-shadow: none;
 }
@@ -65,7 +65,7 @@
     background-clip: padding-box;
   }
   .library-panel .subtle-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: rgb(255 255 255 / 42%);
+    background-color: rgb(var(--surface-rgb) / 42%);
   }
 }
 
@@ -76,8 +76,8 @@
   gap: clamp(6px, 2vw, 12px);
   padding: 14px clamp(10px, 3vw, 18px);
   white-space: nowrap;
-  border-radius: 16px;
-  background: rgb(255 255 255 / 6%);
+  border-radius: var(--radius-card);
+  background: rgb(var(--surface-rgb) / 6%);
   font-size: .875rem;
   text-align: left;
   transition: background-color 180ms;
@@ -92,19 +92,19 @@
   .library-shortcut svg { width: 16px; }
 }
 
-.library-shortcut:hover { background: rgb(255 255 255 / 10%); }
+.library-shortcut:hover { background: rgb(var(--surface-rgb) / 10%); }
 .playlist-play { display: none; }
 
 .library-link, .library-icon {
   display: flex;
   align-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   transition: background-color 160ms, color 160ms;
 }
 
 .library-link {
   width: 100%;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   padding: .875rem clamp(10px, 3vw, 18px);
   gap: .75rem;
   font-size: .875rem;
@@ -114,18 +114,18 @@
   width: 40px;
   height: 40px;
   justify-content: center;
-  color: rgb(255 255 255 / 65%);
+  color: rgb(var(--content-rgb) / 65%);
 }
 
-.library-link svg { color: rgb(255 255 255 / 55%); }
+.library-link svg { color: rgb(var(--content-rgb) / 55%); }
 .library-panel button:disabled { opacity: .45; }
 
 .playlist-actions > button {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  color: white;
-  background: rgb(0 0 0 / 55%);
+  color: rgb(var(--content-rgb));
+  background: rgb(var(--scrim-rgb) / 55%);
 }
 
 .playlist-popup button {
@@ -137,12 +137,12 @@
   border-radius: .5rem;
 }
 
-.playlist-popup button:hover { background: rgb(255 255 255 / 7%); }
+.playlist-popup button:hover { background: rgb(var(--surface-rgb) / 7%); }
 .playlist-popup button[aria-pressed="true"] { color: var(--accent-lit); }
 
 @media (hover: hover) and (pointer: fine) {
   .library-link:hover, .library-icon:hover {
-    background: rgb(255 255 255 / 6%);
+    background: rgb(var(--surface-rgb) / 6%);
     color: var(--accent-lit);
   }
   .group:not(:hover):not(:focus-within) .library-remove { opacity: 0; }
