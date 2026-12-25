@@ -45,7 +45,7 @@ jobs:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
           if [[ -n "$TAG" ]]; then node native/version.mjs check "$TAG"; fi
-          jq -e --arg sha "${TARGET_SHA:0:8}" '.commit == $sha' build/web/version.json
+          jq -e --arg sha "${TARGET_SHA}" '.commit == $sha' build/web/version.json
           tar -czf "demo-uta-web-${TARGET_SHA}.tgz" -C build/web .
       - uses: actions/upload-artifact@v4
         with:
@@ -92,8 +92,8 @@ jobs:
           TARGET_SHA: ${{ needs.build.outputs.sha }}
         run: |
           curl -fsS --max-time 10 --retry 2 https://uta.anistart.cn/version.json -o live.json
-          jq -e --arg sha "${TARGET_SHA:0:8}" '.commit == $sha' live.json
-          jq -r '"Web v\(.version) · \(.commit) · \(.buildTime)"' live.json >> "$GITHUB_STEP_SUMMARY"
+          jq -e --arg sha "${TARGET_SHA}" '.commit == $sha' live.json
+          jq -r '"Web v\(.version) · \(.commit[0:7]) · \(.buildTime)"' live.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: 清理密钥
         if: always()

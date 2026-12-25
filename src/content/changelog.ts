@@ -12,7 +12,11 @@ interface Release {
 }
 
 // 只列已合入当前构建的变化。打标签时移入 releases，最新版本在前。
-export const unreleased: Changes = {};
+export const unreleased: Changes = {
+    // 新增: [],
+    // 优化: [],
+    // 修复: [],
+};
 
 export const releases: Release[] = [
   {

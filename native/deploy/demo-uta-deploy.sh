@@ -38,7 +38,7 @@ rm -rf "$NEXT"
 mkdir -p "$NEXT"
 tar -xzf "$ARCHIVE" -C "$NEXT" --no-same-owner
 [ -f "$NEXT/server.cjs" ] || { echo "包内缺少 server.cjs" >&2; rm -rf "$NEXT"; exit 3; }
-grep -Fq "\"commit\":\"${TARGET_SHA:0:8}\"" "$NEXT/version.json" || {
+grep -Fq "\"commit\":\"${TARGET_SHA}\"" "$NEXT/version.json" || {
   echo "部署包与目标提交不一致" >&2
   exit 3
 }

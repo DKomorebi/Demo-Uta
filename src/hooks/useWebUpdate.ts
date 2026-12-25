@@ -11,6 +11,8 @@ export const webBuild: WebBuild | undefined = process.env.NEXT_PUBLIC_WEB_BUILD
   ? JSON.parse(process.env.NEXT_PUBLIC_WEB_BUILD)
   : undefined;
 
+export const shortCommit = (commit?: string) => commit?.slice(0, 7);
+
 export function differentBuild(other: Pick<WebBuild, "version" | "commit">) {
   return webBuild && (other.version !== webBuild.version || other.commit !== webBuild.commit);
 }
@@ -31,7 +33,7 @@ export function useWebUpdate() {
         if (!response.ok) return;
         const data: WebBuild = await response.json();
         if (typeof data.version !== "string" || !/^\d+\.\d+\.\d+/.test(data.version) ||
-            !data.commit || !/^[a-f0-9]{8,40}$/.test(data.commit) || controller.signal.aborted) return;
+            !data.commit || !/^[a-f0-9]{40}$/.test(data.commit) || controller.signal.aborted) return;
         setAvailable(differentBuild(data) ? data : undefined);
       } catch {
         // 离线或部署切换期间保留播放器状态，下次检查再试。

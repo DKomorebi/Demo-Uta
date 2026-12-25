@@ -4,7 +4,7 @@ import {
   History, Keyboard, MessageSquare, Music2, ShieldCheck, UsersRound,
 } from "lucide-react";
 import packageInfo from "../../../package.json";
-import { differentBuild, webBuild } from "@/hooks/useWebUpdate";
+import { differentBuild, shortCommit, webBuild } from "@/hooks/useWebUpdate";
 import { AboutContent, titles, type Page, type BuildInfo } from "./AboutContent";
 import { AboutRecord } from "./AboutRecord";
 
@@ -53,7 +53,7 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
 
   async function copyVersion() {
     const commit = webBuild ? webBuild.commit : info?.version === version ? info.commit : undefined;
-    const value = `Demo-Uta Web v${version}${commit ? " · " + commit : ""}`;
+    const value = `Demo-Uta Web v${version}${commit ? " · " + shortCommit(commit) : ""}`;
     try {
       await navigator.clipboard.writeText(value);
       setCopyStatus("已复制版本信息");
@@ -73,7 +73,7 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
             {!copyStatus && <Copy size={12} />}
           </button>
           {webBuild && <p className="mt-1 text-xs text-content/60">
-            {[webBuild.channel, webBuild.commit, new Date(webBuild.buildTime).toLocaleString()].filter(Boolean).join(" · ")}
+            {[webBuild.channel, shortCommit(webBuild.commit), new Date(webBuild.buildTime).toLocaleString()].filter(Boolean).join(" · ")}
           </p>}
           {info && differentBuild(info) && <p className="mt-2 text-xs">网页已更新，刷新后使用新版本。</p>}
         </div>

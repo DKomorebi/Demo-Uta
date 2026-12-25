@@ -71,10 +71,10 @@ gh run list --workflow deploy.yml --limit 3
 
 ```sh
 npm run version:info
-git rev-parse --short=8 "v2.1.0^{commit}"
+git rev-parse "v2.1.0^{commit}"
 ```
 
-核对 [线上构建](https://uta.anistart.cn/version.json) 与 [关于信息](https://uta.anistart.cn/about.json) 的版本和提交号，打开首页及「音乐库 → 设置 → 关于 Demo-Uta」复核。以标签提交为准，v2.1.0 对应 `f9303007`。首次从没有更新检测的旧页面升级时需手动刷新。
+核对 [线上构建](https://uta.anistart.cn/version.json) 与 [关于信息](https://uta.anistart.cn/about.json) 的版本和完整提交号，打开首页及「音乐库 → 设置 → 关于 Demo-Uta」复核。版本文件保存 40 位完整提交号，页面显示前 7 位。以标签提交为准，v2.1.0 对应 `f930300`。首次从没有更新检测的旧页面升级时需手动刷新。
 
 ## 发布约束与回滚
 
@@ -82,7 +82,7 @@ git rev-parse --short=8 "v2.1.0^{commit}"
 - 推送标签后 Web Release 校验 main 祖先关系、标签与版本、未归档记录及完整构建。它只把本版说明写入 GitHub Release，带预发布后缀的版本会标记为预发布。发布任务需有仓库内容写权限。
 - Deploy 仅手动触发，工作流分支选 main。留空 version 部署触发时的 main，填写标签则从对应提交重新构建。命令示例为 `gh workflow run deploy.yml --ref main -f version=v2.1.0`。发布 GitHub Release 不会触发部署。
 - 原部署脚本兼容相同的 SHA 压缩包格式，健康检查只验证首页。要启用下述重启失败回滚和本机版本核验，由服务器管理员按 [服务器配置](../native/README.md#网页部署) 更新 `/usr/local/bin/demo-uta-deploy`。工作流不会替换服务器上的特权脚本。保留既有 SSH 密钥和 sudoers 配置。
-- 服务器核验包名和提交，重启后检查首页及版本文件。切换、重启或本机健康检查失败时尝试恢复 web.prev。工作流另行核对公网版本并写入摘要。公网检查失败只报告错误，不自动回滚。
+- 服务器核验包名和完整提交号，重启后检查首页及版本文件。切换、重启或本机健康检查失败时尝试恢复 web.prev。工作流另行核对公网版本并写入摘要。公网检查失败只报告错误，不自动回滚。
 - 主动回滚时，确认数据库兼容并备份，再用 Deploy 选择较早的兼容标签。只支持包含本套构建脚本和版本文件的标签，原有 v1.0.0 和 v2.0.0 不能直接使用此流程。程序回滚不会还原数据库或会话密钥。
 
 ## 页面更新

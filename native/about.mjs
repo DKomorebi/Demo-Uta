@@ -60,13 +60,14 @@ const contributors = await getContributors().catch(error => {
   console.warn("跳过贡献者头像，保留文字入口", error.message);
 });
 
-let commit = process.env.GITHUB_SHA?.slice(0, 8);
+let commit = process.env.GITHUB_SHA?.trim();
 try {
   // 手动部署历史标签时，工作区 HEAD 与触发工作流的 GITHUB_SHA 不同。
-  commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).slice(0, 8);
+  commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 } catch {
   // 源码压缩包可能没有 .git。
 }
+if (commit && !/^[a-f0-9]{40}$/.test(commit)) throw Error("无效的 commit: " + commit);
 const output = process.argv[2] || "public";
 const info = { version: pkg.version, commit };
 if (output === "public" || output === "build/web") {

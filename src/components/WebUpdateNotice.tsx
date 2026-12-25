@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useWebUpdate, webBuild } from "@/hooks/useWebUpdate";
+import { shortCommit, useWebUpdate, webBuild } from "@/hooks/useWebUpdate";
 
 export function WebUpdateNotice() {
   const available = useWebUpdate();
@@ -10,7 +10,7 @@ export function WebUpdateNotice() {
   const key = available.version + ":" + available.commit;
   if (key === dismissed) return null;
   const target = available.version === webBuild.version
-    ? `v${available.version} · ${available.commit}`
+    ? `v${available.version} · ${shortCommit(available.commit)}`
     : `v${webBuild.version} → v${available.version}`;
 
   return <aside aria-label="网页更新" className="fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-[9999] mx-auto max-w-sm rounded-2xl border border-white/10 bg-zinc-900/95 p-4 text-sm text-white shadow-xl backdrop-blur-lg">

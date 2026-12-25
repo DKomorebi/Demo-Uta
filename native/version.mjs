@@ -32,7 +32,7 @@ if (import.meta.main) {
     console.log("Web 版本和更新日志一致 · v" + pkg.version);
   } else if (command === "info") {
     console.log("Demo-Uta Web v" + pkg.version);
-    console.log("当前提交", git("rev-parse", "--short=8", "HEAD"));
+    console.log("当前提交", git("rev-parse", "--short=7", "HEAD"));
     console.log("最近标签", git("tag", "--merged", "HEAD", "--sort=-version:refname", "-l", "v[0-9]*").split("\n")[0] || "无");
     console.log("未发布更新", count, "项");
     console.log("工作区", git("status", "--porcelain") ? "有更改" : "干净");
@@ -40,7 +40,7 @@ if (import.meta.main) {
       const response = await fetch("https://uta.anistart.cn/about.json", { signal: AbortSignal.timeout(5000) });
       if (!response.ok) throw Error();
       const live = await response.json();
-      console.log("线上版本", live.version, live.commit);
+      console.log("线上版本", live.version, live.commit?.slice(0, 7));
     } catch {
       console.log("暂时无法读取线上版本");
     }
