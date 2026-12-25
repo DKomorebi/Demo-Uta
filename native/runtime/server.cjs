@@ -28,6 +28,7 @@ const assets = new Map([
   ["/vocal-reduction.js", ["vocal-reduction.js", "application/javascript"]],
   ["/lyric-fonts.css", ["lyric-fonts.css", "text/css"]],
   ["/NOTICES.txt", ["NOTICES.txt", "text/plain; charset=utf-8"]],
+  ["/about.json", ["about.json", "application/json; charset=utf-8"]],
 ]);
 const lyricFontPath = /^\/lyric-fonts\/noto-sans-[a-z0-9-]+-[A-Z0-9]{8}\.woff2$/;
 const hosted = UTA_HOSTED;

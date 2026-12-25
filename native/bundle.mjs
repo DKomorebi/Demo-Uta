@@ -12,6 +12,7 @@ const esbuild = (...args) => execFileSync(process.env.UTA_ESBUILD || tools + "/e
 for (const folder of [stage, out]) fs.mkdirSync(folder, { recursive: true });
 fs.cpSync("assets/mail-vinyl.gif", out + "/assets/mail-vinyl.gif");
 node("native/icon.mjs");
+node("native/about.mjs", out);
 node("native/setup-sudachi.mjs");
 fs.copyFileSync("src/app/icon.svg", out + "/favicon.svg");
 fs.copyFileSync("public/vocal-reduction.js", out + "/vocal-reduction.js");

@@ -3,6 +3,9 @@
   "version": "2.0.0",
   "private": true,
   "scripts": {
+    "changelog": "node native/changelog.mjs",
+    "predev": "node native/about.mjs",
+    "prebuild": "node native/about.mjs",
     "postinstall": "node native/setup-sudachi.mjs",
     "test": "node --test tests/*.test.mjs",
     "dev": "next dev -H 127.0.0.1 -p 3000",
