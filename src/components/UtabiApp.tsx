@@ -1,6 +1,7 @@
 "use client";
 
 import { PLAYER_DEFAULTS } from "@/config/player";
+import { WebUpdateNotice } from "./WebUpdateNotice";
 import { GESTURE, NOTICE_MS, PLAYER_HIDE_MS } from "@/config/interaction";
 import { phoneQuery } from "@/lib/mobile";
 import { ShuffleOrder } from "@/lib/shuffle";
@@ -1558,6 +1559,7 @@ export function UtabiApp() {
           add={library.addTrack} onClose={() => setPicker(null)}
           onSaved={message => { setPicker(null); notifySong(message); }} />
       )}
+      {process.env.NEXT_PUBLIC_WEB_BUILD && <WebUpdateNotice playing={isPlaying} />}
       {songNotice && <div role="status"
         className="pointer-events-none fixed inset-x-0 bottom-[15vh] z-toast mx-auto w-fit max-w-[90vw] truncate rounded-pill bg-toast/95 px-4 py-2 text-sm text-content surface-shadow">
         {songNotice}
