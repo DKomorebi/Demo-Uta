@@ -12,22 +12,76 @@ Web 使用根目录 `package.json` 的版本号。补丁修复用 `patch`，兼�
 
 ## 准备发布
 
-先预览，此命令不会写入文件、提交或打标签。
-
-```sh
-npm run release -- minor --dry-run --title="练唱与歌词"
-```
+预览参数 `--dry-run` 不会写入文件、提交或打标签。
 
 正式准备时才去掉 `--dry-run`。脚本要求工作区干净、目标版本更高、标签未被占用。它按北京时间归档记录、清空 unreleased 并运行完整验证。验证失败会还原四个版本文件。没有待归档条目时，仅允许同版本预发布转正式版，此时沿用上一次预发布的说明。
 
 验证成功后只创建本地提交和附注标签。Git 钩子或签名失败时先查看 `git status`、`git log -1` 和本地标签，再处理未完成的提交或标签。验证包生成于提交之前，仅供检查，部署时会重新构建。
 
-## 发布与部署
+## 从提交到上线
+
+以下用已经发布的 `v2.1.0` 演示从 `2.0.0` 升级的流程。下次发布请替换标题、升版参数和目标标签。已发布版本只需执行部署与核验，跳过升版和推送。
+
+### 1. 创建本地发布提交
+
+在最新 main 上完成日常开发步骤，确认 `git status --short` 没有输出。检查预览中的目标版本和条数，再执行第二条命令。
+
+```sh
+npm run release -- minor --dry-run --title="练唱工具与日语注音"
+npm run release -- minor --title="练唱工具与日语注音"
+```
+
+确认以下两个 Git 命令返回同一提交，且版本检查通过。
+
+```sh
+git rev-parse HEAD
+git rev-parse "v2.1.0^{commit}"
+npm run version:check -- v2.1.0
+```
+
+### 2. 推送并核验 GitHub Release
+
+本仓库远程名为 `upstream`。先推送 main，在 [Web CI](https://github.com/DKomorebi/Demo-Uta/actions/workflows/ci.yml) 核对提交并等待成功。
+
+```sh
+git push upstream main
+```
+
+只推送本次标签，等待 [Web Release](https://github.com/DKomorebi/Demo-Uta/actions/workflows/release.yml) 成功，再检查发布页、版本类型和说明。
+
+```sh
+git push upstream refs/tags/v2.1.0
+gh release view v2.1.0 --json url,isDraft,isPrerelease,body
+```
+
+正式版的两个布尔值都应为 false。失败时先在 Actions 查看日志，修复临时故障后重跑失败任务，避免重复升版。
+
+### 3. 手动部署指定标签
+
+确认服务器配置和数据库兼容性后，在 [Deploy](https://github.com/DKomorebi/Demo-Uta/actions/workflows/deploy.yml) 选择 Run workflow、main 和目标标签，或执行以下命令。两种方式只需选一种。
+
+```sh
+gh workflow run deploy.yml --ref main -f version=v2.1.0
+gh run list --workflow deploy.yml --limit 3
+```
+
+用本次运行的数字 ID 执行 `gh run watch <ID> --exit-status`。工作流使用 main 的部署逻辑，构建内容来自指定标签。仅修改文档后，main 与标签的提交可能不同。
+
+### 4. 核验上线结果
+
+```sh
+npm run version:info
+git rev-parse --short=8 "v2.1.0^{commit}"
+```
+
+核对 [线上构建](https://uta.anistart.cn/version.json) 与 [关于信息](https://uta.anistart.cn/about.json) 的版本和提交号，打开首页及「音乐库 → 设置 → 关于 Demo-Uta」复核。以标签提交为准，v2.1.0 对应 `f9303007`。首次从没有更新检测的旧页面升级时需手动刷新。
+
+## 发布约束与回滚
 
 - 版本提交要先进入 main，再推送对应的 `vX.Y.Z` 标签。通过 PR 时保留标签指向的提交历史。若使用 squash，请在推送标签前核对最终合入提交并让本地标签指向它。不要改写已发布标签。
 - 推送标签后 Web Release 校验 main 祖先关系、标签与版本、未归档记录及完整构建。它只把本版说明写入 GitHub Release，带预发布后缀的版本会标记为预发布。发布任务需有仓库内容写权限。
 - Deploy 仅手动触发，工作流分支选 main。留空 version 部署触发时的 main，填写标签则从对应提交重新构建。命令示例为 `gh workflow run deploy.yml --ref main -f version=v2.1.0`。发布 GitHub Release 不会触发部署。
-- 首次启用前，按 [服务器配置](../native/README.md#网页部署) 更新服务器的 `/usr/local/bin/demo-uta-deploy`。工作流不会替换服务器上的特权脚本。保留既有 SSH 密钥和 sudoers 配置。
+- 原部署脚本兼容相同的 SHA 压缩包格式，健康检查只验证首页。要启用下述重启失败回滚和本机版本核验，由服务器管理员按 [服务器配置](../native/README.md#网页部署) 更新 `/usr/local/bin/demo-uta-deploy`。工作流不会替换服务器上的特权脚本。保留既有 SSH 密钥和 sudoers 配置。
 - 服务器核验包名和提交，重启后检查首页及版本文件。切换、重启或本机健康检查失败时尝试恢复 web.prev。工作流另行核对公网版本并写入摘要。公网检查失败只报告错误，不自动回滚。
 - 主动回滚时，确认数据库兼容并备份，再用 Deploy 选择较早的兼容标签。只支持包含本套构建脚本和版本文件的标签，原有 v1.0.0 和 v2.0.0 不能直接使用此流程。程序回滚不会还原数据库或会话密钥。
 

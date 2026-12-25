@@ -34,7 +34,7 @@ npm run dev
 
 ## 部署
 
-网页版通过 GitHub Actions 部署，流程为：测试 → 打包 → 冒烟测试 → 原子替换，失败时自动回滚。**推送到 `main` 不再自动部署**，需要手动触发，可以运行 `gh workflow run deploy.yml --ref main`，或在仓库网页「Actions → Deploy → Run workflow」中触发。服务器配置见 [native/README.md](../native/README.md#网页部署)。
+推送 main 或发布标签不会自动部署。正式上线时在 GitHub Actions 的 Deploy 工作流选择 main 并填写已发布的 Web 标签。完整命令、上线核验和回滚步骤见 [Web 版本管理](versioning.md#从提交到上线)，服务器配置见 [native/README.md](../native/README.md#网页部署)。
 
 ## 客户端
 
