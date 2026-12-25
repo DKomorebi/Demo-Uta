@@ -300,10 +300,7 @@ private fun NowPlaying(vm: MusicModel, s: Song, phase: () -> Float) {
             }
         }
     ) {
-        Box(Modifier.fillMaxSize().frostSource()) {
-            if (vm.background == 2) Box(Modifier.fillMaxSize().background(Ink))
-            else Atmosphere(song.cover, quiet = vm.background == 1)
-        }
+        Box(Modifier.fillMaxSize().frostSource()) { Atmosphere(song.cover) }
         var shift by remember { mutableFloatStateOf(0f) }
         val springX by animateFloatAsState(shift, spring(.81f, 650f), label = "切歌")
         Column(
@@ -356,7 +353,7 @@ private fun NowPlaying(vm: MusicModel, s: Song, phase: () -> Float) {
                             !idle && !lyrics.isNullOrEmpty(),
                             { vm.lyrics = false },
                             { vm.artist(song) },
-                            { if (it == "队列") vm.screen = it else vm.sheet = it },
+                            { vm.sheet = it },
                         )
                         Box(Modifier.fillMaxWidth().weight(1f)) {
                             val rows = lyrics
@@ -383,7 +380,7 @@ private fun NowPlaying(vm: MusicModel, s: Song, phase: () -> Float) {
                                     vm.time,
                                     vm.length,
                                     vm::seek,
-                                    { if (it == "队列") vm.screen = it else vm.sheet = it },
+                                    { vm.sheet = it },
                                 ) {
                                     Play(vm, 46)
                                 }
@@ -464,7 +461,7 @@ private fun Listen(vm: MusicModel, s: Song) {
             }
             Play(vm, 54)
             PlayerAction(Icons.Rounded.SkipNext, "下一曲", 32, PlaybackMotion.Next) { vm.step(true) }
-            Btn(Icons.AutoMirrored.Rounded.QueueMusic, "播放队列", 25, Soft) { vm.screen = "队列" }
+            Btn(Icons.AutoMirrored.Rounded.QueueMusic, "播放队列", 25, Soft) { vm.sheet = "队列" }
         },
     )
 }
@@ -594,7 +591,7 @@ fun LyricHeader(
     val gate = LocalSeekGate.current
     Row(
         Modifier.fillMaxWidth()
-            .height(64.dp)
+            .height(LyricHeaderHeight)
             .pointerInput(gate) {
                 awaitEachGesture {
                     val down = awaitFirstDown(false, PointerEventPass.Initial)

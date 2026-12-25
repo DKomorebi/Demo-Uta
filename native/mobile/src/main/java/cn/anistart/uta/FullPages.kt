@@ -49,15 +49,13 @@ internal fun FullPages(vm: MusicModel) {
                     ) {
                         Btn(Icons.Rounded.ChevronLeft, "返回", 30, action = vm::closeScreen)
                         Text(
-                            if (page == "队列") "播放队列" else page,
+                            page,
                             Modifier.weight(1f),
                             fontSize = 23.sp,
                             fontWeight = FontWeight.Bold,
                         )
-                        if (page == "队列")
-                            Text("${vm.queue.size} 首", Modifier.padding(end = 12.dp), color = Soft)
                     }
-                    if (page == "队列") QueueView(vm) else AccountView(vm, page)
+                    AccountView(vm, page)
                 }
             }
         }
@@ -65,10 +63,9 @@ internal fun FullPages(vm: MusicModel) {
 }
 
 @Composable
-private fun ColumnScope.QueueView(vm: MusicModel) {
+internal fun ColumnScope.QueueView(vm: MusicModel) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val current = vm.track
     val rows = vm.queue
     var dragging by remember { mutableStateOf<String?>(null) }
     var center by remember { mutableFloatStateOf(0f) }
@@ -98,24 +95,15 @@ private fun ColumnScope.QueueView(vm: MusicModel) {
                     ?.index ?: -1
         }
     }
-    if (current != null) {
-        Row(
-            Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), true).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Cover(current.cover, Modifier.size(60.dp), 14)
-            Label(current.name, current.artists, Modifier.weight(1f).padding(horizontal = 12.dp))
-            Play(vm, 33)
-            Btn(Icons.Rounded.SkipNext, "下一曲", 26) { vm.step(true) }
-        }
-    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (vm.mode == 2) "随机顺序" else "播放顺序",
+            "播放队列  ·  ${rows.size}",
             Modifier.weight(1f).padding(start = 9.dp),
-            color = Soft,
-            fontWeight = FontWeight.Medium,
+            color = White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
         )
+        Play(vm, 25)
         Btn(
             Icons.Rounded.Shuffle,
             if (vm.mode == 2) "恢复列表顺序" else "随机播放",
@@ -280,7 +268,10 @@ private fun ColumnScope.QueueView(vm: MusicModel) {
 @Composable
 private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), true).padding(6.dp),
+        Modifier.fillMaxWidth()
+            .glass(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xC62C303A), Color(0xD21C2029))))
+            .padding(6.dp),
         content = content,
     )
 }
@@ -309,12 +300,10 @@ private fun AccountView(vm: MusicModel, page: String) {
                         Choice("登录 / 注册", icon = Icons.Rounded.Person) { vm.sheet = "账号" }
                     else {
                         Choice("修改用户名", icon = Icons.Rounded.Edit) { vm.sheet = "修改用户名" }
-                        Choice("修改密码", icon = Icons.Rounded.Lock) { vm.sheet = "修改密码" }
                         Choice("音源与同步", icon = Icons.Rounded.Sync) { vm.sheet = "音源与同步" }
                     }
                 }
                 GroupCard {
-                    Choice("播放背景", icon = Icons.Rounded.Palette) { vm.sheet = "播放背景" }
                     Choice("使用帮助", icon = Icons.Rounded.TouchApp) { vm.screen = "使用帮助" }
                     Choice("关于 Demo-Uta", icon = Icons.Rounded.Info) { vm.screen = "关于 Demo-Uta" }
                     if (vm.user.isNotBlank())
@@ -326,7 +315,16 @@ private fun AccountView(vm: MusicModel, page: String) {
                         }
                 }
                 if (vm.user.isNotBlank())
-                    Choice("退出登录", icon = Icons.AutoMirrored.Rounded.Logout) { vm.sheet = "退出确认" }
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(White.copy(.065f))
+                            .pressable { vm.sheet = "退出确认" }
+                            .padding(vertical = 15.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("退出登录", color = Color(0xFFFFACA7), fontWeight = FontWeight.Medium)
+                    }
             }
             "关于 Demo-Uta" -> {
                 val spin =
@@ -365,6 +363,7 @@ private fun AccountView(vm: MusicModel, page: String) {
             }
             "版本记录" ->
                 listOf(
+                        "20024" to "播放队列改为半屏浮层，精简歌词菜单和账号设置，增加歌单同步进度与结果。",
                         "20023" to "全屏队列支持拖动排序与下一首播放。新增独立账号页、分类搜索、歌单管理、人声调节和播放背景。",
                         "20021" to "搜索与详情支持筛选音乐来源。",
                         "20020" to "使用系统播放器控制通知栏与锁屏播放。",

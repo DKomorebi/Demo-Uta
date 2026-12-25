@@ -18,7 +18,7 @@ android {
         applicationId = "cn.anistart.uta"
         minSdk = 28
         targetSdk = 35
-        versionCode = 20023
+        versionCode = 20024
         versionName = "beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

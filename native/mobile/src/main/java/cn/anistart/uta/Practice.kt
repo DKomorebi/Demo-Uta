@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
+internal val LyricHeaderHeight = 64.dp
 val practiceMenus = setOf("倍速", "变调", "人声", "歌词显示", "练习循环")
 
 @Composable
@@ -57,13 +58,22 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
                 )
                 .padding(
                     start = 18.dp,
-                    end = 18.dp,
-                    top = if (top) 112.dp else 0.dp,
+                    end =
+                        when (menu) {
+                            "练习循环" -> 68.dp
+                            "歌词显示" -> 22.dp
+                            else -> 18.dp
+                        },
+                    top = if (top) LyricHeaderHeight + 2.dp else 0.dp,
                     bottom = if (top) 0.dp else 166.dp,
                 )
-                .width(if (menu == "人声") 280.dp else if (menu == "倍速") 172.dp else 206.dp)
+                .width(
+                    if (top) 164.dp
+                    else if (menu == "人声") 280.dp else if (menu == "倍速") 172.dp else 206.dp
+                )
                 .growFrom(vm.menuOrigin) { scale.value }
                 .glass(liquid = true)
+                .then(if (top) Modifier.background(Ink.copy(.62f)) else Modifier)
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .pointerInput(menu) {
                     awaitEachGesture {
@@ -76,10 +86,8 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
                         active++
                     }
                 }
-                .then(
-                    if (menu == "歌词显示") Modifier.verticalScroll(rememberScrollState()) else Modifier
-                )
-                .padding(10.dp),
+                .then(if (top) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(if (top) 5.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (menu) {
@@ -161,16 +169,16 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
                         }
                     }
                 "歌词显示" -> {
-                    Choice("假名", vm.kana) {
+                    MenuItemRow("假名", vm.kana) {
                         vm.kana = !vm.kana
                         vm.prefs.edit().putBoolean("kana", vm.kana).apply()
                     }
-                    Choice("译文", vm.chinese) {
+                    MenuItemRow("译文", vm.chinese) {
                         vm.chinese = !vm.chinese
                         vm.prefs.edit().putBoolean("cn", vm.chinese).apply()
                     }
-                    Choice("播放背景", icon = Icons.Rounded.Palette) { vm.sheet = "播放背景" }
-                    Choice("重置练习") {
+                    HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = White.copy(.1f))
+                    MenuItemRow("重置练习") {
                         vm.adjustVocal(1f)
                         vm.loop(null)
                         vm.tune(1f, 0)
@@ -178,24 +186,34 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
                     }
                 }
                 else -> {
-                    Choice("单句循环", loop?.single == true) {
+                    MenuItemRow("单句循环", loop?.single == true) {
                         val i = rows.active(vm.time).coerceAtLeast(0)
                         vm.loop(if (loop?.single == true) null else rows.section(i, i, vm.length))
                         vm.sheet = ""
                     }
-                    Choice("设 A" + (vm.mark?.let { "   " + clock(it) } ?: "")) {
-                        vm.loop(null)
-                        vm.mark = vm.time
-                    }
-                    Choice("设 B") {
-                        val a = vm.mark
-                        if (a == null || vm.time - a < 250) vm.message = "请先设 A，间隔至少 0.25 秒"
-                        else {
-                            vm.loop(Loop(a, vm.time))
-                            vm.sheet = ""
+                    Row(
+                        Modifier.fillMaxWidth().background(White.copy(.06f), CircleShape),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            MenuItemRow(vm.mark?.let { clock(it) } ?: "设 A") {
+                                vm.loop(null)
+                                vm.mark = vm.time
+                            }
+                        }
+                        Box(Modifier.width(1.dp).height(16.dp).background(White.copy(.14f)))
+                        Box(Modifier.weight(1f)) {
+                            MenuItemRow("设 B") {
+                                val a = vm.mark
+                                if (a == null || vm.time - a < 250) vm.message = "请先设 A，间隔至少 0.25 秒"
+                                else {
+                                    vm.loop(Loop(a, vm.time))
+                                    vm.sheet = ""
+                                }
+                            }
                         }
                     }
-                    Choice("清除循环") {
+                    MenuItemRow("清除循环") {
                         vm.loop(null)
                         vm.sheet = ""
                     }
@@ -224,5 +242,19 @@ fun Choice(label: String, checked: Boolean = false, icon: ImageVector? = null, a
             overflow = TextOverflow.Ellipsis,
         )
         if (checked) Icon(Icons.Rounded.Check, "已选", tint = Accent)
+    }
+}
+
+@Composable
+private fun MenuItemRow(label: String, checked: Boolean = false, action: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .pressable { action() }
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        if (checked) Icon(Icons.Rounded.Check, "已选", Modifier.size(17.dp), tint = Accent)
     }
 }

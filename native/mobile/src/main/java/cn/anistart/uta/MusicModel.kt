@@ -10,6 +10,26 @@ import androidx.media3.session.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
+internal data class SyncStatus(
+    val text: String,
+    val running: Boolean = false,
+    val warning: Boolean = false,
+)
+
+internal fun syncSummary(reply: JSONObject): SyncStatus {
+    val partial = reply.optInt("incomplete") > 0
+    val summary =
+        reply.str("message").ifBlank {
+            if (reply.has("syncedPlaylists"))
+                "已同步 ${reply.optInt("syncedPlaylists")} 个歌单 · ${reply.optInt("syncedSongs")} 首"
+            else "同步完成"
+        }
+    return SyncStatus(
+        if (partial && !summary.contains("未完整")) "$summary · 部分歌单不完整" else summary,
+        warning = partial,
+    )
+}
+
 class MusicModel(app: Application) : AndroidViewModel(app) {
     val api = Api(app)
     internal val catalog = LibraryCatalog(api, app)
@@ -54,6 +74,8 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
     var sheet: String
         get() = panel
         set(value) {
+            if (panel == "退出确认" && signingOut && user.isNotBlank()) return
+            if (value == "退出确认") message = ""
             if (value.isNotEmpty() && panel != value) menuOrigin = lastTouch
             panel = value
         }
@@ -97,7 +119,7 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
     var query by mutableStateOf("")
     val pages = mutableStateListOf<Page>()
     val prefs = app.getSharedPreferences("ui", 0)
-    var background by mutableIntStateOf(prefs.getInt("background", 0).coerceIn(0, 2))
+
     var vocal by mutableFloatStateOf(Playback.vocal)
         private set
 
@@ -238,6 +260,72 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
             loadOrder(result.optJSONObject("user")?.str("id").orEmpty())
             library = result
             if (user.isNotBlank()) updates.checkVersion()
+        }
+    }
+
+    internal val syncStates = mutableStateMapOf<String, SyncStatus>()
+    private val syncJobs = mutableMapOf<String, Job>()
+
+    fun resetSync(platform: String) {
+        syncJobs.remove(platform)?.cancel()
+        syncStates.remove(platform)
+    }
+
+    fun syncSource(platform: String, restoreId: Int? = null) {
+        if (syncStates[platform]?.running == true || user.isEmpty()) return
+        syncStates[platform] =
+            SyncStatus(if (restoreId == null) "正在同步歌单…" else "正在恢复歌单…", running = true)
+        syncJobs[platform] =
+            viewModelScope.launch {
+                var result: SyncStatus? = null
+                try {
+                    val payload = json("platform" to platform)
+                    if (restoreId != null) payload.put("restoreId", restoreId)
+                    val reply = api.call("platforms/sync", payload)
+                    ensureActive()
+                    val summary = syncSummary(reply)
+                    result = summary
+                    syncStates[platform] = SyncStatus("正在刷新曲库…", running = true)
+                    refresh()
+                    ensureActive()
+                    syncStates[platform] = summary
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ensureActive()
+                    val text =
+                        when {
+                            result != null -> result.text + "。曲库刷新失败，请稍后重试"
+                            e is IllegalStateException -> e.message ?: "同步失败，请重试"
+                            e is java.net.SocketTimeoutException -> "请求超时，请稍后重试"
+                            else -> "同步失败，请检查网络后重试"
+                        }
+                    syncStates[platform] = SyncStatus(text, warning = true)
+                }
+            }
+    }
+
+    var signingOut by mutableStateOf(false)
+        private set
+
+    fun signOut() {
+        if (signingOut) return
+        signingOut = true
+        task {
+            try {
+                api.call("auth/logout", json())
+                syncJobs.keys.toList().forEach(::resetSync)
+                api.logout()
+                pages.clear()
+                player?.clearMediaItems()
+                library = json()
+                searchCache.clear()
+                sheet = ""
+                screen = ""
+                refresh()
+            } finally {
+                signingOut = false
+            }
         }
     }
 
@@ -392,7 +480,6 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
     fun closeScreen() {
         screen =
             when (screen) {
-                "队列",
                 "账号" -> ""
                 "版本记录",
                 "第三方许可" -> "关于 Demo-Uta"

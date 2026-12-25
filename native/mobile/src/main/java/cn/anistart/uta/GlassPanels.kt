@@ -128,6 +128,16 @@ fun Sheets(vm: MusicModel) {
                     PlaylistActions { vm.sheet = it }
                 } else SongActions(vm)
             }
+        } else if (panel == "队列") {
+            PullSheet(close, { amount.value }, queue = true) { QueueView(vm) }
+        } else if (panel == "退出确认") {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(Color.Black.copy(.38f * amount.value.coerceIn(0f, 1f))),
+                contentAlignment = Alignment.Center,
+            ) {
+                LogoutDialog(vm, close, amount.value)
+            }
         } else if (panel != "加入歌单") {
             Box(
                 Modifier.fillMaxSize()
@@ -287,26 +297,30 @@ private class PullState(val limit: Float, val close: () -> Unit, val scope: Coro
 private fun PullSheet(
     close: () -> Unit,
     progress: () -> Float,
+    queue: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
-        val limit = with(LocalDensity.current) { (maxHeight * .46f).toPx().coerceAtLeast(1f) }
+        val initial = if (queue && maxHeight < 500.dp) .68f else .54f
+        val travel = (if (queue) .82f else 1f) - initial
+        val limit = with(LocalDensity.current) { (maxHeight * travel).toPx().coerceAtLeast(1f) }
         val pull = remember(limit) { PullState(limit, close, scope) }
         val expanded = (-pull.offset / limit).coerceIn(0f, 1f)
-        val cap = maxHeight * (.54f + .46f * expanded)
+        val cap = maxHeight * (initial + travel * expanded)
         Column(
             Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .heightIn(min = maxHeight * expanded, max = cap)
+                .heightIn(min = if (queue) cap else maxHeight * expanded, max = cap)
                 .graphicsLayer {
                     translationY = size.height * (1 - progress()) + pull.offset.coerceAtLeast(0f)
                     alpha = progress().coerceIn(0f, 1f)
                 }
                 .glass(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Ink.copy(.38f + .62f * expanded))
+                .background(Ink.copy(if (queue) .72f + .28f * expanded else .38f + .62f * expanded))
                 .navigationBarsPadding()
-                .nestedScroll(pull)
+                // Keep list flings and drag-to-sort independent of the queue handle.
+                .then(if (queue) Modifier else Modifier.nestedScroll(pull))
         ) {
             Box(
                 Modifier.fillMaxWidth()
@@ -321,13 +335,19 @@ private fun PullSheet(
             ) {
                 Box(Modifier.size(34.dp, 4.dp).background(White.copy(.28f), CircleShape))
             }
-            Column(
-                Modifier.fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 22.dp),
-                content = content,
-            )
+            if (queue)
+                Column(
+                    Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp),
+                    content = content,
+                )
+            else
+                Column(
+                    Modifier.fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 22.dp),
+                    content = content,
+                )
         }
     }
 }
