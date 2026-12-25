@@ -23,7 +23,7 @@ fun JSONObject.rows(key: String) =
 
 fun JSONObject.str(key: String) = optString(key, "").takeUnless { it == "null" }.orEmpty()
 
-data class Link(val id: String, val name: String, val image: String = "")
+data class Link(val id: String, val name: String, val image: String = "", val byline: String = "")
 
 fun JSONObject.link() = Link(str("id"), str("name"), str("avatar").ifBlank { str("cover") })
 
@@ -131,14 +131,18 @@ internal class SessionClient(
                 error(
                     result?.str("message")?.takeIf { it.isNotBlank() }
                         ?: when (response.code) {
-                            405 -> if (method == "PATCH") "服务器暂未开放重命名" else "服务器暂不支持此操作"
+                            405 -> "服务器暂不支持此操作"
                             401 -> "登录已过期，请重新登录"
                             403 -> "服务器拒绝了请求（403），请检查客户端版本"
                             429 -> "请求过于频繁，请稍后重试"
                             else -> "服务暂时不可用（${response.code}）"
                         }
                 )
-            if (path == "auth/login" || path == "auth/register") {
+            if (
+                path == "auth/login" ||
+                    path == "auth/register" ||
+                    (method == "PATCH" && path in setOf("auth/me", "auth/password"))
+            ) {
                 val cookie =
                     Cookie.parseAll(response.request.url, response.headers).firstOrNull {
                         it.name == "utabi_session" &&
@@ -154,6 +158,9 @@ internal class SessionClient(
 
 class Api(context: Context) {
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+    val signedIn
+        get() = prefs.contains("cookie")
+
     private val session =
         SessionClient(
             { prefs.getString("cookie", null) },

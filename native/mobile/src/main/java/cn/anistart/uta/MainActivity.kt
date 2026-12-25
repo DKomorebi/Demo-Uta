@@ -181,9 +181,13 @@ fun App(vm: MusicModel) {
     val mini = vm.track
     val open = vm.full && mini != null
     val loop by Playback.loop.collectAsState()
-    BackHandler(vm.sheet != "" || open || vm.pages.isNotEmpty() || vm.tab != 0) {
+    val scope = rememberCoroutineScope()
+    BackHandler(
+        vm.screen.isNotEmpty() || vm.sheet != "" || open || vm.pages.isNotEmpty() || vm.tab != 0
+    ) {
         when {
             vm.sheet != "" -> vm.sheet = ""
+            vm.screen.isNotEmpty() -> vm.closeScreen()
             open && vm.lyrics -> vm.lyrics = false
             open -> vm.full = false
             vm.pages.isNotEmpty() -> vm.pages.removeAt(vm.pages.lastIndex)
@@ -215,7 +219,8 @@ fun App(vm: MusicModel) {
             val listState =
                 if (page == null) roots[vm.tab]
                 else if (page.directory != null) directoryList
-                else key(page) { rememberLazyListState() }
+                else vm.pageLists.getOrPut(page) { LazyListState() }
+            SideEffect { vm.pageLists.keys.removeAll { stored -> vm.pages.none { it === stored } } }
             CompositionLocalProvider(DockList provides listState) {
                 Box(
                     Modifier.fillMaxSize().pointerInput(Unit) {
@@ -258,16 +263,41 @@ fun App(vm: MusicModel) {
                         { vm.full = true },
                         { vm.step(true) },
                         {
-                            vm.pages.clear()
-                            vm.tab = it
+                            if (it == vm.tab && page == null)
+                                scope.launch { roots[it].animateScrollToItem(0) }
+                            else {
+                                vm.pages.clear()
+                                vm.tab = it
+                            }
                         },
                         progress = { vm.time.toFloat() / vm.length.coerceAtLeast(1) },
                     ) {
                         Play(vm, 30)
                     }
+                    val up by
+                        remember(listState) {
+                            derivedStateOf { listState.firstVisibleItemIndex >= 7 }
+                        }
+                    AnimatedVisibility(
+                        up && !open && vm.screen.isEmpty(),
+                        Modifier.align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .padding(end = 18.dp, bottom = padding.calculateBottomPadding()),
+                        enter = fadeIn(spring()) + scaleIn(spring()),
+                        exit = fadeOut(spring()) + scaleOut(spring()),
+                    ) {
+                        Box(Modifier.glass(CircleShape, true)) {
+                            Btn(Icons.Rounded.ArrowUpward, "回到顶部") {
+                                scope.launch { listState.animateScrollToItem(0) }
+                            }
+                        }
+                    }
                     PlayerOverlay(vm, mini, open)
-                    if (!open) Sheets(vm)
-                    if (!open) StatusBubble(vm)
+                    FullPages(vm)
+                    if (!open || vm.screen.isNotEmpty()) {
+                        Sheets(vm)
+                        StatusBubble(vm)
+                    }
                 }
             }
         }

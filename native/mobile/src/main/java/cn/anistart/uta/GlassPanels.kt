@@ -116,9 +116,19 @@ fun Sheets(vm: MusicModel) {
         if (menu) {
             val playlist = panel == "管理歌单"
             PointMenu(vm.menuOrigin, playlist, { amount.value }) {
-                if (playlist) PlaylistActions { vm.sheet = it } else SongActions(vm)
+                if (playlist) {
+                    vm.managed?.let { page ->
+                        Choice(
+                            if (page.playlist in vm.pins) "取消置顶" else "置顶",
+                            icon = Icons.Rounded.PushPin,
+                        ) {
+                            vm.pin(page.playlist)
+                        }
+                    }
+                    PlaylistActions { vm.sheet = it }
+                } else SongActions(vm)
             }
-        } else if (panel !in setOf("队列", "加入歌单")) {
+        } else if (panel != "加入歌单") {
             Box(
                 Modifier.fillMaxSize()
                     .background(Color.Black.copy(.28f * amount.value.coerceIn(0f, 1f))),

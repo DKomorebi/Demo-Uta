@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,7 +32,7 @@ import org.json.JSONObject
 
 @Composable
 fun Heading(vm: MusicModel, title: String, back: Boolean = false) {
-    PageHeading(title, back, { vm.pages.removeAt(vm.pages.lastIndex) }, { vm.sheet = "账号" })
+    PageHeading(title, back, { vm.pages.removeAt(vm.pages.lastIndex) }, { vm.showAccount() })
 }
 
 @Composable
@@ -96,8 +97,7 @@ fun TrackRow(vm: MusicModel, s: Song, tap: () -> Unit) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         if (x < -55.dp.toPx()) {
-                            vm.player?.addMediaItem(Playback.item(s))
-                            vm.message = "已加入队列"
+                            vm.enqueue(s)
                         }
                         x = 0f
                     },
@@ -111,7 +111,7 @@ fun TrackRow(vm: MusicModel, s: Song, tap: () -> Unit) {
     ) {
         Cover(s.cover, Modifier.size(50.dp), 9)
         Label(s.name, s.artists, Modifier.weight(1f).padding(horizontal = 12.dp))
-        Text(provider(s.id).label, color = Soft, fontSize = 11.sp)
+        SourceIcon(provider(s.id))
         Btn(Icons.Rounded.MoreHoriz, "歌曲选项", 21, Soft) { vm.options(s) }
     }
 }
@@ -130,23 +130,26 @@ fun JSONObject.page() =
 
 @Composable
 fun Home(vm: MusicModel) {
-    val recent = vm.library.songs("history")
-    val guest = recent.isEmpty() && vm.library.rows("playlists").isEmpty()
+    val recent =
+        if (vm.user.isBlank()) Playback.guest.collectAsState().value
+        else vm.library.songs("history")
+    val guest = vm.user.isEmpty() || (recent.isEmpty() && vm.library.rows("playlists").isEmpty())
     val now = vm.track ?: recent.firstOrNull() ?: vm.picks.firstOrNull()?.takeIf { guest }
-    val playlists = vm.library.rows("playlists")
+    val playlists = vm.playlists
     HomeFeed(
         now,
         recent,
         playlists.map { it.page() },
         guest,
         vm.playing,
-        account = { vm.sheet = "账号" },
+        account = { vm.showAccount() },
         resume = {
-            if (vm.track != null) vm.full = true else vm.play(if (guest) vm.picks else recent)
+            if (vm.track != null) vm.full = true
+            else vm.play(if (recent.isEmpty()) vm.picks else recent)
         },
         toggle = {
             if (vm.track != null) vm.toggle()
-            else vm.play(if (guest) vm.picks else recent, expand = false)
+            else vm.play(if (recent.isEmpty()) vm.picks else recent, expand = false)
         },
         playRecent = { vm.play(recent, it) },
         showPlaylist = { vm.pages.add(it) },
@@ -300,7 +303,9 @@ fun Skeleton() {
 @Composable
 fun Library(vm: MusicModel) {
     val favorites = vm.library.songs("favorites")
-    val history = vm.library.songs("history")
+    val history =
+        if (vm.user.isBlank()) Playback.guest.collectAsState().value
+        else vm.library.songs("history")
     val all = remember(vm.library) { vm.library.savedTracks() }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -308,9 +313,15 @@ fun Library(vm: MusicModel) {
         contentPadding = DockPadding.current,
     ) {
         item { Heading(vm, "曲库") }
-        if (vm.user.isEmpty())
-            item { Choice("登录后同步曲库", icon = Icons.Rounded.Person) { vm.sheet = "账号" } }
-        else {
+        if (vm.user.isEmpty()) {
+            item { Choice("登录后同步曲库", icon = Icons.Rounded.Person) { vm.showAccount() } }
+            item {
+                Choice("最近播放", icon = Icons.Rounded.History) {
+                    vm.pages.add(Page("最近播放", history, isHistory = true))
+                }
+            }
+            item { Choice("去搜索音乐", icon = Icons.Rounded.Search) { vm.tab = 2 } }
+        } else {
             item {
                 Column(
                     Modifier.padding(horizontal = 18.dp)
@@ -322,7 +333,7 @@ fun Library(vm: MusicModel) {
                         vm.pages.add(Page("喜爱的歌曲", favorites))
                     }
                     LibraryLink("最近播放", Icons.Rounded.History) {
-                        vm.pages.add(Page("最近播放", history))
+                        vm.pages.add(Page("最近播放", history, isHistory = true))
                     }
                     LibraryLink("歌手", Icons.Rounded.Mic) {
                         vm.pages.add(Page("歌手", emptyList(), directory = LibraryDirectory.Artists))
@@ -334,10 +345,11 @@ fun Library(vm: MusicModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Section("我的歌单")
                     Spacer(Modifier.weight(1f))
+                    Btn(Icons.AutoMirrored.Rounded.Sort, "歌单排序") { vm.sheet = "歌单排序" }
                     Btn(Icons.Rounded.Add, "新建歌单") { vm.sheet = "新建歌单" }
                 }
             }
-            items(vm.library.rows("playlists")) { entry ->
+            items(vm.playlists, key = { it.optInt("id") }) { entry ->
                 val page = entry.page()
                 Row(
                     Modifier.fillMaxWidth()
@@ -346,7 +358,13 @@ fun Library(vm: MusicModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Cover(page.cover, Modifier.size(58.dp))
-                    Label(page.title, "${page.songs.size} 首", Modifier.padding(start = 14.dp))
+                    Label(
+                        page.title,
+                        "${page.songs.size} 首",
+                        Modifier.padding(start = 14.dp).weight(1f),
+                    )
+                    if (page.playlist in vm.pins)
+                        Icon(Icons.Rounded.PushPin, "已置顶", Modifier.size(18.dp), tint = Soft)
                 }
             }
             if (all.isEmpty()) item { Choice("去搜索音乐", icon = Icons.Rounded.Search) { vm.tab = 2 } }
@@ -405,12 +423,18 @@ private fun SourceBar(value: Source, all: Boolean = true, select: (Source) -> Un
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        option.label,
-                        color = if (active) White else Soft,
-                        fontSize = 14.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        SourceIcon(option)
+                        Text(
+                            option.label,
+                            color = if (active) White else Soft,
+                            fontSize = 14.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
                 }
             }
     }
@@ -449,33 +473,42 @@ private fun OtherCatalog(vm: MusicModel, page: Page, source: Source) {
 @Composable
 fun Search(vm: MusicModel) {
     val source = vm.searchSource
-    var results by remember(vm.query.trim(), source) { mutableStateOf<JSONObject?>(null) }
-    var count by remember(vm.query.trim(), source) { mutableIntStateOf(1) }
-    var songs by remember(vm.query.trim(), source) { mutableStateOf(emptyList<Song>()) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val q = vm.query.trim()
-    LaunchedEffect(q, count, source) {
-        if (count == 1) results = null
-        error = false
-        busy = q.isNotBlank()
-        if (!busy) return@LaunchedEffect
-        delay(400)
+    val kind = vm.searchKind
+    val currentScope = source.code + ":" + q
+    if (vm.searchScope != currentScope) {
+        vm.searchCache.clear()
+        vm.searchScope = currentScope
+    }
+    val buckets = vm.searchCache
+    val bucket = buckets.getOrPut(kind) { SearchBucket() }
+    LaunchedEffect(bucket, bucket.request, bucket.retry) {
+        if (q.isEmpty() || bucket.request <= bucket.loaded) return@LaunchedEffect
+        bucket.loading = true
+        bucket.error = false
         try {
+            if (bucket.loaded == 0) delay(300)
             val data =
                 vm.api.call(
-                    "search?keyword=" + enc(q) + "&source=" + source.code + "&page=" + count
+                    "search?keyword=" +
+                        enc(q) +
+                        "&source=" +
+                        source.code +
+                        "&page=" +
+                        bucket.request +
+                        "&type=" +
+                        kind +
+                        "&limit=" +
+                        if (kind == "all") 16 else 20
                 )
-            if (count == 1) results = data
-            songs = (songs + data.songs("items")).distinctBy { it.id }
-            results?.put("hasMore", data.optBoolean("hasMore"))
+            bucket.add(data)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            error = true
+            bucket.error = true
         } finally {
-            busy = false
+            bucket.loading = false
         }
     }
     Column {
@@ -512,28 +545,90 @@ fun Search(vm: MusicModel) {
                 ),
         )
         SourceBar(source) { vm.searchSource = it }
+        if (q.isNotEmpty())
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                searchKinds.forEach { (id, label) ->
+                    TextButton(
+                        onClick = { vm.searchKind = id },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text(
+                            label,
+                            color = if (kind == id) White else Soft,
+                            fontWeight = if (kind == id) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
         val searchList = dockListState()
-        LaunchedEffect(q, source) { searchList.scrollToItem(0) }
+        LaunchedEffect(q, source, kind) {
+            if (vm.lastSearchView != currentScope + ":" + kind) searchList.scrollToItem(0)
+            vm.lastSearchView = currentScope + ":" + kind
+        }
         LazyColumn(state = searchList, contentPadding = DockPadding.current) {
             if (q.isBlank()) {
                 if (vm.searches.isNotEmpty()) item { Section("最近搜索") }
                 items(vm.searches) { Choice(it, icon = Icons.Rounded.History) { vm.query = it } }
             } else {
-                results?.let { data ->
-                    for (k in listOf("artists", "albums")) {
-                        val links = data.rows(k).map { it.link() }
+                if (kind == "all") {
+                    for ((id, links) in
+                        listOf("artist" to bucket.artists, "album" to bucket.albums)) {
                         if (links.isNotEmpty())
                             item {
-                                Section(if (k == "artists") "歌手" else "专辑")
-                                Links(vm, links, k == "artists")
+                                Choice(
+                                    searchKinds.getValue(id),
+                                    icon = Icons.Rounded.ChevronRight,
+                                ) {
+                                    vm.searchKind = id
+                                }
+                                Links(vm, links, id == "artist")
                             }
                     }
-                    item { Section(if (songs.isEmpty()) "暂无歌曲" else "歌曲") }
-                    tracks(vm, songs)
-                    if (!busy && data.optBoolean("hasMore")) item { Choice("显示更多") { count++ } }
+                    if (bucket.songs.isNotEmpty())
+                        item {
+                            Choice("单曲", icon = Icons.Rounded.ChevronRight) {
+                                vm.searchKind = "song"
+                            }
+                        }
                 }
-                if (busy) item { Skeleton() }
-                if (error) item { Text("搜索失败，请检查网络", Modifier.padding(20.dp), color = Soft) }
+                if (kind == "artist" || kind == "album") {
+                    val artist = kind == "artist"
+                    items(if (artist) bucket.artists else bucket.albums) { link ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .pressable {
+                                    vm.detail(
+                                        (if (artist) "artist/" else "album/") + enc(link.id),
+                                        link.name,
+                                    )
+                                }
+                                .padding(horizontal = 18.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Cover(link.image, Modifier.size(54.dp), if (artist) 27 else 10)
+                            Label(
+                                link.name,
+                                link.byline,
+                                Modifier.padding(horizontal = 12.dp).weight(1f),
+                            )
+                            SourceIcon(provider(link.id))
+                        }
+                    }
+                } else tracks(vm, bucket.songs)
+                when {
+                    bucket.loading -> item { Skeleton() }
+                    bucket.error ->
+                        item {
+                            Choice("加载失败，点击重试") {
+                                bucket.request = bucket.loaded + 1
+                                bucket.error = false
+                                bucket.retry++
+                            }
+                        }
+                    bucket.empty -> item { Text("暂无匹配结果", Modifier.padding(20.dp), color = Soft) }
+                    bucket.more -> item { Choice("显示更多") { bucket.request = bucket.loaded + 1 } }
+                }
             }
         }
     }
@@ -748,16 +843,22 @@ fun Detail(vm: MusicModel, original: Page) {
             )
         } else original
     val songs =
-        if (page.playlist != 0)
+        if (page.isHistory) {
+            if (vm.user.isEmpty()) Playback.guest.collectAsState().value
+            else vm.library.songs("history")
+        } else if (page.playlist != 0)
             vm.library
                 .rows("playlists")
                 .firstOrNull { it.optInt("id") == page.playlist }
                 ?.songs("songs") ?: page.songs
         else page.songs
+    var showHidden by remember(page.playlist) { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     LazyColumn(state = dockListState(), contentPadding = DockPadding.current) {
         item {
             Heading(vm, page.title, true)
+            if (page.isHistory && songs.isNotEmpty())
+                Choice("清空历史", icon = Icons.Rounded.DeleteOutline) { vm.sheet = "清空历史" }
             if (online || group != null) SourceBar(source, !online) { source = it }
             if (online && source != originalSource) {
                 OtherCatalog(vm, page, source)
@@ -871,6 +972,43 @@ fun Detail(vm: MusicModel, original: Page) {
             if (group != null && songs.isNotEmpty()) Section("曲库歌曲 · ${songs.size}")
             if (songs.isEmpty()) Text("暂无歌曲", Modifier.padding(20.dp), color = Soft)
         }
+        if (page.playlist > 0) {
+            val hidden =
+                vm.library
+                    .rows("playlists")
+                    .firstOrNull { it.optInt("id") == page.playlist }
+                    ?.songs("hiddenSongs")
+                    .orEmpty()
+            if (hidden.isNotEmpty()) {
+                item {
+                    Choice(
+                        "已隐藏 · " + hidden.size,
+                        icon =
+                            if (showHidden) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    ) {
+                        showHidden = !showHidden
+                    }
+                    if (showHidden)
+                        Choice("全部恢复", icon = Icons.Rounded.Restore) {
+                            vm.update(
+                                "playlists/${page.playlist}/songs?restoreAll=true",
+                                json(),
+                                "PATCH",
+                            )
+                        }
+                }
+                if (showHidden)
+                    items(hidden) { song ->
+                        Choice(song.name + " · " + song.artists, icon = Icons.Rounded.Restore) {
+                            vm.update(
+                                "playlists/${page.playlist}/songs?songId=" + enc(song.id),
+                                json(),
+                                "PATCH",
+                            )
+                        }
+                    }
+            }
+        }
         if (!online || source == originalSource) tracks(vm, songs)
     }
 }
@@ -892,4 +1030,15 @@ private fun LibraryLink(
         Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium, fontSize = 17.sp)
         Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = White.copy(.42f))
     }
+}
+
+@Composable
+private fun SourceIcon(source: Source) {
+    val icon =
+        when (source) {
+            Source.Net -> R.drawable.source_netease
+            Source.QQ -> R.drawable.source_qq
+            Source.All -> R.drawable.source_vinyl
+        }
+    Image(androidx.compose.ui.res.painterResource(icon), source.label, Modifier.size(17.dp))
 }

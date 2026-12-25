@@ -307,7 +307,7 @@ fun FloatingDock(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) {
-                                if (!on) navigate(i)
+                                navigate(i)
                             },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,

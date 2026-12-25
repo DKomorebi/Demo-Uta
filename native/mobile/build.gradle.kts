@@ -18,11 +18,11 @@ android {
         applicationId = "cn.anistart.uta"
         minSdk = 28
         targetSdk = 35
-        versionCode = 20021
+        versionCode = 20023
         versionName = "beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

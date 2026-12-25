@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
-val practiceMenus = setOf("倍速", "变调", "歌词显示", "练习循环")
+val practiceMenus = setOf("倍速", "变调", "人声", "歌词显示", "练习循环")
 
 @Composable
 fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
@@ -52,6 +52,7 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
         Column(
             Modifier.align(
                     if (top) Alignment.TopEnd
+                    else if (menu == "人声") Alignment.BottomCenter
                     else if (menu == "倍速") Alignment.BottomStart else Alignment.BottomEnd
                 )
                 .padding(
@@ -60,7 +61,7 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
                     top = if (top) 112.dp else 0.dp,
                     bottom = if (top) 0.dp else 166.dp,
                 )
-                .width(if (menu == "倍速") 172.dp else 206.dp)
+                .width(if (menu == "人声") 280.dp else if (menu == "倍速") 172.dp else 206.dp)
                 .growFrom(vm.menuOrigin) { scale.value }
                 .glass(liquid = true)
                 .clickable(remember { MutableInteractionSource() }, null) {}
@@ -75,6 +76,9 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
                         active++
                     }
                 }
+                .then(
+                    if (menu == "歌词显示") Modifier.verticalScroll(rememberScrollState()) else Modifier
+                )
                 .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -123,6 +127,23 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
                         Text("恢复原速", color = Soft)
                     }
                 }
+                "人声" -> {
+                    Text("人声保留 " + (vm.vocal * 100).toInt() + "%", fontSize = 13.sp, color = White)
+                    Slider(
+                        value = vm.vocal,
+                        onValueChange = vm::adjustVocal,
+                        colors =
+                            SliderDefaults.colors(
+                                thumbColor = White,
+                                activeTrackColor = White,
+                                inactiveTrackColor = White.copy(.2f),
+                            ),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { vm.adjustVocal(0f) }) { Text("最弱", color = Soft) }
+                        TextButton(onClick = { vm.adjustVocal(1f) }) { Text("恢复原声", color = White) }
+                    }
+                }
                 "变调" ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Btn(Icons.Rounded.Remove, "降调", enabled = vm.pitch > -12) {
@@ -148,7 +169,9 @@ fun PracticePopup(vm: MusicModel, rows: List<Verse>) {
                         vm.chinese = !vm.chinese
                         vm.prefs.edit().putBoolean("cn", vm.chinese).apply()
                     }
+                    Choice("播放背景", icon = Icons.Rounded.Palette) { vm.sheet = "播放背景" }
                     Choice("重置练习") {
+                        vm.adjustVocal(1f)
                         vm.loop(null)
                         vm.tune(1f, 0)
                         vm.sheet = ""

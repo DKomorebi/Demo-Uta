@@ -20,6 +20,16 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
             )
             .buildAsync()
     var player by mutableStateOf<MediaController?>(null)
+    var screen by mutableStateOf("")
+    var queueIndex by mutableIntStateOf(-1)
+    internal var searchCache = mutableMapOf<String, SearchBucket>()
+    internal var lastSearchView = ""
+    internal var searchScope = ""
+    internal val pageLists =
+        java.util.IdentityHashMap<Page, androidx.compose.foundation.lazy.LazyListState>()
+    private val played = PlayedOrder()
+    private var ordered = emptyList<Song>()
+    private var shuffled = false
     var queue by mutableStateOf(emptyList<Song>())
     var track by mutableStateOf<Song?>(null)
     var playing by mutableStateOf(false)
@@ -87,6 +97,43 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
     var query by mutableStateOf("")
     val pages = mutableStateListOf<Page>()
     val prefs = app.getSharedPreferences("ui", 0)
+    var background by mutableIntStateOf(prefs.getInt("background", 0).coerceIn(0, 2))
+    var vocal by mutableFloatStateOf(Playback.vocal)
+        private set
+
+    fun adjustVocal(level: Float) {
+        vocal = level.coerceIn(0f, 1f)
+        Playback.vocal = vocal
+    }
+
+    var searchKind by mutableStateOf("all")
+    var unlink by mutableStateOf<JSONObject?>(null)
+    var order by mutableStateOf("balanced")
+    var pins by mutableStateOf(emptyList<Int>())
+    private var owner = ""
+
+    private fun loadOrder(id: String) {
+        if (owner == id) return
+        owner = id
+        order = prefs.getString("order:$id", "balanced") ?: "balanced"
+        pins = prefs.getString("pins:$id", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
+    }
+
+    fun sortLists(value: String) {
+        order = value
+        prefs.edit().putString("order:$owner", value).apply()
+        sheet = ""
+    }
+
+    fun pin(id: Int) {
+        pins = if (id in pins) pins - id else listOf(id) + pins
+        prefs.edit().putString("pins:$owner", pins.joinToString(",")).apply()
+        sheet = ""
+    }
+
+    val playlists
+        get() = orderedLists(library.rows("playlists"), pins, order)
+
     internal val updates = AppUpdates(app, this, viewModelScope)
     var searches by
         mutableStateOf(prefs.getString("search", "").orEmpty().lines().filter { it.isNotBlank() })
@@ -126,6 +173,8 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
         val song = Playback.songs[p.currentMediaItem?.mediaId.orEmpty()]
         if (track?.id != song?.id) mark = null
         track = song
+        queueIndex = p.currentMediaItemIndex
+        if (song != null) played.visit(song.id)
         queue =
             (0 until p.mediaItemCount).mapNotNull { Playback.songs[p.getMediaItemAt(it).mediaId] }
         playing = p.isPlaying
@@ -137,7 +186,7 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
             Math.round(12 * Math.log(p.playbackParameters.pitch.toDouble()) / Math.log(2.0)).toInt()
         mode =
             when {
-                p.shuffleModeEnabled -> 2
+                shuffled -> 2
                 p.repeatMode == Player.REPEAT_MODE_ONE -> 1
                 p.repeatMode == Player.REPEAT_MODE_ALL -> 0
                 else -> 3
@@ -170,6 +219,7 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
             api.logout()
             error("登录会话无效，请重新登录")
         }
+        Playback.guest.value = emptyList()
         library = json("user" to verified)
         sheet = ""
         try {
@@ -185,6 +235,7 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
         val n = ++generation
         val result = api.call("library")
         if (generation == n) {
+            loadOrder(result.optJSONObject("user")?.str("id").orEmpty())
             library = result
             if (user.isNotBlank()) updates.checkVersion()
         }
@@ -214,8 +265,19 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
         mark = null
         Playback.loop.value = null
         Playback.failure.value = ""
-        p.setMediaItems(list.map { Playback.item(it) }, index, 0L)
-        if (random) changeMode(2)
+        played.reset()
+        ordered = list.distinctBy { it.id }
+        shuffled = random || mode == 2
+        val current = list[index].id
+        val sequence = if (shuffled) shuffleQueue(ordered, current) else ordered
+        p.shuffleModeEnabled = false
+        if (random) p.repeatMode = Player.REPEAT_MODE_ALL
+        p.setMediaItems(
+            sequence.map { Playback.item(it) },
+            sequence.indexOfFirst { it.id == current },
+            0L,
+        )
+        syncPlayer(p)
         p.prepare()
         p.play()
     }
@@ -235,19 +297,106 @@ class MusicModel(app: Application) : AndroidViewModel(app) {
 
     fun step(next: Boolean) {
         val p = player ?: return
-        if (next && p.hasNextMediaItem()) p.seekToNextMediaItem()
+        val back = if (!next && shuffled) played.previous(queue.map { it.id }.toSet()) else null
+        if (back != null) p.seekTo(queue.indexOfFirst { it.id == back }, 0L)
+        else if (next && p.hasNextMediaItem()) p.seekToNextMediaItem()
         else if (!next && p.hasPreviousMediaItem()) p.seekToPreviousMediaItem()
         else if (queue.isNotEmpty()) p.seekTo(if (next) 0 else queue.lastIndex, 0)
         p.play()
     }
 
+    // Keep the playing MediaItem in place while replacing its neighbours.
+    private fun arrange(sequence: List<Song>) {
+        val p = player ?: return
+        val current = p.currentMediaItem?.mediaId ?: return
+        val index = sequence.indexOfFirst { it.id == current }
+        if (index < 0) return
+        val before = p.currentMediaItemIndex
+        p.replaceMediaItems(
+            before + 1,
+            p.mediaItemCount,
+            sequence.drop(index + 1).map(Playback::item),
+        )
+        p.replaceMediaItems(0, before, sequence.take(index).map(Playback::item))
+        syncPlayer(p)
+    }
+
     fun changeMode(value: Int) {
-        player?.shuffleModeEnabled = value == 2
-        player?.repeatMode =
+        val p = player ?: return
+        if (value == 2 && !shuffled) {
+            ordered = queue
+            shuffled = true
+            arrange(shuffleQueue(queue, track?.id.orEmpty()))
+        } else if (value != 2 && shuffled) {
+            shuffled = false
+            arrange(ordered)
+        }
+        p.repeatMode =
             when (value) {
                 1 -> Player.REPEAT_MODE_ONE
                 3 -> Player.REPEAT_MODE_OFF
                 else -> Player.REPEAT_MODE_ALL
+            }
+        syncPlayer(p)
+    }
+
+    fun enqueue(song: Song, next: Boolean = false) {
+        val p = player ?: return
+        sheet = ""
+        val current = p.currentMediaItem?.mediaId
+        if (current == null) {
+            play(listOf(song), expand = false)
+            return
+        }
+        val old = queue.indexOfFirst { it.id == song.id }
+        if (song.id == current || (!next && old >= 0)) {
+            message = "已在队列中"
+            return
+        }
+        val dest =
+            if (next) insertNext(queue.map { it.id }, current, song.id).indexOf(song.id)
+            else queue.size
+        if (old >= 0) p.moveMediaItem(old, dest) else p.addMediaItem(dest, Playback.item(song))
+        if (next && mode in listOf(1, 3)) changeMode(0)
+        syncPlayer(p)
+        ordered =
+            if (!shuffled) queue
+            else if (next) {
+                val map = (ordered + song).associateBy { it.id }
+                insertNext(ordered.map { it.id }, current, song.id).mapNotNull(map::get)
+            } else ordered + song
+        message = if (next) "下一首播放" else "已加入队列"
+    }
+
+    fun moveSong(from: Int, to: Int) {
+        val p = player ?: return
+        if (from !in queue.indices || to !in queue.indices || from == to) return
+        p.moveMediaItem(from, to)
+        syncPlayer(p)
+        if (!shuffled) ordered = queue
+    }
+
+    fun removeSong(index: Int) {
+        val p = player ?: return
+        if (index !in queue.indices || index == p.currentMediaItemIndex) return
+        val id = queue[index].id
+        p.removeMediaItem(index)
+        ordered = ordered.filterNot { it.id == id }
+        syncPlayer(p)
+    }
+
+    fun showAccount() {
+        screen = "账号"
+    }
+
+    fun closeScreen() {
+        screen =
+            when (screen) {
+                "队列",
+                "账号" -> ""
+                "版本记录",
+                "第三方许可" -> "关于 Demo-Uta"
+                else -> "账号"
             }
     }
 
@@ -318,4 +467,5 @@ data class Page(
     val playlist: Int = 0,
     val directory: LibraryDirectory? = null,
     val group: LibraryGroup? = null,
+    val isHistory: Boolean = false,
 )

@@ -32,6 +32,8 @@ internal fun Song.withDisplayInfo(detail: Song) =
 data class Resolution(val song: Song, val lyricsId: String, val message: String)
 
 object Playback {
+    val guest = MutableStateFlow(emptyList<Song>())
+    @Volatile var vocal = 1f
     // Read only on the main thread, where the session and UI both live.
     internal var positionFor: ((String) -> Long?)? = null
     val songs = ConcurrentHashMap<String, Song>()
@@ -113,7 +115,7 @@ class PlaybackService : MediaSessionService() {
             DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(30000)
         val data = ResolvingDataSource.Factory(http, ::resolve)
         val player =
-            ExoPlayer.Builder(this)
+            ExoPlayer.Builder(this, PracticeRenderers(this))
                 .setMediaSourceFactory(DefaultMediaSourceFactory(data))
                 .setAudioAttributes(AudioAttributes.DEFAULT, true)
                 .setHandleAudioBecomingNoisy(true)
@@ -202,7 +204,8 @@ class PlaybackService : MediaSessionService() {
                     if (logged == current) return
                     logged = current
                     val song = Playback.songs[current] ?: return
-                    scope.launch { runCatching { api.call("history", song.body()) } }
+                    if (!api.signedIn) Playback.guest.value = addRecent(Playback.guest.value, song)
+                    else scope.launch { runCatching { api.call("history", song.body()) } }
                 }
             }
         )

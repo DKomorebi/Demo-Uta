@@ -37,15 +37,14 @@ fun SongActions(vm: MusicModel) {
             Cover(s.cover, Modifier.size(54.dp))
             Label(s.name, s.artists, Modifier.padding(start = 14.dp))
         }
+        if (vm.full) Choice("播放背景", icon = Icons.Rounded.Palette) { vm.sheet = "播放背景" }
         val liked = vm.library.songs("favorites").any { it.id == s.id }
         Choice(if (liked) "取消喜爱" else "喜爱", icon = Icons.Rounded.FavoriteBorder) {
             vm.sheet = ""
             vm.favorite(s)
         }
-        Choice("加入队列", icon = Icons.AutoMirrored.Rounded.QueueMusic) {
-            vm.player?.addMediaItem(Playback.item(s))
-            vm.sheet = ""
-        }
+        Choice("下一首播放", icon = Icons.Rounded.SkipNext) { vm.enqueue(s, true) }
+        Choice("加入队列", icon = Icons.AutoMirrored.Rounded.QueueMusic) { vm.enqueue(s) }
         Choice("加入歌单", icon = Icons.AutoMirrored.Rounded.PlaylistAdd) {
             vm.sheet = if (vm.user.isEmpty()) "账号" else "加入歌单"
         }
@@ -75,22 +74,47 @@ fun SongActions(vm: MusicModel) {
 fun PanelContent(vm: MusicModel, key: String) {
     val s = vm.selected
     when (key) {
-        "应用更新" -> UpdatePanel(vm)
-        "重命名",
-        "删除歌单" -> vm.managed?.let { PlaylistEditor(vm, it, key == "删除歌单") }
-        "队列" -> {
-            Section("播放队列")
-            vm.queue.forEachIndexed { i, a ->
-                Choice(a.name, vm.player?.currentMediaItemIndex == i) {
-                    vm.player?.seekTo(i, 0)
-                    vm.player?.play()
+        "歌单排序" -> {
+            Section(key)
+            orders.forEach { (id, name) -> Choice(name, vm.order == id) { vm.sortLists(id) } }
+        }
+        "播放背景" -> {
+            Section(key)
+            listOf("沉浸", "柔和", "专注").forEachIndexed { i, name ->
+                Choice(name, vm.background == i) {
+                    vm.background = i
+                    vm.prefs.edit().putInt("background", i).apply()
                     vm.sheet = ""
                 }
             }
         }
+        "修改用户名",
+        "修改密码" -> EditAccount(vm, key)
+        "解绑音源",
+        "清空历史" -> ConfirmChange(vm, key)
+        "退出确认" -> {
+            Section("退出当前账号？")
+            Text("将停止当前播放，云端曲库会保留。", color = Soft)
+            Choice("确认退出", icon = Icons.Rounded.Logout) {
+                vm.sheet = ""
+                vm.task {
+                    vm.api.call("auth/logout", json())
+                    vm.api.logout()
+                    vm.pages.clear()
+                    vm.player?.clearMediaItems()
+                    vm.library = json()
+                    vm.searchCache.clear()
+                    vm.screen = ""
+                    vm.refresh()
+                }
+            }
+        }
+        "应用更新" -> UpdatePanel(vm)
+        "重命名",
+        "删除歌单" -> vm.managed?.let { PlaylistEditor(vm, it, key == "删除歌单") }
         "加入歌单" -> {
             Choice("新建歌单", icon = Icons.Rounded.Add) { vm.sheet = "新建并加入" }
-            vm.library.rows("playlists").forEach { p ->
+            vm.playlists.forEach { p ->
                 Choice(p.str("name")) {
                     vm.update("playlists/" + p.optInt("id") + "/songs", s?.body()) { vm.sheet = "" }
                 }
@@ -143,6 +167,7 @@ fun PanelContent(vm: MusicModel, key: String) {
                     vm.library.rows("platforms").size,
                     { vm.sheet = "音源与同步" },
                     vm.updates,
+                    edit = { vm.sheet = it },
                 ) {
                     vm.task {
                         vm.api.call("auth/logout", json())
@@ -334,6 +359,11 @@ fun Sources(vm: MusicModel) {
                 }
             }
             if (a != null)
+                Btn(Icons.Rounded.LinkOff, "解绑" + name) {
+                    vm.unlink = a
+                    vm.sheet = "解绑音源"
+                }
+            if (a != null)
                 Btn(Icons.Rounded.Sync, "同步歌单") {
                     vm.update("platforms/sync", json("platform" to key))
                 }
@@ -395,6 +425,7 @@ internal fun Profile(
     sources: Int,
     sync: () -> Unit,
     updates: AppUpdates? = null,
+    edit: ((String) -> Unit)? = null,
     logout: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -428,6 +459,10 @@ internal fun Profile(
             )
             Text(if (sources == 0) "未绑定" else "已绑定 $sources 个", color = Soft, fontSize = 13.sp)
             Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = Soft)
+        }
+        if (edit != null) {
+            Choice("修改用户名", icon = Icons.Rounded.Edit) { edit("修改用户名") }
+            Choice("修改密码", icon = Icons.Rounded.Lock) { edit("修改密码") }
         }
         if (updates != null)
             Row(
@@ -505,6 +540,109 @@ private fun UpdatePanel(vm: MusicModel) {
         }
         TextButton(updates::later) {
             Text(if (next == null || updates.busy) "关闭" else "稍后提醒", color = Soft)
+        }
+    }
+}
+
+@Composable
+private fun EditAccount(vm: MusicModel, key: String) {
+    val rename = key == "修改用户名"
+    var name by remember { mutableStateOf(vm.user) }
+    var old by remember { mutableStateOf("") }
+    var next by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    Section(key)
+    if (rename) Field("新用户名", name) { name = it }
+    else {
+        Field("当前密码", old, true) { old = it }
+        Field("新密码", next, true) { next = it }
+        Field("确认新密码", confirm, true) { confirm = it }
+        Text("修改后其他设备需要重新登录", color = Soft, fontSize = 13.sp)
+    }
+    Button(
+        enabled =
+            !busy &&
+                (if (rename) name.isNotBlank() && name.trim() != vm.user
+                else old.isNotEmpty() && next.isNotEmpty() && confirm.isNotEmpty()),
+        onClick = {
+            if (!rename && next != confirm) {
+                vm.message = "两次密码不一致"
+                return@Button
+            }
+            busy = true
+            val body =
+                if (rename) json("username" to name.trim())
+                else
+                    json(
+                        "currentPassword" to old,
+                        "newPassword" to next,
+                        "confirmPassword" to confirm,
+                    )
+            vm.task {
+                try {
+                    vm.api.call(if (rename) "auth/me" else "auth/password", body, "PATCH")
+                    if (vm.sheet == key) vm.sheet = ""
+                    vm.message = if (rename) "用户名已修改" else "密码已修改"
+                    vm.refresh()
+                } finally {
+                    busy = false
+                }
+            }
+        },
+    ) {
+        Text(if (busy) "保存中…" else "保存")
+    }
+}
+
+@Composable
+private fun ConfirmChange(vm: MusicModel, key: String) {
+    val unlink = key == "解绑音源"
+    val account = vm.unlink
+    val guest = vm.user.isBlank()
+    var busy by remember { mutableStateOf(false) }
+    Section(
+        if (unlink) "解绑" + (if (account?.str("platform") == "qq") "QQ 音乐" else "网易云音乐") + "？"
+        else "清空播放历史？"
+    )
+    Text(
+        if (unlink) "已导入的歌单会保留，使用会员音源需要重新绑定。"
+        else if (guest) "仅清除本次游客播放记录。" else "将同步清空所有设备上的历史记录，无法撤销。",
+        color = Soft,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(enabled = !busy, onClick = { vm.sheet = "" }) { Text("取消") }
+        TextButton(
+            enabled = !busy,
+            onClick = {
+                if (!unlink && guest) {
+                    Playback.guest.value = emptyList()
+                    vm.sheet = ""
+                } else {
+                    busy = true
+                    vm.task {
+                        try {
+                            val path =
+                                if (unlink) {
+                                    checkNotNull(account)
+                                    val stamp = account.str("updatedAt")
+                                    check(stamp.isNotEmpty()) { "请先刷新绑定信息" }
+                                    "platforms?platform=" +
+                                        enc(account.str("platform")) +
+                                        "&updatedAt=" +
+                                        enc(stamp)
+                                } else "history"
+                            vm.api.call(path, method = "DELETE")
+                            if (vm.sheet == key) vm.sheet = if (unlink) "音源与同步" else ""
+                            vm.refresh()
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+        ) {
+            Text(if (unlink) "解绑" else "清空", color = Color(0xffff8585))
         }
     }
 }

@@ -130,7 +130,14 @@ fun DrawScope.rim(shape: Shape, strength: Float = 1f) {
     )
 }
 
+internal fun android.content.Context.economyGlass(): Boolean =
+    getSystemService(android.app.ActivityManager::class.java)?.let {
+        it.isLowRamDevice || it.memoryClass < 192
+    } ?: false
+
 fun Modifier.glass(shape: Shape = Round, liquid: Boolean = false): Modifier = composed {
+    val context = LocalContext.current
+    val light = remember(context) { context.economyGlass() }
     val src = LocalFrost.current
     val base = clip(shape)
     val gloss =
@@ -141,7 +148,7 @@ fun Modifier.glass(shape: Shape = Round, liquid: Boolean = false): Modifier = co
                 1f to White.copy(.035f),
             )
         }
-    if (src == null || Build.VERSION.SDK_INT < 31 || LocalInspectionMode.current)
+    if (light || src == null || Build.VERSION.SDK_INT < 31 || LocalInspectionMode.current)
         return@composed base.drawWithContent {
             drawRect(Color(0xD111141C))
             drawRect(gloss)
@@ -216,7 +223,7 @@ fun Atmosphere(url: String, quiet: Boolean = false) {
     val colors = target.map { animateColorAsState(it, spring(.96f, 38f), label = "封面色") }
     val phase = remember { Animatable(0f) }
     LaunchedEffect(quiet) {
-        if (!quiet) {
+        if (!quiet && !context.economyGlass()) {
             var direction = 1f
             while (kotlinx.coroutines.currentCoroutineContext().isActive) {
                 phase.animateTo(direction * 2.3f, spring(.94f, .18f))

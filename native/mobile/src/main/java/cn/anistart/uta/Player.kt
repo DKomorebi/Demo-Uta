@@ -213,7 +213,7 @@ fun PlayerOverlay(vm: MusicModel, song: Song?, open: Boolean) {
         if (render)
             Box(
                 Modifier.fillMaxSize()
-                    .then(if (vm.sheet.isEmpty()) vertical else Modifier)
+                    .then(if (vm.sheet.isEmpty() && vm.screen.isEmpty()) vertical else Modifier)
                     .graphicsLayer {
                         translationY = offset.coerceAtLeast(0f)
                         alpha = (1f - offset / height).coerceIn(0f, 1f)
@@ -300,7 +300,10 @@ private fun NowPlaying(vm: MusicModel, s: Song, phase: () -> Float) {
             }
         }
     ) {
-        Box(Modifier.fillMaxSize().frostSource()) { Atmosphere(song.cover) }
+        Box(Modifier.fillMaxSize().frostSource()) {
+            if (vm.background == 2) Box(Modifier.fillMaxSize().background(Ink))
+            else Atmosphere(song.cover, quiet = vm.background == 1)
+        }
         var shift by remember { mutableFloatStateOf(0f) }
         val springX by animateFloatAsState(shift, spring(.81f, 650f), label = "切歌")
         Column(
@@ -353,7 +356,7 @@ private fun NowPlaying(vm: MusicModel, s: Song, phase: () -> Float) {
                             !idle && !lyrics.isNullOrEmpty(),
                             { vm.lyrics = false },
                             { vm.artist(song) },
-                            { vm.sheet = it },
+                            { if (it == "队列") vm.screen = it else vm.sheet = it },
                         )
                         Box(Modifier.fillMaxWidth().weight(1f)) {
                             val rows = lyrics
@@ -380,7 +383,7 @@ private fun NowPlaying(vm: MusicModel, s: Song, phase: () -> Float) {
                                     vm.time,
                                     vm.length,
                                     vm::seek,
-                                    { vm.sheet = it },
+                                    { if (it == "队列") vm.screen = it else vm.sheet = it },
                                 ) {
                                     Play(vm, 46)
                                 }
@@ -398,7 +401,7 @@ private fun NowPlaying(vm: MusicModel, s: Song, phase: () -> Float) {
                 )
         }
         if (vm.sheet in practiceMenus) PracticePopup(vm, lyrics.orEmpty())
-        if (vm.full) {
+        if (vm.full && vm.screen.isEmpty()) {
             Sheets(vm)
             StatusBubble(vm)
         }
@@ -461,7 +464,7 @@ private fun Listen(vm: MusicModel, s: Song) {
             }
             Play(vm, 54)
             PlayerAction(Icons.Rounded.SkipNext, "下一曲", 32, PlaybackMotion.Next) { vm.step(true) }
-            Btn(Icons.AutoMirrored.Rounded.QueueMusic, "播放队列", 25, Soft) { vm.sheet = "队列" }
+            Btn(Icons.AutoMirrored.Rounded.QueueMusic, "播放队列", 25, Soft) { vm.screen = "队列" }
         },
     )
 }
@@ -638,17 +641,15 @@ fun PracticeTray(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .glass(liquid = true)
-            .padding(horizontal = 24.dp, vertical = 14.dp)
+            .padding(horizontal = 12.dp, vertical = 14.dp)
     ) {
         ProgressTrack(time, length, seek)
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-            Arrangement.SpaceBetween,
-            Alignment.CenterVertically,
-        ) {
-            Btn(Icons.Rounded.Speed, "倍速", 26, White.copy(.88f)) { open("倍速") }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Btn(Icons.Rounded.Speed, "倍速") { open("倍速") }
+            Btn(Icons.Rounded.MusicNote, "变调") { open("变调") }
             play()
-            Btn(Icons.Rounded.MusicNote, "变调", 26, White.copy(.88f)) { open("变调") }
+            Btn(Icons.Rounded.Mic, "人声保留") { open("人声") }
+            Btn(Icons.AutoMirrored.Rounded.QueueMusic, "播放队列") { open("队列") }
         }
     }
 }
