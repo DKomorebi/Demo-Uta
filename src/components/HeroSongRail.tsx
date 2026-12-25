@@ -1,13 +1,12 @@
 "use client";
 
+import { RAIL_PUSH_RATIO, RAIL_PUSH_FALLOFF } from "@/config/layout";
+import { MOTION } from "@/config/motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import gsap from "gsap";
 import { phoneQuery } from "@/lib/mobile";
 import type { SongMeta } from "@/types/music";
 import { HeroSongCard } from "./HeroSongCard";
-
-const RAIL_PUSH_RATIO = 0.16;
-const RAIL_PUSH_FALLOFF = 0.35;
 
 function cardPose(index: number, focus: number) {
   const distance = index - focus;
@@ -185,7 +184,7 @@ export function HeroSongRail({
     const progress = { value: 0 };
     const tween = gsap.to(progress, {
       value: 1,
-      duration: 0.24,
+      duration: MOTION.rail.reorder / 1000,
       ease: "power3.out",
       onUpdate: () => {
         const t = progress.value;
@@ -218,7 +217,7 @@ export function HeroSongRail({
     tiltTweenRef.current = gsap.to(state, {
       x: 0,
       y: 0,
-      duration: 0.28,
+      duration: MOTION.rail.enter / 1000,
       ease: "power3.out",
       onUpdate: () => {
         tiltRef.current = { index, x: state.x, y: state.y };

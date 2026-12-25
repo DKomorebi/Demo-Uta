@@ -1,3 +1,4 @@
+import { HOME_SONG_SLOTS } from "@/config/layout";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getFeaturedSongs } from "@/lib/netease";
@@ -19,7 +20,7 @@ export async function GET() {
         prisma.favorite.findMany({
           where: { userId: user.id },
           orderBy: { createdAt: "desc" },
-          take: 8,
+          take: HOME_SONG_SLOTS,
         }),
         prisma.playlist.findMany({
           where: { userId: user.id },
@@ -40,7 +41,7 @@ export async function GET() {
         cover: string;
         duration: number;
       }) => {
-        if (collected.length >= 8 || seen.has(r.songId)) return;
+        if (collected.length >= HOME_SONG_SLOTS || seen.has(r.songId)) return;
         seen.add(r.songId);
         collected.push({
           id: r.songId,
@@ -65,21 +66,21 @@ export async function GET() {
       });
       for (const pl of sortedPlaylists) {
         for (const s of pl.songs) pushSong(s);
-        if (collected.length >= 8) break;
+        if (collected.length >= HOME_SONG_SLOTS) break;
       }
     }
 
-    if (collected.length < 8) {
-      const randomHot = await getFeaturedSongs(16);
+    if (collected.length < HOME_SONG_SLOTS) {
+      const randomHot = await getFeaturedSongs(HOME_SONG_SLOTS * 2);
       for (const item of randomHot) {
-        if (collected.length >= 8) break;
+        if (collected.length >= HOME_SONG_SLOTS) break;
         if (seen.has(item.id)) continue;
         seen.add(item.id);
         collected.push(item);
       }
     }
 
-    return NextResponse.json({ code: 0, items: collected.slice(0, 8) });
+    return NextResponse.json({ code: 0, items: collected.slice(0, HOME_SONG_SLOTS) });
   } catch (err) {
     console.error("[/api/featured] error:", err);
     return NextResponse.json({ code: 500, items: [], message: "获取精选曲单失败" }, { status: 500 });

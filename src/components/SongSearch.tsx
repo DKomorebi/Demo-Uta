@@ -1,3 +1,4 @@
+import { SEARCH_DEBOUNCE_MS } from "@/config/interaction";
 import { phoneQuery } from "@/lib/mobile";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ChevronLeft, ArrowRight, History, Search, X } from "lucide-react";
@@ -75,7 +76,7 @@ export function SongSearch({ heroSearchInputRef, heroResultsOpen, setHeroResults
   const draft = heroQuery.trim();
   useEffect(() => {
     if (draft === keyword) return;
-    const timer = window.setTimeout(() => setKeyword(draft), 250);
+    const timer = window.setTimeout(() => setKeyword(draft), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [draft, keyword]);
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { PLAYER_DEFAULTS } from "@/config/player";
+import { GESTURE, NOTICE_MS, PLAYER_HIDE_MS } from "@/config/interaction";
 import { phoneQuery } from "@/lib/mobile";
 import { ShuffleOrder } from "@/lib/shuffle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -42,7 +44,7 @@ import type { SongActions } from "./SongActions";
 import { SongSearch } from "./SongSearch";
 import { LyricsView } from "./LyricsView";
 import { useHeroWallpaper } from "@/hooks/useHeroWallpaper";
-import { DEFAULT_VOLUME, useAudioPlayer } from "@/hooks/useAudioPlayer";
+import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useLibrary } from "@/hooks/useLibrary";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useLyricTimeline } from "@/hooks/useLyricTimeline";
@@ -95,7 +97,7 @@ export function UtabiApp() {
   const openPlayerFromSwipeRef = useRef<() => void>(() => {});
   const playerSwipe = useRef({
     id: -1, x: 0, y: 0, axis: "" as "" | "x" | "y", dragged: false,
-    zone: "none" as PlayerGestureZone, startVolume: DEFAULT_VOLUME, lastVolume: DEFAULT_VOLUME, armed: false,
+    zone: "none" as PlayerGestureZone, startVolume: PLAYER_DEFAULTS.volume, lastVolume: PLAYER_DEFAULTS.volume, armed: false,
   });
   const longPressTimer = useRef<number | null>(null);
   const holdDelayTimer = useRef<number | null>(null);
@@ -104,7 +106,7 @@ export function UtabiApp() {
   const [uiVisible, setUiVisible] = useState(true);
   const [uiRevealKey, setUiRevealKey] = useState(0);
   const [volumeRing, setVolumeRing] = useState<{ phase: VolumeRingPhase; volume: number; key: number }>({
-    phase: "idle", volume: DEFAULT_VOLUME, key: 0,
+    phase: "idle", volume: PLAYER_DEFAULTS.volume, key: 0,
   });
 
   // 首页歌曲与搜索状态
@@ -134,7 +136,7 @@ export function UtabiApp() {
   const notifySong = useCallback((message: string) => {
     window.clearTimeout(noticeTimer.current);
     setSongNotice(message);
-    noticeTimer.current = window.setTimeout(() => setSongNotice(""), 2200);
+    noticeTimer.current = window.setTimeout(() => setSongNotice(""), NOTICE_MS);
   }, []);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
@@ -241,8 +243,8 @@ export function UtabiApp() {
   useEffect(() => {
     if (picker && (picker.owner !== user?.id || (!user && !authModalOpen))) setPicker(null);
   }, [picker, user?.id, authModalOpen]);
-  const featuredKey = JSON.stringify([user?.id, favorites.slice(0,8).map(f=>f.songId),
-    playlists.slice(0,6).map(p=>[p.id,p.songs.slice(0,8).map(s=>s.songId)])]);
+  const featuredKey = JSON.stringify([user?.id, favorites.slice(0, HOME_SONG_SLOTS).map(f=>f.songId),
+    playlists.slice(0,6).map(p=>[p.id,p.songs.slice(0, HOME_SONG_SLOTS).map(s=>s.songId)])]);
   useEffect(() => {
     loadFeaturedSongs();
     return () => featuredRequest.current?.abort();
@@ -699,7 +701,7 @@ export function UtabiApp() {
       const dx = Math.abs(e.clientX - state.x);
       const dy = e.clientY - state.y;
       if (!state.axis) {
-        if (Math.max(dx, Math.abs(dy)) < 12) return;
+        if (Math.max(dx, Math.abs(dy)) < GESTURE.axisThreshold) return;
         state.axis = dx > Math.abs(dy) ? "x" : "y";
         state.dragged = true;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -761,7 +763,7 @@ export function UtabiApp() {
       const dx = e.clientX - state.x;
       const dy = e.clientY - state.y;
       if (!state.axis) {
-        const axis = lockAxis(dx, dy, 12);
+        const axis = lockAxis(dx, dy);
         if (!axis) return;
         state.axis = axis;
         state.dragged = true;
@@ -861,7 +863,7 @@ export function UtabiApp() {
       setUiVisible(true);
       return;
     }
-    const timer = window.setTimeout(() => setUiVisible(false), 3000);
+    const timer = window.setTimeout(() => setUiVisible(false), PLAYER_HIDE_MS);
     return () => window.clearTimeout(timer);
   }, [view, isPlaying, dockOpen, drawerOpen, authModalOpen, syncModalOpen, catalogTarget, uiRevealKey]);
 
@@ -939,7 +941,7 @@ export function UtabiApp() {
       const dx = e.clientX - state.x;
       const dy = e.clientY - state.y;
       if (!state.axis) {
-        const axis = lockAxis(dx, dy, 12);
+        const axis = lockAxis(dx, dy);
         if (!axis) return;
         clearLongPress();
         if (!state.armed) hideVolumeRing();
@@ -1025,7 +1027,7 @@ export function UtabiApp() {
       const dx = e.clientX - state.x;
       const dy = e.clientY - state.y;
       if (!state.axis) {
-        const axis = lockAxis(dx, dy, 12);
+        const axis = lockAxis(dx, dy);
         if (!axis) return;
         state.axis = axis;
         state.dragged = true;

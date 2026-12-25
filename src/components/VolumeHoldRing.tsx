@@ -1,5 +1,7 @@
 "use client";
 
+import { VOLUME_RING } from "@/config/layout";
+import { MOTION } from "@/config/motion";
 import { ChevronsUpDown, Pointer, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
@@ -13,9 +15,10 @@ interface Props {
   holdKey: number;
 }
 
-const RING_SIZE = 66;
-const RADIUS = 31;
-const STROKE = 4;
+const { size: RING_SIZE, strokeWidth: STROKE } = VOLUME_RING;
+const RADIUS = (RING_SIZE - STROKE) / 2;
+const OUTER_SIZE = RING_SIZE + VOLUME_RING.inset * 2;
+const timing = MOTION.volumeRing;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 const HOLD_START = "#ff5a5f";
@@ -52,12 +55,12 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
 
     const animation = gsap.timeline();
     if (!active) {
-      animation.to(root, { scale: 1.16, autoAlpha: 0, duration: .34, delay: .14, ease: "power2.in" });
+      animation.to(root, { scale: 1.16, autoAlpha: 0, duration: timing.exit / 1000, delay: timing.exitDelay / 1000, ease: "power2.in" });
     } else if (holding) {
       animation.set(pointer, { scale: 1, opacity: 1 })
         .set([icon, label], { opacity: 0 })
         .fromTo(root, { scale: .78, autoAlpha: 0 },
-          { scale: 1, autoAlpha: .96, duration: .16, ease: "power2.out" }, 0)
+          { scale: 1, autoAlpha: .96, duration: timing.enter / 1000, ease: "power2.out" }, 0)
         .fromTo(ring, { color: HOLD_START, strokeDashoffset: CIRCUMFERENCE },
           { color: HOLD_END, strokeDashoffset: 0, autoRound: false, duration: LONG_PRESS_MS / 1000, ease: "none" }, 0);
     } else {
@@ -77,7 +80,7 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
     const tween = gsap.to(progressRef.current, {
       autoRound: false,
       strokeDashoffset: CIRCUMFERENCE * (1 - pct / 100),
-      duration: reduceMotion ? 0 : phase === "armed" ? .32 : .08,
+      duration: reduceMotion ? 0 : (phase === "armed" ? timing.arm : timing.progress) / 1000,
       ease: phase === "armed" ? "power2.out" : "none",
     });
     return () => { tween.kill(); };
@@ -86,9 +89,10 @@ export function VolumeHoldRing({ phase, volume, holdKey }: Props) {
   return (
     <div
       ref={rootRef}
+      style={{ width: OUTER_SIZE, height: OUTER_SIZE }}
       data-stop-stage-click
       aria-hidden="true"
-      className="thin-glass pointer-events-none fixed left-1/2 top-1/2 z-[65] grid h-[74px] w-[74px] -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden rounded-full invisible opacity-0 text-white"
+      className="thin-glass pointer-events-none fixed left-1/2 top-1/2 z-[65] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden rounded-full invisible opacity-0 text-white"
     >
       <svg
         width={RING_SIZE}

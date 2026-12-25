@@ -28,7 +28,7 @@ import {
   Waves,
 } from "lucide-react";
 import type { AlbumPalette } from "@/lib/client-utils";
-import { DEFAULT_VOLUME } from "@/hooks/useAudioPlayer";
+import { PLAYER_DEFAULTS } from "@/config/player";
 import type { LibraryActionResult } from "@/hooks/useLibrary";
 import type { PlayMode, PlaylistRecord, SongMeta, UserProfile } from "@/types/music";
 
@@ -101,7 +101,7 @@ export function PlayerControlDock({
   const { isPlaying, ready, togglePlayPause } = player;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<HTMLDivElement | null>(null);
-  const lastNonZeroVolRef = useRef(DEFAULT_VOLUME);
+  const lastNonZeroVolRef = useRef<number>(PLAYER_DEFAULTS.volume);
 
   const [subView, setSubView] = useState<DockSubView>("controls");
   const ModeIcon = { list: Repeat, single: Repeat1, shuffle: Shuffle, once: CircleStop }[playMode];

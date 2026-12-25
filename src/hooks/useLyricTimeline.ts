@@ -1,3 +1,4 @@
+import { LYRIC_RESUME_MS } from "@/config/interaction";
 import { phoneQuery } from "@/lib/mobile";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import gsap from "gsap";
@@ -211,7 +212,7 @@ export function useLyricTimeline(
       }
       manualBrowseRef.current.timer = window.setTimeout(() => {
         exitManualBrowse(true);
-      }, 3500);
+      }, LYRIC_RESUME_MS);
     },
     [audioUnavailable, exitManualBrowse]
   );

@@ -1,8 +1,7 @@
+import { USE_LYRIC_VOCAL_WINDOWS } from "@/config/features";
+import { PLAYER_DEFAULTS } from "@/config/player";
 import { useCallback, useRef, useState } from "react";
 import { inVocalWindow, vocalWindows, type PreparedLyricLine } from "@/lib/lyric-timeline";
-
-// true：按歌词保护前奏和间奏；false：全曲按人声保留量处理。
-const USE_LYRIC_VOCAL_WINDOWS = false;
 
 export function useVocalReduction() {
   const [level, setLevel] = useState(1);
@@ -34,6 +33,11 @@ export function useVocalReduction() {
       if (ctx.state === "closed") return;
       const node = new AudioWorkletNode(ctx, "vocal-reduction", { outputChannelCount: [2] });
       node.port.postMessage({ singing: singing.current });
+      if (PLAYER_DEFAULTS.vocalLevel < 1) {
+        node.port.postMessage(1 - PLAYER_DEFAULTS.vocalLevel);
+        previous.current = PLAYER_DEFAULTS.vocalLevel;
+        setLevel(PLAYER_DEFAULTS.vocalLevel);
+      }
       node.onprocessorerror = () => {
         source.connect(output);
         source.disconnect(node);

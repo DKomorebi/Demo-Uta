@@ -1,12 +1,11 @@
 "use client";
 
+import { PLAYER_DEFAULTS } from "@/config/player";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LyricLine, SongMeta, TrackPayload } from "@/types/music";
 import { usePitchShift } from "./usePitchShift";
 import { useVocalReduction } from "./useVocalReduction";
 import { practicePoint, type PracticeLoop } from "@/lib/lyric-timeline";
-
-export const DEFAULT_VOLUME = 0.75;
 
 export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (playing: boolean) => void, bindingKey: string) {
   const feedbackRef = useRef(feedback);
@@ -20,8 +19,8 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const [previewBinding, setPreviewBinding] = useState<string | null>(null);
   const [sourceHint, setSourceHint] = useState("");
   const [statusHint, setStatusHint] = useState("");
-  const [rate, setRate] = useState(1);
-  const [volume, setVolume] = useState(DEFAULT_VOLUME);
+  const [rate, setRate] = useState<number>(PLAYER_DEFAULTS.playbackRate);
+  const [volume, setVolume] = useState<number>(PLAYER_DEFAULTS.volume);
   const [loop, setLoopState] = useState<PracticeLoop | null>(null);
   const [pointA, setPointA] = useState<number | null>(null);
   const loopRef = useRef<PracticeLoop | null>(null);
@@ -40,7 +39,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
   const vocalReduction = useVocalReduction();
   const { connect: connectVocalReduction, syncPosition } = vocalReduction;
   const pitch = usePitchShift(pitchInputRef, analyserRef);
-  const { resetPitch } = pitch;
+  const { resetPitch, setSemitones } = pitch;
   // Web Audio 频谱分析
   const ensureAudioAnalyser = useCallback(() => {
     const audio = audioRef.current;
@@ -182,6 +181,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     setLyricsId(song.id);
     durationRef.current = song.duration / 1000;
     ensureAudioAnalyser();
+    setSemitones(PLAYER_DEFAULTS.semitones);
     try {
       const params = new URLSearchParams({ name: song.name, artists: song.artists, album: song.album, cover: song.cover, duration: String(song.duration) });
       const res = await fetch("/api/track/" + encodeURIComponent(song.id) + "?" + params, {
@@ -236,7 +236,7 @@ export function useAudioPlayer(onPlayed: (song: SongMeta) => void, feedback: (pl
     } catch {
       if (!controller.signal.aborted) setError("音频加载失败，请重试");
     }
-  }, [bindingKey, ensureAudioAnalyser, resetPitch, setLoop, startPlayback]);
+  }, [bindingKey, ensureAudioAnalyser, resetPitch, setSemitones, setLoop, startPlayback]);
 
   // 新绑定生效时后台重查试听中的曲目，失败或仍为试听时不打断原播放。
   useEffect(() => {

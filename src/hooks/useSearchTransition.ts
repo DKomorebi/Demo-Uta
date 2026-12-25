@@ -1,3 +1,4 @@
+import { MOTION } from "@/config/motion";
 import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { phoneQuery } from "@/lib/mobile";
@@ -20,11 +21,12 @@ export function useSearchTransition(detail: boolean) {
     const phone = window.matchMedia(phoneQuery).matches;
     if (!reduced && !phone) {
       gsap.fromTo(form, { x: before.left - after.left, y: before.top - after.top }, {
-        x: 0, y: 0, duration: .48, ease: "power3.inOut", clearProps: "transform",
+        x: 0, y: 0, duration: MOTION.search.move / 1000, ease: "power3.inOut", clearProps: "transform",
       });
     }
     gsap.to(rail, { autoAlpha: detail ? 0 : 1, scale: detail ? .94 : 1,
-      duration: reduced || phone ? 0 : .26, delay: reduced || phone ? 0 : detail ? 0 : .16,
+      duration: reduced || phone ? 0 : MOTION.search.railFade / 1000,
+      delay: reduced || phone || detail ? 0 : MOTION.search.railReturnDelay / 1000,
       ease: "power2.out", ...(!detail && { clearProps: "transform,opacity,visibility" }) });
   }, [detail]);
   return host;

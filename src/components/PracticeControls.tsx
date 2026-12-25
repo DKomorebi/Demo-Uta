@@ -1,3 +1,4 @@
+import { MAX_SEMITONES, MIN_PLAYBACK_RATE } from "@/config/player";
 import { useEffect, useRef, type ReactNode } from "react";
 import { DockSlider } from "./DockSlider";
 import { Repeat2, ArrowLeftRight, X, Timer, MicVocal, Minus, Plus } from "lucide-react";
@@ -18,7 +19,7 @@ function PitchStep({ pitch, direction, ready }: {
 }) {
   const timer = useRef<number | undefined>(undefined);
   const repeated = useRef(false);
-  const disabled = !ready || pitch.semitones * direction >= 12;
+  const disabled = !ready || pitch.semitones * direction >= MAX_SEMITONES;
 
   function stopRepeat() {
     window.clearTimeout(timer.current);
@@ -30,7 +31,7 @@ function PitchStep({ pitch, direction, ready }: {
   }, [disabled]);
 
   function step() {
-    pitch.setSemitones(value => Math.min(12, Math.max(-12, value + direction)));
+    pitch.setSemitones(value => Math.min(MAX_SEMITONES, Math.max(-MAX_SEMITONES, value + direction)));
   }
 
   function repeat() {
@@ -76,7 +77,7 @@ export function PracticeControls({ player, lines, children }: PracticeProps & { 
   return <>
     <div className="dock-adjustments rounded-[14px] bg-white/[0.05] p-1">
       {children}
-      <DockSlider label="播放倍速" value={rate} min={0.5} onChange={setRate}
+      <DockSlider label="播放倍速" value={rate} min={MIN_PLAYBACK_RATE} onChange={setRate}
         icon={<Timer size={18} />} action="恢复原速" onAction={() => setRate(1)} />
       <DockSlider
         label="人声保留量"
