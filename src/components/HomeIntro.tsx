@@ -59,7 +59,7 @@ export function HomeIntro({ reduceMotion, onDone }: HomeIntroProps) {
     <div
       ref={rootRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-[#18181b]"
+      className="pointer-events-none fixed inset-0 z-intro flex items-center justify-center bg-canvas"
     >
       <img
         ref={logoRef}

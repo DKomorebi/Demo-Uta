@@ -155,8 +155,8 @@ export function LibraryDrawer({
         } else if (!overview) setPage("overview");
         else if (creating) setCreating(false);
         else onClose();
-      }} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-clip border-0 bg-transparent p-0 text-white backdrop:bg-transparent">
-        <div ref={backdropRef} onClick={onClose} className="absolute inset-0 bg-black/30 opacity-0 backdrop-blur-sm" />
+      }} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-clip border-0 bg-transparent p-0 text-content backdrop:bg-transparent">
+        <div ref={backdropRef} onClick={onClose} className="absolute inset-0 bg-scrim/30 opacity-0 backdrop-blur-sm" />
         <div ref={panelRef} inert={!open} className="library-panel absolute inset-y-0 right-0 isolate flex w-full max-w-[560px] flex-col overflow-hidden sm:inset-y-4 sm:right-4 sm:rounded-3xl">
           {mounted && currentTrack?.cover && (
             <div className="library-atmosphere" aria-hidden="true">
@@ -190,7 +190,7 @@ export function LibraryDrawer({
                   <Ellipsis size={20} />
                 </button>
                 {menu && (
-                  <div className="playlist-popup absolute right-0 top-full w-max rounded-xl border border-white/10 bg-[#262832] p-1 text-sm">
+                  <div className="playlist-popup absolute right-0 top-full w-max rounded-xl border border-line/10 bg-menu p-1 text-sm">
                     {playlist && currentTrack && (
                       <button type="button" onClick={addCurrent} title={currentTrack.name}
                         disabled={addingTo !== null || alreadyAdded || sync.pendingActions.has(`restore-all:${playlist.id}`)}>
@@ -241,7 +241,7 @@ export function LibraryDrawer({
             </div>
           )}
           {feedbackMsg && (
-            <p role="status" className="pointer-events-none absolute inset-x-5 bottom-6 mx-auto w-fit max-w-[90%] truncate rounded-full bg-black/90 px-5 py-3 text-sm">
+            <p role="status" className="pointer-events-none absolute inset-x-5 bottom-6 mx-auto w-fit max-w-[90%] truncate rounded-pill bg-scrim/90 px-5 py-3 text-sm">
               {feedbackMsg}
             </p>
           )}

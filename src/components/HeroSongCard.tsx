@@ -36,7 +36,7 @@ export function HeroSongCard({
           <span
             aria-hidden="true"
             data-playing={isPlaying}
-            className="eq-indicator hero-card-eq pointer-events-none absolute bottom-2 right-2 flex size-6 shrink-0 items-center justify-center gap-[3px] rounded-full bg-black/55"
+            className="eq-indicator hero-card-eq pointer-events-none absolute bottom-2 right-2 flex size-6 shrink-0 items-center justify-center gap-[3px] rounded-full bg-scrim/55"
           >
             <span className="eq-bar" />
             <span className="eq-bar" />

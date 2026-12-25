@@ -41,7 +41,7 @@ export function PlaylistMenu({ label, icon, className, children }: PlaylistMenuP
         {icon}
       </button>
       {trigger && (
-        <div ref={popup} className="playlist-popup absolute right-0 top-full z-20 w-max rounded-xl border border-white/10 bg-[#262832] p-1 text-sm"
+        <div ref={popup} className="playlist-popup absolute right-0 top-full z-20 w-max rounded-xl border border-line/10 bg-menu p-1 text-sm"
           onClick={event => {
             if (!(event.target as HTMLElement).closest("button")) return;
             setTrigger(null);

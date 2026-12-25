@@ -57,7 +57,7 @@ export function Avatar({ user }: { user: UserProfile }) {
 
   return avatar?.userId === userId
     ? <img src={avatar.url} alt="" className="size-14 shrink-0 rounded-full" />
-    : <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white/10">{user.username.slice(0, 1).toUpperCase()}</span>;
+    : <span className="grid size-14 shrink-0 place-items-center rounded-full bg-surface/10">{user.username.slice(0, 1).toUpperCase()}</span>;
 }
 
 export function LibraryProfile({ user, sync }: Pick<OverviewProps, "user" | "sync">) {
@@ -69,7 +69,7 @@ export function LibraryProfile({ user, sync }: Pick<OverviewProps, "user" | "syn
           <h2 className="truncate text-xl font-bold" title={user.username}>{user.username}</h2>
           <LibrarySyncStatus sync={sync} />
         </div>
-        {user.username !== user.email && <p className="truncate text-xs text-white/50">{user.email}</p>}
+        {user.username !== user.email && <p className="truncate text-xs text-content/50">{user.email}</p>}
       </div>
     </header>
   );
@@ -133,24 +133,24 @@ export function LibraryOverview({
       <div className="-mx-5 mt-4 sm:-mx-8"><LibrarySync sync={sync} email={user.email} /></div>
       <button className="library-link" onClick={onOpenSyncModal}>
         <Settings2 size={18} />音源与账号同步
-        <span className="ml-auto text-xs text-white/55">{count ? `已连接 ${count} 个平台` : "连接平台"}</span>
+        <span className="ml-auto text-xs text-content/55">{count ? `已连接 ${count} 个平台` : "连接平台"}</span>
         <ChevronRight size={16} />
       </button>
       <div className="mb-6 mt-3 grid grid-cols-2 gap-3">
         <button className="library-shortcut" onClick={event => onNavigate("favorites", event.currentTarget)}>
-          <Heart size={18} className="text-rose-300" />
+          <Heart size={18} className="text-error" />
           喜爱
-          <span className="text-xs tabular-nums text-white/55">{sync.favorites.length}<span className="max-[399px]:sr-only"> 首</span></span>
+          <span className="text-xs tabular-nums text-content/55">{sync.favorites.length}<span className="max-[399px]:sr-only"> 首</span></span>
         </button>
         <button className="library-shortcut" onClick={event => onNavigate("history", event.currentTarget)}>
           <Clock3 size={18} className="text-[var(--accent-lit)]" />
           最近播放
-          <span className="text-xs tabular-nums text-white/55">{sync.history.length}<span className="max-[399px]:sr-only"> 首</span></span>
+          <span className="text-xs tabular-nums text-content/55">{sync.history.length}<span className="max-[399px]:sr-only"> 首</span></span>
         </button>
       </div>
       <div className="mb-3 flex items-center gap-2">
         <h3 className="font-semibold">我的歌单</h3>
-        <span className="text-xs text-white/50">{sync.playlists.length}</span>
+        <span className="text-xs text-content/50">{sync.playlists.length}</span>
         <PlaylistMenu className="relative ml-auto" label={`歌单排序：${playlistOrders[preferences.order]}`} icon={<ArrowDownUp size={17} />}>
           {() => (Object.keys(playlistOrders) as PlaylistPreferences["order"][]).map(order => (
             <button key={order} aria-pressed={preferences.order === order} onClick={() => save({ ...preferences, order })}>
@@ -167,11 +167,11 @@ export function LibraryOverview({
       {creating && (
         <form className="mb-4 flex gap-2 text-sm" onSubmit={create}>
           <input autoFocus required name="name" aria-label="歌单名称" placeholder="歌单名称" readOnly={saving}
-            className="min-w-0 flex-1 rounded-xl bg-white/[.07] px-4 py-3" />
+            className="min-w-0 flex-1 rounded-xl bg-surface/[.07] px-4 py-3" />
           <button disabled={saving} className="px-2 text-[var(--accent-lit)]">{saving ? "创建中" : "创建"}</button>
         </form>
       )}
-      {!sync.playlists.length && !creating && <p className="py-10 text-center text-sm text-white/45">暂无歌单</p>}
+      {!sync.playlists.length && !creating && <p className="py-10 text-center text-sm text-content/45">暂无歌单</p>}
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 min-[520px]:grid-cols-3">
         {playlists.map(playlist => {
           const pinned = preferences.pinned.includes(playlist.id);
@@ -184,21 +184,21 @@ export function LibraryOverview({
             <div key={playlist.id} className="group relative min-w-0">
               <button className="block w-full text-left" title={playlist.name}
                 onClick={event => onNavigate(playlist.id, event.currentTarget)}>
-                <span className="block aspect-square overflow-hidden rounded-2xl bg-white/5 motion-safe:transition-transform motion-safe:hover:scale-[1.03]">
+                <span className="block aspect-square overflow-hidden rounded-2xl bg-surface/5 motion-safe:transition-transform motion-safe:hover:scale-[1.03]">
                   <PlaylistCover playlist={playlist} />
                 </span>
                 <span className="mt-2 flex items-center gap-1">
                   {pinned && <Pin aria-label="已置顶" size={13} className="shrink-0 text-[var(--accent-lit)]" />}
                   <span className="truncate text-sm font-medium">{playlist.name}</span>
                 </span>
-                <span className="block truncate pt-1 text-xs text-white/45">
+                <span className="block truncate pt-1 text-xs text-content/45">
                   {playlist.songs.length} 首{source && ` · ${source}`}
                 </span>
               </button>
               {!!playlist.songs.length && (
                 <div className="playlist-play pointer-events-none absolute inset-x-0 top-0 aspect-square place-items-end p-2">
                   <button onClick={() => playPlaylist("list")} aria-label={`播放歌单「${playlist.name}」`}
-                    className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm hover:bg-black/70">
+                    className="grid size-11 place-items-center rounded-full bg-scrim/55 text-content backdrop-blur-sm hover:bg-scrim/70">
                     <Play size={18} fill="currentColor" />
                   </button>
                 </div>

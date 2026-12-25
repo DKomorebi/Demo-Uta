@@ -195,32 +195,32 @@ export function CatalogModal({
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 md:p-8 pointer-events-none"
+      className="fixed inset-0 z-catalog flex items-center justify-center p-4 md:p-8 pointer-events-none"
       aria-hidden={!target}
     >
       <div
         ref={backdropRef}
         onClick={onClose}
-        className="absolute inset-0 bg-black/55 opacity-0 backdrop-blur-[10px]"
+        className="absolute inset-0 bg-scrim/55 opacity-0 backdrop-blur-[10px]"
       />
 
       <div
         ref={sheetRef}
-        className="thin-glass relative z-10 flex h-[min(84vh,820px)] w-full max-w-[920px] flex-col overflow-hidden rounded-[30px] opacity-0"
+        className="thin-glass relative z-10 flex h-[min(84vh,820px)] w-full max-w-[920px] flex-col overflow-hidden rounded-catalog opacity-0"
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-line/10 px-6 py-4">
           <div className="flex items-center gap-2">
             {target?.type === "album" && target.fromArtist && (
               <button
                 type="button"
                 onClick={() => onNavigate({ type: "artist", id: target.fromArtist!.id, name: target.fromArtist!.name })}
-                className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/85 transition hover:bg-white/20"
+                className="flex items-center gap-1 rounded-pill bg-surface/10 px-3 py-1 text-xs font-medium text-content/85 transition hover:bg-surface/20"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回歌手</span>
               </button>
             )}
-            <span className="text-xs font-semibold tracking-wider text-white/50">
+            <span className="text-xs font-semibold tracking-wider text-content/50">
               {target?.type === "artist" ? "歌手详情" : "专辑详情"}
             </span>
           </div>
@@ -230,7 +230,7 @@ export function CatalogModal({
               type="button"
               onClick={onClose}
               aria-label="关闭详情页"
-              className="rounded-full p-1.5 text-white/60 transition hover:bg-white/10 hover:text-white"
+              className="rounded-full p-1.5 text-content/60 transition hover:bg-surface/10 hover:text-content"
             >
               <X className="h-5 w-5" />
             </button>
@@ -242,20 +242,20 @@ export function CatalogModal({
         </div>}
         <div key={target?.id + String(choosing)} className="subtle-scroll flex-1 overflow-y-auto px-6 py-6 md:px-8">
           {choosing ? (
-            <div className="mx-auto max-w-lg space-y-2 text-sm text-white/65">
+            <div className="mx-auto max-w-lg space-y-2 text-sm text-content/65">
               <p role="status" className="py-2 text-center">
                 {failed ? "音源暂不可用" : !matches ? "搜索中…" : matches.length ? sourceNames[other] + " · " + keyword : "未找到匹配结果"}
               </p>
               {matches?.map(row => (
-                <button type="button" key={row.id} className="flex w-full flex-col rounded-2xl bg-white/5 px-4 py-3 text-left transition hover:bg-white/10"
+                <button type="button" key={row.id} className="flex w-full flex-col rounded-2xl bg-surface/5 px-4 py-3 text-left transition hover:bg-surface/10"
                   onClick={() => onNavigate({ type: target.type, id: row.id, name: row.name })}>
-                  <span className="font-semibold text-white">{row.name}</span>
+                  <span className="font-semibold text-content">{row.name}</span>
                   {row.artistName || row.alias}
                 </button>
               ))}
             </div>
           ) : loading ? (
-            <div className="flex h-full items-center justify-center text-sm text-white/55">加载中...</div>
+            <div className="flex h-full items-center justify-center text-sm text-content/55">加载中...</div>
           ) : target?.type === "artist" && artistData ? (
             <div className="flex flex-col gap-8">
               {/* 歌手信息 */}
@@ -263,14 +263,14 @@ export function CatalogModal({
                 <CoverImage
                   cover={artistData.artist.avatar} name={artistData.artist.name}
                   alt={artistData.artist.name}
-                  className="h-28 w-28 shrink-0 rounded-full border border-white/20 object-cover surface-shadow md:h-32 md:w-32"
+                  className="h-28 w-28 shrink-0 rounded-full border border-line/20 object-cover surface-shadow md:h-32 md:w-32"
                 />
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                  <h2 className="text-2xl font-extrabold tracking-tight text-content md:text-3xl">
                     {artistData.artist.name}
                   </h2>
                   {artistData.artist.alias && (
-                    <p className="mt-1 text-sm text-white/55">{artistData.artist.alias}</p>
+                    <p className="mt-1 text-sm text-content/55">{artistData.artist.alias}</p>
                   )}
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     {artistData.hotSongs.length > 0 && (
@@ -280,7 +280,7 @@ export function CatalogModal({
                           onPlaySong(artistData.hotSongs[0], artistData.hotSongs, 0);
                           onClose();
                         }}
-                        className="catalog-action bg-white font-bold text-[#0c101a] transition hover:scale-[1.03]"
+                        className="catalog-action bg-action font-bold text-on-catalog transition hover:scale-[1.03]"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
                         <span>播放热门歌曲</span>
@@ -290,7 +290,7 @@ export function CatalogModal({
                       <button
                         type="button"
                         onClick={() => songActions.enqueue(artistData.hotSongs)}
-                        className="catalog-action bg-white/[0.09] font-medium text-white transition hover:bg-white/18"
+                        className="catalog-action bg-surface/[0.09] font-medium text-content transition hover:bg-surface/18"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>全部加入队列</span>
@@ -303,7 +303,7 @@ export function CatalogModal({
               {/* 专辑列表 */}
               {(artistData.albums.length > 0 || artistData.nextAlbumOffset != null) && (
                 <section className="flex flex-col gap-3">
-                  <h3 className="text-sm font-bold text-white/90">专辑</h3>
+                  <h3 className="text-sm font-bold text-content/90">专辑</h3>
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
                     {artistData.albums.slice(0, expanded ? undefined : 12).map((al) => (
                       <button
@@ -318,9 +318,9 @@ export function CatalogModal({
                           })
                         }
                         title={al.name}
-                        className="group flex min-w-0 flex-col gap-2 rounded-2xl p-2 text-left transition hover:bg-white/[0.07]"
+                        className="group flex min-w-0 flex-col gap-2 rounded-2xl p-2 text-left transition hover:bg-surface/[0.07]"
                       >
-                        <div className="aspect-square w-full overflow-hidden rounded-lg border border-white/10 bg-white/5">
+                        <div className="aspect-square w-full overflow-hidden rounded-lg border border-line/10 bg-surface/5">
                           <CoverImage
                             loading="lazy" cover={al.cover} name={al.name}
                             alt={al.name}
@@ -328,8 +328,8 @@ export function CatalogModal({
                           />
                         </div>
                         <div className="w-full min-w-0">
-                          <div className="truncate text-xs font-semibold text-white">{al.name}</div>
-                          <div className="truncate text-[11px] text-white/50">{formatYear(al.publishTime)}</div>
+                          <div className="truncate text-xs font-semibold text-content">{al.name}</div>
+                          <div className="truncate text-[11px] text-content/50">{formatYear(al.publishTime)}</div>
                         </div>
                       </button>
                     ))}
@@ -337,7 +337,7 @@ export function CatalogModal({
                   {(artistData.nextAlbumOffset != null || artistData.albums.length > 12) && (
                     <button type="button" disabled={albumStatus === "loading"}
                       onClick={() => expanded && artistData.nextAlbumOffset == null ? setExpanded(false) : void showAllAlbums()}
-                      className="mx-auto block rounded-full bg-white/10 px-4 py-2 text-sm text-white/85 transition hover:bg-white/20 disabled:opacity-60">
+                      className="mx-auto block rounded-pill bg-surface/10 px-4 py-2 text-sm text-content/85 transition hover:bg-surface/20 disabled:opacity-60">
                       {albumStatus === "loading" ? "正在加载专辑…" : albumStatus === "error" || artistData.nextAlbumOffset === 0
                         ? "重试加载专辑" : expanded ? "收起专辑" : "显示更多"}
                     </button>
@@ -347,14 +347,14 @@ export function CatalogModal({
 
               {/* 热门歌曲 */}
               <section className="flex flex-col gap-2">
-                <h3 className="text-sm font-bold text-white/90">热门歌曲</h3>
+                <h3 className="text-sm font-bold text-content/90">热门歌曲</h3>
                 <div className="flex flex-col gap-1">
                   {artistData.hotSongs.map((song, idx) => (
                     <div
                       key={song.id}
-                      className="group flex items-center gap-3 rounded-2xl px-3 py-2 transition hover:bg-white/[0.08]"
+                      className="group flex items-center gap-3 rounded-2xl px-3 py-2 transition hover:bg-surface/[0.08]"
                     >
-                      <span className="w-5 shrink-0 text-center text-xs text-white/40">{idx + 1}</span>
+                      <span className="w-5 shrink-0 text-center text-xs text-content/40">{idx + 1}</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -366,16 +366,16 @@ export function CatalogModal({
                         <CoverImage
                           cover={song.cover} name={song.name}
                           alt=""
-                          className="h-10 w-10 shrink-0 rounded-lg bg-white/10 object-cover"
+                          className="h-10 w-10 shrink-0 rounded-lg bg-surface/10 object-cover"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-white">{song.name}</div>
-                          <div className="truncate text-xs text-white/55">{song.album || song.artists}</div>
+                          <div className="truncate text-sm font-semibold text-content">{song.name}</div>
+                          <div className="truncate text-xs text-content/55">{song.album || song.artists}</div>
                         </div>
                       </button>
                       <div className="flex items-center gap-1 opacity-75 transition group-hover:opacity-100">
                         <SongButtons song={song} actions={songActions} />
-                        <span className="w-11 text-right text-xs text-white/45">
+                        <span className="w-11 text-right text-xs text-content/45">
                           {formatTime(song.duration / 1000)}
                         </span>
                       </div>
@@ -391,18 +391,18 @@ export function CatalogModal({
                 <CoverImage
                   cover={albumData.album.cover} name={albumData.album.name}
                   alt={albumData.album.name}
-                  className="h-32 w-32 shrink-0 rounded-2xl border border-white/15 object-cover surface-shadow md:h-36 md:w-36"
+                  className="h-32 w-32 shrink-0 rounded-2xl border border-line/15 object-cover surface-shadow md:h-36 md:w-36"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-xs text-white/50">
+                  <div className="flex items-center gap-2 text-xs text-content/50">
                     <Disc3 className="h-3.5 w-3.5" />
                     <span>{formatYear(albumData.album.publishTime)}</span>
                     <span>· {albumData.songs.length} 首</span>
                   </div>
-                  <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                  <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-content md:text-3xl">
                     {albumData.album.name}
                   </h2>
-                  <p className="mt-1 text-sm font-medium text-white/70">{albumData.album.artistName}</p>
+                  <p className="mt-1 text-sm font-medium text-content/70">{albumData.album.artistName}</p>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     {albumData.songs.length > 0 && (
                       <button
@@ -411,7 +411,7 @@ export function CatalogModal({
                           onPlaySong(albumData.songs[0], albumData.songs, 0);
                           onClose();
                         }}
-                        className="catalog-action bg-white font-bold text-[#0c101a] transition hover:scale-[1.03]"
+                        className="catalog-action bg-action font-bold text-on-catalog transition hover:scale-[1.03]"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
                         <span>播放专辑</span>
@@ -421,7 +421,7 @@ export function CatalogModal({
                       <button
                         type="button"
                         onClick={() => songActions.enqueue(albumData.songs)}
-                        className="catalog-action bg-white/[0.09] font-medium text-white transition hover:bg-white/18"
+                        className="catalog-action bg-surface/[0.09] font-medium text-content transition hover:bg-surface/18"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>全部加入队列</span>
@@ -436,9 +436,9 @@ export function CatalogModal({
                 {albumData.songs.map((song, idx) => (
                   <div
                     key={song.id}
-                    className="group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-white/[0.08]"
+                    className="group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-surface/[0.08]"
                   >
-                    <span className="w-6 shrink-0 text-center text-xs text-white/40">{idx + 1}</span>
+                    <span className="w-6 shrink-0 text-center text-xs text-content/40">{idx + 1}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -447,12 +447,12 @@ export function CatalogModal({
                       }}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <div className="truncate text-sm font-semibold text-white">{song.name}</div>
-                      <div className="truncate text-xs text-white/55">{song.artists}</div>
+                      <div className="truncate text-sm font-semibold text-content">{song.name}</div>
+                      <div className="truncate text-xs text-content/55">{song.artists}</div>
                     </button>
                     <div className="flex items-center gap-1 opacity-75 transition group-hover:opacity-100">
                       <SongButtons song={song} actions={songActions} />
-                      <span className="w-11 text-right text-xs text-white/45">
+                      <span className="w-11 text-right text-xs text-content/45">
                         {formatTime(song.duration / 1000)}
                       </span>
                     </div>
@@ -461,13 +461,13 @@ export function CatalogModal({
               </div>
             </div>
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-white/45">
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-content/45">
               <span>{loadFailed ? "加载失败，请稍后重试" : "暂无详情数据"}</span>
               {loadFailed && (
                 <button
                   type="button"
                   onClick={() => setReloadKey((key) => key + 1)}
-                  className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/85 transition hover:bg-white/20"
+                  className="rounded-pill bg-surface/10 px-3 py-1.5 text-xs font-medium text-content/85 transition hover:bg-surface/20"
                 >
                   重新加载
                 </button>

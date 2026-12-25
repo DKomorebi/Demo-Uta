@@ -118,7 +118,7 @@ export function PlatformQrLogin({ platform, active, onLinked }: {
   return (
     <div className="flex flex-col items-center gap-2 py-1">
       <button type="button" aria-expanded={expanded} aria-controls={panelId}
-        className="flex min-h-9 items-center gap-2 rounded-full bg-white/10 px-4 text-xs text-white/85 transition hover:bg-white/20"
+        className="flex min-h-9 items-center gap-2 rounded-pill bg-surface/10 px-4 text-xs text-content/85 transition hover:bg-surface/20"
         onClick={() => {
           if (expanded) {
             stop();
@@ -138,10 +138,10 @@ export function PlatformQrLogin({ platform, active, onLinked }: {
               <img src={state.image} alt={`${config.label}登录二维码`} className="block h-36 w-36" />
             </div>
           )}
-          <p role="status" className="text-xs text-white/70">{state.message}</p>
+          <p role="status" className="text-xs text-content/70">{state.message}</p>
           {state.phase === "retry" && (
             <button type="button" onClick={() => void start()}
-              className="min-h-9 rounded-full bg-white/10 px-4 text-xs text-white/85 transition hover:bg-white/20">
+              className="min-h-9 rounded-pill bg-surface/10 px-4 text-xs text-content/85 transition hover:bg-surface/20">
               重新生成
             </button>
           )}

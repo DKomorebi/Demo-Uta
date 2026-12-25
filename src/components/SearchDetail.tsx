@@ -102,7 +102,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
     const year = !artist && item.publishTime ? new Date(item.publishTime).getFullYear() : null;
     return (
       <div key={type + item.id} className="group relative min-w-0">
-        <button className={compact ? "flex w-full items-center gap-2 rounded-2xl bg-white/[.06] p-2 text-left hover:bg-white/10 md:gap-3"
+        <button className={compact ? "flex w-full items-center gap-2 rounded-2xl bg-surface/[.06] p-2 text-left hover:bg-surface/10 md:gap-3"
           : `block w-full ${artist ? "text-center" : "text-left"}`}
           onClick={() => setCatalogTarget({ type, id: item.id, name: item.name })}>
           <CatalogCover item={item}
@@ -112,7 +112,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
               {source === "all" && <SongSourceIcon source={item.source} className="size-3.5" />}
               <span className="truncate">{item.name}</span>
             </span>
-            <span className="mt-1 block truncate text-xs text-white/55">
+            <span className="mt-1 block truncate text-xs text-content/55">
               {artist ? [compact && "歌手", item.alias].filter(Boolean).join(" · ")
                 : [compact && "专辑", item.artistName, year].filter(Boolean).join(" · ")}
             </span>
@@ -120,7 +120,7 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
         </button>
         {!artist && !compact && (
           <button aria-label={`播放专辑：${item.name}`} onClick={() => playAlbum(item)}
-            className="search-action absolute right-2 top-2 grid size-9 place-items-center rounded-full bg-black/55">
+            className="search-action absolute right-2 top-2 grid size-9 place-items-center rounded-full bg-scrim/55">
             <Play size={15} fill="currentColor" />
           </button>
         )}
@@ -134,9 +134,9 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
         {sections.map((label, i) => <button key={label} aria-pressed={section === i} onClick={() => select(i)}>{label}</button>)}
       </div>
       <div className="search-detail-list subtle-scroll min-h-0 flex-1 space-y-8 overflow-y-auto overscroll-contain">
-        {partial && all && !results.loading && !results.error && <button className="text-sm text-white/60" onClick={results.retry}>部分结果暂不可用，点击重试</button>}
+        {partial && all && !results.loading && !results.error && <button className="text-sm text-content/60" onClick={results.retry}>部分结果暂不可用，点击重试</button>}
         {albumError && <p role="alert">{albumError}</p>}
-        {empty && !partial && !results.loading && !results.error && <p className="py-20 text-center text-sm text-white/55">没有找到匹配的结果</p>}
+        {empty && !partial && !results.loading && !results.error && <p className="py-20 text-center text-sm text-content/55">没有找到匹配的结果</p>}
         {hasMatches && <section>
           <h2 className="mb-4 text-lg font-semibold">最佳匹配</h2>
           <div className="grid gap-2 md:gap-3">
@@ -150,17 +150,17 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
         </section>}
         {!!items.length && <section>
           {heading(1)}
-          {!all && <button className="mb-4 flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-black"
+          {!all && <button className="mb-4 flex items-center gap-2 rounded-pill bg-action px-4 py-2 text-sm font-medium text-on-action"
             onClick={() => transitionToPlayer(items[0], items, 0, null)}><Play size={14} fill="currentColor" />播放全部</button>}
-          <div className="search-track search-columns text-xs text-white/45">
+          <div className="search-track search-columns text-xs text-content/45">
             <span>#</span><span>歌曲名</span><span>歌手</span><span>专辑</span><span>时长</span>
           </div>
           {items.map((song, index) => {
             const active = song.id === currentId;
             const play = () => transitionToPlayer(song, items, index, null);
             return (
-              <div key={song.id} className="search-track group rounded-2xl text-sm hover:bg-white/[.065] focus-within:bg-white/[.065]">
-                <button className="search-index grid place-items-center text-xs text-white/50" onClick={play} aria-label={`播放：${song.name}`}>
+              <div key={song.id} className="search-track group rounded-2xl text-sm hover:bg-surface/[.065] focus-within:bg-surface/[.065]">
+                <button className="search-index grid place-items-center text-xs text-content/50" onClick={play} aria-label={`播放：${song.name}`}>
                   {active ? <span className="eq-indicator flex gap-[3px]" data-playing={playing}>
                     <span className="eq-bar" /><span className="eq-bar" /><span className="eq-bar" />
                   </span> : <><span className="group-hover:hidden">{index + 1}</span><Play size={14} className="hidden group-hover:block" /></>}
@@ -174,31 +174,31 @@ export function SearchDetail({ results, keyword, section, select, source, setCat
                         {source === "all" && <SongSourceIcon source={song.source} />}
                         <span className="truncate">{song.name}</span>
                       </span>
-                      <span className="mt-1 block truncate text-xs text-white/50 md:hidden">{song.artists}</span>
+                      <span className="mt-1 block truncate text-xs text-content/50 md:hidden">{song.artists}</span>
                     </span>
                   </button>
                   <SongButtons song={song} actions={songActions} />
                 </div>
-                <div className="hidden truncate text-white/60 md:block">
+                <div className="hidden truncate text-content/60 md:block">
                   {song.artistLinks?.length ? song.artistLinks.map((artist, i) => (
-                    <span key={i}>{i > 0 && " / "}<button disabled={!artist.id} className="enabled:hover:text-white"
+                    <span key={i}>{i > 0 && " / "}<button disabled={!artist.id} className="enabled:hover:text-content"
                       onClick={() => setCatalogTarget({ type: "artist", ...artist })}>{artist.name}</button></span>
                   )) : song.artists}
                 </div>
-                <button className="hidden truncate text-left text-white/60 enabled:hover:text-white md:block" disabled={!song.albumId}
+                <button className="hidden truncate text-left text-content/60 enabled:hover:text-content md:block" disabled={!song.albumId}
                   onClick={() => song.albumId && setCatalogTarget({ type: "album", id: song.albumId, name: song.album })}>{song.album}</button>
-                <span className="text-xs tabular-nums text-white/50">{formatTime(song.duration / 1000)}</span>
+                <span className="text-xs tabular-nums text-content/50">{formatTime(song.duration / 1000)}</span>
               </div>
             );
           })}
         </section>}
         {!!artists.length && <section>{heading(2)}<div className="search-catalog">{artists.map(item => catalog(item))}</div></section>}
         {!!albums.length && <section>{heading(3)}<div className="search-catalog">{albums.map(item => catalog(item))}</div></section>}
-        {results.loading && <div role="status" className="py-8 text-center text-sm text-white/55">正在搜索…</div>}
+        {results.loading && <div role="status" className="py-8 text-center text-sm text-content/55">正在搜索…</div>}
         {results.error ? <button className="w-full py-5 text-sm" onClick={results.retry}>加载失败，点击重试</button>
           : !results.loading && !all && <>
-            {partial && <button className="w-full py-4 text-sm text-white/60" onClick={results.retry}>部分结果暂不可用，点击重试</button>}
-            {hasMore && <button className="w-full py-4 text-sm text-white/60" ref={bottom} onClick={results.more}>加载更多</button>}
+            {partial && <button className="w-full py-4 text-sm text-content/60" onClick={results.retry}>部分结果暂不可用，点击重试</button>}
+            {hasMore && <button className="w-full py-4 text-sm text-content/60" ref={bottom} onClick={results.more}>加载更多</button>}
           </>}
       </div>
     </>
