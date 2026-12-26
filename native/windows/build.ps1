@@ -37,6 +37,16 @@ try {
     }
     Move-Item -LiteralPath "$stage/build/runtime" -Destination "$out/runtime"
     $about = Get-Content "$out/runtime/about.json" -Raw | ConvertFrom-Json -AsHashtable
+    # GitHub 限流时沿用本机最近一次成功构建的头像，不影响 Web 和 Android。
+    $avatars = Join-Path $tools 'contributors.json'
+    if ($about.contributors.avatars.Count) {
+        $about.contributors | ConvertTo-Json -Depth 4 | Set-Content $avatars -Encoding utf8
+    } elseif (!$about.contributors -and (Test-Path $avatars)) {
+        try {
+            $about.contributors = Get-Content $avatars -Raw | ConvertFrom-Json -AsHashtable
+            Write-Host 'Windows 关于页使用本地贡献者缓存'
+        } catch { Write-Warning '贡献者缓存无法读取，保留文字入口' }
+    }
     $about.windowsVersion = $desktop.Version
     $history = Get-Content "$PSScriptRoot/releases.json" -Raw | ConvertFrom-Json
     if ($history[0].version -cne $desktop.Version -or !$history[0].changes.Count) {

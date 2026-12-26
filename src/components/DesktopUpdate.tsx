@@ -35,7 +35,7 @@ const labels = {
   idle: "检查更新",
   checking: "正在检查…",
   latest: "已是最新版本",
-  error: "检查失败，点击重试",
+  error: "检查失败，重试",
 };
 
 export function DesktopUpdateRow({ compact = false }: { compact?: boolean }) {
@@ -51,11 +51,17 @@ export function DesktopUpdateRow({ compact = false }: { compact?: boolean }) {
       <ArrowUpRight size={14} />
     </a>;
   }
-  return <button type="button" className={style} disabled={status === "checking"}
-    onClick={() => window.demoUtaUpdates?.check()}>
-    {!compact && <RefreshCw size={17} />}
-    <span aria-live="polite">{labels[status]}</span>
-  </button>;
+  return <>
+    <button type="button" className={style} disabled={status === "checking"}
+      onClick={() => window.demoUtaUpdates?.check()}>
+      {!compact && <RefreshCw size={17} />}
+      <span aria-live="polite">{labels[status]}</span>
+    </button>
+    {status === "error" && <a className={style} target="_blank" rel="noopener noreferrer"
+      href="https://github.com/DKomorebi/Demo-Uta/releases?q=windows-v">
+      <span className="mr-auto">查看发布页</span><ArrowUpRight size={14} />
+    </a>}
+  </>;
 }
 
 export function DesktopUpdateNotice({ playing }: { playing: boolean }) {
