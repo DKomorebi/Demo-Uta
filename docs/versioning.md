@@ -1,5 +1,18 @@
 # Web 与 Windows 版本管理
 
+## 先选流程
+
+| 这次要做什么 | 如何操作 | 完成标志 |
+| --- | --- | --- |
+| 只改文档 | 提交并推送，等待 CI | 无需升版或部署 |
+| Web 小改立即上线 | 合入 main，等待 Web CI 通过，再[手动部署 main](#部署日常改动) | 线上提交号更新，版本号不变 |
+| Windows 只需要试用包 | 在 [Windows Desktop](https://github.com/DKomorebi/Demo-Uta/actions/workflows/windows.yml) 手动运行，下载本次运行的 `windows-x64` 产物 | 构建成功，发布任务跳过 |
+| Web 或 Windows 正式发版 | [准备发布提交](#从提交到上线)，只推送对应端的标签 | GitHub Release 可见。Web 另需手动部署 |
+| 两端发布同一批新功能 | 先分别记录更新，再使用 `all minor` | 同一提交上有两个标签，可分别发布 |
+| 验证或回滚 Web | [指定旧标签预演](#预演指定标签)，确认后再执行部署 | 预演时生产任务跳过，回滚后线上提交匹配旧标签 |
+
+**三个动作分开执行。** `npm run release` 只在本地创建提交和标签。推送标签触发 GitHub Release。运行 Deploy 才会更新网站，除非勾选了「仅验证」。
+
 ## 版本同步规则
 
 Web 与 Windows 共享主次版本 `X.Y`，独立维护补丁号 `Z`、日志和标签。Android 继续使用原流程。日常小改只需提交代码，Web 需要上线时可手动部署 main。纯文档修改无需部署。
@@ -29,7 +42,7 @@ Web 与 Windows 共享主次版本 `X.Y`，独立维护补丁号 `Z`、日志和
 
 ### 1. 预览并创建本地发布提交
 
-以下命令任选其一预览。原来的 `npm run release -- patch` 等写法默认仅处理 Web。预览不会修改文件或查询远程标签。
+先运行 `git status -sb` 和 `npm run version:info`，确认所在分支、待归档条数和两端版本。以下命令任选其一预览。省略平台时默认仅处理 Web。预览不会修改文件、查询远程标签或运行构建。看到缺少更新记录的警告时，先补齐对应端的记录并提交。
 
 ```sh
 npm run release -- web patch --dry-run
@@ -38,13 +51,13 @@ npm run release -- all minor --dry-run --title="练唱体验升级"
 npm run release -- all 2.2.0-beta.1 --dry-run
 ```
 
-确认目标后，在干净的分支上去掉 `--dry-run`。例如共同发布时执行以下命令。
+确认目标后，在工作区干净时去掉 `--dry-run`。`--title` 填写 Web 更新日志的标题，Windows 使用自己的更新条目。例如共同发布时执行以下命令。
 
 ```sh
 npm run release -- all minor --title="练唱体验升级"
 ```
 
-- 脚本检查本地与跟踪远程标签、目标递增和更新记录。没有新条目时只允许从预发布转为同一版本的正式版，沿用上次说明。Windows 支持 X.Y.Z 和 X.Y.Z-beta.N。
+- 脚本检查本地与跟踪远程标签、目标递增和更新记录。Windows 支持 X.Y.Z 和 X.Y.Z-beta.N。两端均为 `2.2.0-beta.1` 时，可用 `npm run release -- all 2.2.0 --dry-run` 预览转正。仅同版本预发布转正式版允许没有新条目，此时沿用该端上次说明。
 - Web 同步根目录版本与锁文件，按北京时间归档说明并生成 Markdown。Windows 同步 [版本](../native/windows/version.json) 和 [历史记录](../native/windows/releases.json)。每端仅清空自身已归档的待发布内容。
 - 运行单元测试、类型检查及所选端的完整构建和冒烟检查。共同发布只创建一个提交，两个附注标签指向该提交。验证失败时还原所改版本文件。提交或标签操作失败时先检查工作区、提交和本地标签，避免重复升版。
 - 脚本不会推送、创建远程 Release 或部署。提交前产生的本地包仅供验证。Windows 发版前还需检查实际安装、升级与卸载。
@@ -74,27 +87,43 @@ git push upstream refs/tags/windows-v2.2.0
 
 ### 3. Web 部署与回滚预演
 
-发布 GitHub Release 不会部署服务器。[Deploy](https://github.com/DKomorebi/Demo-Uta/actions/workflows/deploy.yml) 只允许从 main 手动触发。留空 version 构建触发时的 main，填写标签则选择已合入 main 的对应提交。
+[Deploy](https://github.com/DKomorebi/Demo-Uta/actions/workflows/deploy.yml) 的工作流分支选择 `main`。网页操作和下面的 CLI 命令任选一种。CLI 示例使用本仓库的远程名 `upstream`，需先登录有相应权限的 GitHub CLI 账号。
+
+#### 部署日常改动
+
+确认 main 上的所有变更都适合上线，再留空 `version` 运行。以下命令会直接部署触发时的 main。无需打标签，待发布记录继续保留，用户仍会因提交号变化收到刷新提示。
+
+```sh
+gh workflow run deploy.yml --ref main
+```
+
+#### 预演指定标签
+
+**仅验证必须显式设置 `verify_only=true`，默认值为 false。** 下面沿用共同发布示例的 `v2.2.0`。实际操作时请替换为已推送的 Web 标签。预演回滚可使用历史标签 `v2.1.0`。Windows 标签不能用于 Web 部署。
 
 ```sh
 # 仅验证指定版本，不进入生产环境，不配置 SSH，不重启服务
-gh workflow run deploy.yml --ref main -f version=v2.1.0 -f verify_only=true
+gh workflow run deploy.yml --ref main -f version=v2.2.0 -f verify_only=true
 gh run list --workflow deploy.yml --limit 3
 ```
 
-用 `gh run watch <运行ID> --exit-status` 查看进度。预演会验证部署包。确认目标、数据库兼容性和备份后，按需选择一条正式部署命令。
+用 `gh run watch <运行ID> --exit-status` 查看进度。预演应显示 `build` 成功、`deploy` 跳过。预演可验证部署包，不能验证服务器能否重启或数据库能否降级。
+
+#### 正式部署指定标签
+
+确认目标、数据库兼容性和备份后，再用同一个标签执行正式部署。以下示例会将网站切换到 **v2.2.0**，仅在该版本已经发布且确为目标时执行。主动回滚时填写预演通过的旧标签。
 
 ```sh
-# 部署 main 的日常改动
-gh workflow run deploy.yml --ref main
-
-# 部署或回滚到指定的已发布标签，示例为 2.1.0
-gh workflow run deploy.yml --ref main -f version=v2.1.0
+gh workflow run deploy.yml --ref main -f version=v2.2.0
 ```
 
 ### 4. 核验上线结果
 
-运行 `npm run version:info`，核对 [线上构建](https://uta.anistart.cn/version.json) 与 [关于信息](https://uta.anistart.cn/about.json) 的版本及完整提交号。指定标签时与 `git rev-parse "v2.1.0^{commit}"` 的输出比较。打开首页和「音乐库 → 设置 → 关于 Demo-Uta」复核。页面只显示前 7 位，v2.1.0 对应 f930300。
+确认本次运行的 `build` 和 `deploy` 都成功。运行 `npm run version:info`，核对 [线上构建](https://uta.anistart.cn/version.json) 与 [关于信息](https://uta.anistart.cn/about.json) 的版本及完整提交号。
+
+- 部署 main 时，对照本次 Deploy 运行的触发提交。部署后 main 可能已有更新。
+- 部署标签时，对照 `git rev-parse "v2.2.0^{commit}"` 的输出，替换为实际标签。此时工作流的触发提交可能与部署目标不同。
+- 打开首页和「音乐库 → 设置 → 关于 Demo-Uta」复核。页面和查询命令只显示提交号前 7 位，完整的 40 位提交号在两个 JSON 文件中。
 
 ## 归档与故障恢复
 

@@ -87,9 +87,9 @@ Android 首次构建会在 `native/android/.signing` 生成签名密钥和随机
 
 ### 手动部署 Web（GitHub Actions）
 
-> 推送到 `main` 时自动部署的功能目前已关闭，需要手动触发：运行 `gh workflow run deploy.yml --ref main`，或在「Actions → Deploy → Run workflow」中触发。
+在「Actions → Deploy → Run workflow」中选择 `main`。留空 `version` 部署当前 main，填写 Web 标签则优先复用成功发布的校验归档，缺失或过期时从标签重建。**勾选「仅验证」才会跳过生产部署。** 详见 [部署与回滚流程](../docs/versioning.md#从提交到上线)。
 
-工作流默认构建 main，也可填写已合入 main 的 Web 标签。通过校验、测试、类型检查、生产打包和冒烟测试后上传部署包。服务器切换版本并重启，重启或本机健康检查失败时恢复上一版。详见 [Web 版本管理](../docs/versioning.md)。
+下方的安装命令适用于首次配置服务器。已有服务器更新部署脚本时，只需由管理员执行对应的 `install` 命令，无需重新创建用户或密钥。工作流不会更新服务器上的特权脚本。安装本仓库脚本后，重启或本机健康检查失败时会尝试恢复上一版。公网核验失败只报告错误。
 
 **服务器一次性配置**（以 root 执行）：
 

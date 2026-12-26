@@ -57,6 +57,6 @@
 
 ---
 
-[网页版](https://uta.anistart.cn) · [Windows 使用指南](native/README.md#托盘与媒体按键) · [Android WebView 版](native/README.md#android-webview-版与共享同步检查) · [Android 原生版 Beta](native/mobile/README.md) · [旧曲库迁移](native/README.md#升级与合并旧曲库) · [本地开发与部署](docs/development.md)
+[网页版](https://uta.anistart.cn) · [Windows 使用指南](native/README.md#托盘与媒体按键) · [Android WebView 版](native/README.md#android-webview-版与共享同步检查) · [Android 原生版 Beta](native/mobile/README.md) · [旧曲库迁移](native/README.md#升级与合并旧曲库) · [本地开发与部署](docs/development.md) · [版本管理与发布](docs/versioning.md)
 
 歌曲、歌词和译文的可用性取决于音乐平台及账号权限。自动注音可能有误。歌词页使用原创示例歌词和不同配色的示例封面。控制面板展示的是[ヨルシカ《春ひさぎ》](https://yorushika.com/discography/detail/12/)的单曲封面。
