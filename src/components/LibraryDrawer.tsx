@@ -7,6 +7,7 @@ import { useGSAP } from "@gsap/react";
 import { ChevronLeft, Ellipsis, Plus, Settings, Trash2, X } from "lucide-react";
 import { AboutPage } from "./about/AboutPage";
 import { titles, type Page as AboutSection } from "./about/AboutContent";
+import { DesktopSettings } from "./DesktopSettings";
 import { AccountSettings } from "./AccountSettings";
 import type { LibraryActionResult, useLibrary } from "@/hooks/useLibrary";
 import type { PlaylistRecord, SongMeta } from "@/types/music";
@@ -18,6 +19,7 @@ import { LibraryDetail } from "./LibraryDetail";
 gsap.registerPlugin(useGSAP);
 
 interface LibraryDrawerProps {
+  desktopSettings: React.ReactNode;
   backgroundSelector: React.ReactNode;
   sync: ReturnType<typeof useLibrary>;
   open: boolean;
@@ -38,7 +40,7 @@ type Confirmation = { userId: number; trigger: HTMLButtonElement } & (
 );
 
 export function LibraryDrawer({
-  backgroundSelector, sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, guestHistory, onLogin, onPlayQueue, onClearHistory,
+  desktopSettings, backgroundSelector, sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, guestHistory, onLogin, onPlayQueue, onClearHistory,
 }: LibraryDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -53,7 +55,9 @@ export function LibraryDrawer({
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState(false);
   const [addingTo, setAddingTo] = useState<number | null>(null);
-  const [page, setPage] = useState<Page>("overview");
+  const quick = Boolean(desktopSettings);
+  const rootPage = quick ? "settings" : "overview";
+  const [page, setPage] = useState<Page>(rootPage);
   const [aboutSection, setAboutSection] = useState<AboutSection>("home");
   const returnTo = useRef<string | null>(null);
   const { user } = sync;
@@ -103,13 +107,16 @@ export function LibraryDrawer({
       setMounted(true);
       dialog.showModal();
       closeRef.current?.focus({ preventScroll: true });
-      gsap.set(panel, { xPercent: 100, opacity: 0 });
     }
-    gsap.to(backdrop, { opacity: open ? 1 : 0, duration: reduced ? 0 : 0.25, overwrite: true });
+    if (open) {
+      gsap.set(panel, { xPercent: quick ? 0 : 100, y: quick ? -6 : 0, opacity: 0 });
+    }
+    gsap.to(backdrop, { opacity: open && !quick ? 1 : 0, duration: reduced ? 0 : 0.25, overwrite: true });
     gsap.to(panel, {
-      xPercent: open ? 0 : 100,
+      xPercent: open || quick ? 0 : 100,
+      y: open || !quick ? 0 : -6,
       opacity: open ? 1 : 0,
-      duration: reduced ? 0 : open ? 0.36 : 0.28,
+      duration: reduced ? 0 : quick ? 0.18 : open ? 0.36 : 0.28,
       ease: open ? "power3.out" : "power2.in",
       overwrite: true,
       onComplete: () => {
@@ -119,13 +126,13 @@ export function LibraryDrawer({
         setCreating(false);
         originRef.current = null;
         returnTo.current = null;
-        setPage("overview");
+        setPage(rootPage);
         setAboutSection("home");
         setMenu(false);
         setFeedbackMsg("");
       },
     });
-  }, { dependencies: [open], scope: dialogRef });
+  }, { dependencies: [open, quick], scope: dialogRef });
 
   useGSAP(() => {
     if (!open) return;
@@ -144,17 +151,32 @@ export function LibraryDrawer({
       if (button) button.focus();
       else target.focus({ preventScroll: true });
     }
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!quick && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       gsap.fromTo(target, { x: overview ? -18 : 18, opacity: 0 },
         { x: 0, opacity: 1, duration: 0.25, ease: "power2.out", clearProps: "transform,opacity" });
     }
-  }, { dependencies: [page, aboutSection, overview, open], revertOnUpdate: true });
+  }, { dependencies: [page, aboutSection, overview, open, quick], revertOnUpdate: true });
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     setFeedbackMsg(msg);
     feedbackTimer.current = setTimeout(() => setFeedbackMsg(""), 4000);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!open || !window.demoUtaPreferences) return;
+    const failed = () => showToast("偏好未能保存到本机");
+    const startupError = () => showToast("无法修改开机自启动，请检查权限或其他安装版本");
+    const editing = () => showToast("请先完成或取消新建歌单");
+    window.addEventListener("demo-uta:save-error", failed);
+    window.addEventListener("demo-uta:startup-error", startupError);
+    window.addEventListener("demo-uta:editing", editing);
+    return () => {
+      window.removeEventListener("demo-uta:save-error", failed);
+      window.removeEventListener("demo-uta:startup-error", startupError);
+      window.removeEventListener("demo-uta:editing", editing);
+    };
+  }, [open, showToast]);
 
   function playFromLibrary(queue: SongMeta[], start: number | "list" | "shuffle") {
     onClose();
@@ -180,23 +202,24 @@ export function LibraryDrawer({
 
   return (
     <>
-      <dialog ref={dialogRef} aria-label="音乐库" onCancel={event => {
+      <dialog ref={dialogRef} data-side-panel data-quick={quick || undefined} aria-label={quick ? "应用设置" : "音乐库"} onCancel={event => {
         event.preventDefault();
         if (menu) {
           setMenu(false);
           menuRef.current?.focus();
-        } else if (!overview) back();
+        } else if (quick) onClose();
+        else if (!overview) back();
         else if (creating) setCreating(false);
         else onClose();
       }} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-clip border-0 bg-transparent p-0 text-content backdrop:bg-transparent">
         <div ref={backdropRef} onClick={onClose} className="absolute inset-0 bg-scrim/30 opacity-0 backdrop-blur-sm" />
         <div ref={panelRef} inert={!open} className="library-panel absolute inset-y-0 right-0 isolate flex w-full max-w-[560px] flex-col overflow-hidden sm:inset-y-4 sm:right-4 sm:rounded-3xl">
-          {mounted && currentTrack?.cover && (
+          {!quick && mounted && currentTrack?.cover && (
             <div className="library-atmosphere" aria-hidden="true">
               <CoverImage cover={currentTrack.cover} name={currentTrack.name} alt="" className="size-full object-cover" />
             </div>
           )}
-          <div className={`relative z-10 flex shrink-0 items-center gap-1 px-4 pt-7 sm:px-6 ${overview ? "pb-1" : "pb-4"}`}>
+          {!quick && <div className={`library-header relative z-10 flex shrink-0 items-center gap-1 px-4 pt-7 sm:px-6 ${overview ? "pb-1" : "pb-4"}`}>
             {overview ? (
               <>
                 <div className="min-w-0 flex-1">
@@ -204,7 +227,7 @@ export function LibraryDrawer({
                     ? <LibraryProfile user={user} sync={sync} />
                     : <GuestProfile onLogin={() => onLogin()} />)}
                 </div>
-                <button className="library-icon" aria-label="设置" title="设置" onClick={event => {
+                <button className="library-icon" aria-label="设置" onClick={event => {
                   originRef.current = event.currentTarget;
                   setPage("settings");
                 }}>
@@ -229,7 +252,7 @@ export function LibraryDrawer({
                 {menu && (
                   <div className="playlist-popup absolute right-0 top-full w-max rounded-xl border border-line/10 bg-menu p-1 text-sm">
                     {playlist && currentTrack && (
-                      <button type="button" onClick={addCurrent} title={currentTrack.name}
+                      <button type="button" onClick={addCurrent} aria-description={currentTrack.name}
                         disabled={addingTo !== null || alreadyAdded || sync.pendingActions.has(`restore-all:${playlist.id}`)}>
                         <Plus size={15} />
                         {alreadyAdded ? "当前歌曲已在歌单中" : "添加当前歌曲"}
@@ -253,10 +276,10 @@ export function LibraryDrawer({
               </div>
             )}
             <button ref={closeRef} className="library-icon" aria-label="关闭曲库" onClick={onClose}><X size={20} /></button>
-          </div>
+          </div>}
           {/* 详情打开时保留概览节点，返回时沿用原滚动位置。 */}
           <div ref={overviewRef} hidden={!overview} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
-            {mounted && (
+            {mounted && !quick && (
               <LibraryOverview key={user?.id ?? "guest"} guestHistoryCount={guestHistory.length} onLogin={onLogin} user={user} sync={sync} showToast={showToast}
                 onPlayQueue={playFromLibrary}
                 onDelete={(playlist, trigger) => user && setConfirmation({ type: "playlist", playlist, userId: user.id, trigger })}
@@ -269,7 +292,9 @@ export function LibraryDrawer({
           </div>
           {!overview && (
             <div ref={detailRef} tabIndex={-1} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain outline-none">
-              {selection === "settings" ? (
+              {quick ? (
+                mounted && <DesktopSettings>{desktopSettings}</DesktopSettings>
+              ) : selection === "settings" ? (
                 <AccountSettings key={user?.id ?? "guest"} sync={sync} showToast={showToast}
                   onAbout={() => setPage("about")}
                   onLogout={async () => {
@@ -286,7 +311,7 @@ export function LibraryDrawer({
           )}
           <BackToTop key={overview ? "overview" : "detail"} target={overview ? overviewRef : detailRef} />
           {feedbackMsg && (
-            <p role="status" className="pointer-events-none absolute inset-x-5 bottom-6 mx-auto w-fit max-w-[90%] truncate rounded-pill bg-scrim/90 px-5 py-3 text-sm">
+            <p role="status" className="pointer-events-none absolute inset-x-5 bottom-6 mx-auto w-fit max-w-[90%] rounded-pill bg-scrim/90 px-5 py-3 text-sm">
               {feedbackMsg}
             </p>
           )}

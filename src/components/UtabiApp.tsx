@@ -2,6 +2,7 @@
 
 import { PLAYER_DEFAULTS } from "@/config/player";
 import { WebUpdateNotice } from "./WebUpdateNotice";
+import { DesktopUpdateNotice } from "./DesktopUpdate";
 import { GESTURE, NOTICE_MS, PLAYER_HIDE_MS } from "@/config/interaction";
 import { phoneQuery } from "@/lib/mobile";
 import { ShuffleOrder } from "@/lib/shuffle";
@@ -19,6 +20,8 @@ import { SoftBackground } from "./SoftBackground";
 import { StaticBackground } from "./StaticBackground";
 import { HomeIntro } from "./HomeIntro";
 import { usePlayerBackground } from "@/hooks/usePlayerBackground";
+import { useSidePanel } from "@/platform/useSidePanel";
+import { FullscreenExit } from "./DesktopSettings";
 import { LibraryDrawer } from "./LibraryDrawer";
 import { PlatformSyncModal } from "./PlatformSyncModal";
 import { TrackNavigation } from "./TrackNavigation";
@@ -46,6 +49,7 @@ import { SongSearch } from "./SongSearch";
 import { LyricsView } from "./LyricsView";
 import { useHeroWallpaper } from "@/hooks/useHeroWallpaper";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
+import { useDesktopPlayback } from "@/platform/useDesktopPlayback";
 import { useLibrary } from "@/hooks/useLibrary";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useLyricTimeline } from "@/hooks/useLyricTimeline";
@@ -164,7 +168,13 @@ export function UtabiApp() {
   const [dockOpen, setDockOpen] = useState(false);
   const closeDock = useCallback(() => setDockOpen(false), []);
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { drawerOpen, desktop, openLibrary: handleAccount, closePanel } = useSidePanel(closeDock);
+  useEffect(() => {
+    if (drawerOpen || !window.demoUtaPreferences) return;
+    const failed = () => notifySong("偏好未能保存到本机");
+    window.addEventListener("demo-uta:save-error", failed);
+    return () => window.removeEventListener("demo-uta:save-error", failed);
+  }, [drawerOpen, notifySong]);
 
   useEffect(() => {
     playlistRef.current = playlist;
@@ -252,9 +262,9 @@ export function UtabiApp() {
     return () => featuredRequest.current?.abort();
   }, [loadFeaturedSongs,featuredKey]);
   useEffect(() => {
-    if (drawerOpen && user) void refreshUserLibrary();
+    if (drawerOpen && !desktop && user) void refreshUserLibrary();
     if (!user) setSyncModalOpen(false);
-  }, [drawerOpen, user?.id, refreshUserLibrary]);
+  }, [drawerOpen, desktop, user?.id, refreshUserLibrary]);
   const bindingKey = user && platformAccounts.length
     ? JSON.stringify([user.id, ...platformAccounts.map(a => a.platform + a.updatedAt).sort()])
     : "";
@@ -616,6 +626,7 @@ export function UtabiApp() {
     [loadTrackAndPlay, seekToSec, startPlayback]
   );
 
+  useDesktopPlayback(player, stepPlaylist, seekToSec);
   const dockQueue = playlist.length ? playlist : displayHeroSongs;
   function initialDockIndex(delta = 0) {
     if (playModeRef.current === "shuffle") return Math.floor(Math.random() * dockQueue.length);
@@ -663,11 +674,6 @@ export function UtabiApp() {
     setPlaylist(next);
     notifySong(songs.length === 1 ? "已加入播放队列：" + songs[0].name : "已加入播放队列 " + count + " 首");
   }, [notifySong]);
-
-  const handleAccount = useCallback(() => {
-    setDockOpen(false);
-    setDrawerOpen(true);
-  }, []);
 
   const closeLogin = useCallback(() => {
     afterLogin.current = undefined;
@@ -1276,7 +1282,7 @@ export function UtabiApp() {
             if (authModalOpen) closeLogin();
             else if (picker) setPicker(null);
             else if (syncModalOpen) setSyncModalOpen(false);
-            else if (drawerOpen) setDrawerOpen(false);
+            else if (drawerOpen) closePanel();
             else if (catalogTarget) setCatalogTarget(null);
             else if (dockOpen) setDockOpen(false);
             else transitionBackToHero();
@@ -1494,15 +1500,19 @@ export function UtabiApp() {
         )}
       </div>
 
+      <FullscreenExit />
+      <DesktopUpdateNotice playing={isPlaying} />
       <LibraryDrawer
+        key={desktop ? "desktop" : "library"}
+        desktopSettings={desktop && <BackgroundSelector background={background ?? "immersive"} onBackgroundChange={selectBackground} />}
         backgroundSelector={<BackgroundSelector background={background ?? "immersive"} onBackgroundChange={selectBackground} />}
         sync={library}
         open={drawerOpen}
         isPlaying={isPlaying}
         currentTrack={currentTrack}
-        onClose={() => setDrawerOpen(false)}
+        onClose={closePanel}
         onOpenSyncModal={() => {
-          setDrawerOpen(false);
+          closePanel();
           setSyncModalOpen(true);
         }}
         guestHistory={guestHistory}

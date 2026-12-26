@@ -47,7 +47,7 @@ export function LibraryDetail({ sync, guestHistory, selection, currentTrack, isP
           {playlist ? <PlaylistCover playlist={playlist} /> : favorite ? <Heart size={32} /> : <Clock3 size={32} />}
         </div>
         <div className="min-w-0">
-          <h2 className="line-clamp-2 break-words text-lg font-semibold" title={title}>{title}</h2>
+          <h2 className="line-clamp-2 break-words text-lg font-semibold">{title}</h2>
           <p className="mt-1 text-xs text-content/50">{queue.length} 首{guest && " · 仅本次访问"}{source && ` · ${source}`}</p>
           <div className="mt-4 flex flex-wrap items-center gap-2 whitespace-nowrap text-xs">
             {!!queue.length && (

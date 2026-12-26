@@ -1,3 +1,4 @@
+import { preferenceStorage } from "../platform/preferences.ts";
 import { useEffect, useMemo, useState } from "react";
 import { User, ArrowDownUp, Check, Ellipsis, Pin, PinOff, Play, Shuffle, Trash2, ChevronRight, Clock3, Heart, Plus, Settings2, X } from "lucide-react";
 import type { useLibrary } from "@/hooks/useLibrary";
@@ -80,7 +81,7 @@ export function LibraryProfile({ user, sync }: { user: UserProfile; sync: Overvi
       <Avatar user={user} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3">
-          <h2 className="truncate text-xl font-bold" title={user.username}>{user.username}</h2>
+          <h2 className="truncate text-xl font-bold">{user.username}</h2>
           <LibrarySyncStatus sync={sync} />
         </div>
         {user.username !== user.email && <p className="truncate text-xs text-content/50">{user.email}</p>}
@@ -118,7 +119,7 @@ export function LibraryOverview({
   function save(next: PlaylistPreferences) {
     setPreferences(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      preferenceStorage().setItem(storageKey, JSON.stringify(next));
     } catch {
       showToast("浏览器无法保存偏好，本次打开期间有效");
     }
@@ -186,7 +187,7 @@ export function LibraryOverview({
         </button>
       </div>
       {user && creating && (
-        <form className="mb-4 flex gap-2 text-sm" onSubmit={create}>
+        <form data-playlist-draft className="mb-4 flex gap-2 text-sm" onSubmit={create}>
           <input autoFocus required name="name" aria-label="歌单名称" placeholder="歌单名称" readOnly={saving}
             className="min-w-0 flex-1 rounded-xl bg-surface/[.07] px-4 py-3" />
           <button disabled={saving} className="px-2 text-[var(--accent-lit)]">{saving ? "创建中" : "创建"}</button>
@@ -208,7 +209,7 @@ export function LibraryOverview({
           }
           return (
             <div key={playlist.id} className="group relative min-w-0">
-              <button className="block w-full text-left" title={playlist.name}
+              <button className="block w-full text-left"
                 onClick={event => onNavigate(playlist.id, event.currentTarget)}>
                 <span className="block aspect-square overflow-hidden rounded-2xl bg-surface/5 motion-safe:transition-transform motion-safe:hover:scale-[1.03]">
                   <PlaylistCover playlist={playlist} />

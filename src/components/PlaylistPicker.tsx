@@ -78,8 +78,8 @@ export function PlaylistPicker({ userId, song, playlists, create, add, onClose, 
         <div className="mb-4 flex shrink-0 items-center gap-2.5 px-1">
           <CoverImage cover={song.cover} name={song.name} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold" title={song.name}>{song.name}</p>
-            <p className="mt-1 truncate text-xs text-content/60" title={song.artists}>{song.artists}</p>
+            <p className="truncate text-sm font-semibold">{song.name}</p>
+            <p className="mt-1 truncate text-xs text-content/60">{song.artists}</p>
           </div>
         </div>
         {creating ? (

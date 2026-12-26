@@ -20,4 +20,9 @@ if (!AbortSignal.timeout) {
     return ctrl.signal;
   };
 }
-createRoot(document.getElementById("root")).render(<UtabiApp />);
+function mount() {
+  createRoot(document.getElementById("root")).render(<UtabiApp />);
+}
+
+if (window.demoUtaPreferencesReady) window.demoUtaPreferencesReady.then(mount);
+else mount();

@@ -106,11 +106,11 @@ export function AccountSettings({ sync, onAbout, onLogout, showToast }: Omit<Pro
       {user && <>
         <div className="mb-5 flex justify-center"><Avatar user={user} /></div>
         <button className={`${settingRow} hover:bg-surface/[.06]`} onClick={() => setEditor("username")}>
-          用户名<span className="truncate text-right text-content/60" title={user.username}>{user.username}</span>
+          用户名<span className="truncate text-right text-content/60">{user.username}</span>
           <ChevronRight size={16} className="text-content/55" />
         </button>
         <div className={settingRow}>
-          邮箱<span className="col-span-2 truncate text-right text-content/60" title={user.email}>{user.email}</span>
+          邮箱<span className="col-span-2 truncate text-right text-content/60">{user.email}</span>
         </div>
         <div className={settingRow}>
           注册时间<span className="col-span-2 text-right text-content/60">{new Date(user.createdAt).toLocaleDateString("zh-CN")}</span>

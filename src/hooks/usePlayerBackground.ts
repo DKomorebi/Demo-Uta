@@ -1,3 +1,4 @@
+import { preferenceStorage } from "../platform/preferences.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 
@@ -23,12 +24,17 @@ export function usePlayerBackground(reduceMotion: boolean) {
   useEffect(() => {
     // 按主要输入方式判断，横竖屏切换和桌面辅助触屏不改变渲染路径。
     setStaticBackground(window.matchMedia("(pointer: coarse) and (hover: none)").matches);
-    try {
-      const saved = localStorage.getItem(storageKey);
-      setBackground(saved === "focus" || saved === "soft" ? saved : "immersive");
-    } catch {
-      setBackground("immersive");
+    function refresh() {
+      try {
+        const saved = preferenceStorage().getItem(storageKey);
+        setBackground(saved === "focus" || saved === "soft" ? saved : "immersive");
+      } catch {
+        setBackground("immersive");
+      }
     }
+    refresh();
+    window.addEventListener("demo-uta:preferences-ready", refresh);
+    return () => window.removeEventListener("demo-uta:preferences-ready", refresh);
   }, []);
 
   useLayoutEffect(() => {
@@ -48,7 +54,7 @@ export function usePlayerBackground(reduceMotion: boolean) {
     setFadingOut(showImmersive && mode !== "immersive" && !reduceMotion);
     setBackground(mode);
     try {
-      localStorage.setItem(storageKey, mode);
+      preferenceStorage().setItem(storageKey, mode);
     } catch {
       // 浏览器禁止存储时仍可在当前页面切换。
     }

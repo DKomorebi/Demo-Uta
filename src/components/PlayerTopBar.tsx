@@ -35,7 +35,7 @@ export function PlayerTopBar({
       <button
         type="button"
         aria-label={hidden ? "显示播放界面" : "隐藏播放界面"}
-        title={hidden ? "显示播放界面" : "隐藏播放界面（下滑返回首页）"}
+        aria-description={hidden ? "显示播放界面" : "隐藏播放界面（下滑返回首页）"}
         className="player-top-toggle absolute inset-0 z-0 min-h-11 touch-none"
         {...centerHandlers}
       />
@@ -49,7 +49,7 @@ export function PlayerTopBar({
           data-stop-stage-click
           onClick={onBack}
           aria-label="返回首页"
-          title="返回首页（上方空白处下滑也可返回）"
+          aria-description="返回首页（上方空白处下滑也可返回）"
           className="group pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-content/60 transition duration-200 hover:-translate-x-0.5 hover:scale-110 hover:text-content hover:drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]"
         >
           <ChevronLeft className="h-6 w-6" strokeWidth={1.85} />

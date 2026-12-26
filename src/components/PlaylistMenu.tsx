@@ -36,7 +36,7 @@ export function PlaylistMenu({ label, icon, className, children }: PlaylistMenuP
     <div ref={root} className={className} onBlur={event => {
       if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setTrigger(null);
     }}>
-      <button className="library-icon" aria-label={label} title={label} aria-expanded={!!trigger}
+      <button className="library-icon" aria-label={label} aria-expanded={!!trigger}
         onClick={event => setTrigger(trigger ? null : event.currentTarget)}>
         {icon}
       </button>

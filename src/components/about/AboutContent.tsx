@@ -57,6 +57,8 @@ export const titles = {
 export type Page = keyof typeof titles;
 
 export interface BuildInfo {
+  windowsVersion?: string;
+  windowsHistory?: { version: string; changes: string[] }[];
   contributors?: { total: number; avatars: { login: string; avatar: string }[] };
   version: string;
   commit?: string;
@@ -70,6 +72,12 @@ export function AboutContent({ page, info, backgroundSelector }: {
 }) {
   switch (page) {
     case "changes":
+      if (info?.windowsHistory) return <div className="about-history">
+        {info.windowsHistory.map(entry => <section key={entry.version}>
+          <h3>Windows v{entry.version}</h3>
+          <ul>{entry.changes.map(text => <li key={text}>{text}</li>)}</ul>
+        </section>)}
+      </div>;
       return <div className="about-history">
         {Object.values(unreleased).some(items => items.length) && <section>
           <h3>当前构建</h3>

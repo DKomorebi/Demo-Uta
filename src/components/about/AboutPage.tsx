@@ -7,6 +7,7 @@ import packageInfo from "../../../package.json";
 import { differentBuild, shortCommit, webBuild } from "@/hooks/useWebUpdate";
 import { AboutContent, titles, type Page, type BuildInfo } from "./AboutContent";
 import { AboutRecord } from "./AboutRecord";
+import { DesktopUpdateRow } from "../DesktopUpdate";
 
 const repository = "https://github.com/DKomorebi/Demo-Uta";
 const contributorsUrl = repository + "/graphs/contributors";
@@ -52,11 +53,13 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
   }, [copyStatus]);
 
   const commit = webBuild ? webBuild.commit : info?.version === version ? info.commit : undefined;
-  const buildDetails = [webBuild?.channel, commit && shortCommit(commit),
+  const windowsVersion = info?.windowsVersion;
+  const buildDetails = [windowsVersion && `Web v${version}`, webBuild?.channel, commit && shortCommit(commit),
     webBuild && new Date(webBuild.buildTime).toLocaleString("zh-CN", { hour12: false })].filter(Boolean).join(" · ");
 
   async function copyVersion() {
-    const value = [`Demo-Uta Web v${version}`, buildDetails].filter(Boolean).join(" · ");
+    const product = windowsVersion ? `Demo-Uta Windows v${windowsVersion}` : `Demo-Uta Web v${version}`;
+    const value = [product, buildDetails].filter(Boolean).join(" · ");
     try {
       await navigator.clipboard.writeText(value);
       setCopyStatus("已复制版本信息");
@@ -74,9 +77,10 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
           {group.map(([key, Icon]) => <button key={key} data-page={key} onClick={() => setPage(key)}>
             <Icon size={17} />
             <span className="mr-auto">{titles[key]}</span>
-            {key === "changes" && <span className="text-xs tabular-nums text-content/60">v{version}</span>}
+            {key === "changes" && <span className="text-xs tabular-nums text-content/60">v{windowsVersion ?? version}</span>}
             <ChevronRight className="text-content/55" size={16} />
           </button>)}
+          {group === groups[0] && <DesktopUpdateRow />}
           {group === groups[1] && (
             <div className="about-contributors">
               <UsersRound size={17} />
@@ -85,7 +89,7 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
                 {avatars.map(({ login, avatar }) => (
                   <a key={login} href={`https://github.com/${encodeURIComponent(login)}`}
-                    target="_blank" rel="noopener noreferrer" title={login}
+                    target="_blank" rel="noopener noreferrer"
                     aria-label={`访问 ${login} 的 GitHub 主页`} className="about-contributor">
                     <img src={avatar} width={20} height={20} alt="" />
                   </a>
@@ -104,11 +108,11 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
         {page === "changes" && (
           <div className="mb-5 flex items-center gap-3 rounded-2xl bg-surface/5 px-4 py-3">
             <div className="min-w-0 flex-1 select-text">
-              <p className="font-medium text-content">当前版本 v{version}</p>
+              <p className="font-medium text-content">{windowsVersion ? `Windows v${windowsVersion}` : `当前版本 v${version}`}</p>
               {buildDetails && <p className="mt-1 break-words text-xs leading-5 text-content/60">{buildDetails}</p>}
             </div>
             <button className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--accent-lit)] hover:bg-surface/5"
-              onClick={copyVersion} title={copyStatus || "复制版本信息"} aria-label="复制版本信息">
+              onClick={copyVersion} aria-label="复制版本信息">
               {copyStatus === "已复制版本信息" ? <Check size={16} /> : <Copy size={16} />}
               <span role="status" className="sr-only">{copyStatus}</span>
             </button>
