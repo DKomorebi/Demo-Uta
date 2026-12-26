@@ -2,13 +2,13 @@
 
 两个应用在设备内启动仅监听回环地址的音乐服务。应用界面和 API 分别由原项目的 React 组件和路由打包生成。两端通过 HTTPS 连接 uta.anistart.cn，使用网站的账号、收藏、歌单、播放历史和新绑定的音乐平台账号。客户端分别保存自己的登录会话。搜索、播放、歌词和曲库同步需要联网，手机无需连接电脑。
 
-- Windows x64 解压整个 `dist/Demo-Uta-Windows-x64.zip`，运行 `Demo-Uta.exe`。需要系统安装 Edge WebView2 运行时，数据保存在 `%LOCALAPPDATA%\Demo-Uta`。直接删除解压目录不会清除曲库。
+- Windows x64 运行 `*-Setup.exe` 安装到当前用户，或将 `*-Portable.zip` 完整解压后运行 `Demo-Uta.exe`。两种方式都需要系统安装 Edge WebView2 运行时，共用 `%LOCALAPPDATA%\Demo-Uta`。便携版免安装，数据仍保存在本机。
 - 安卓安装 `dist/Demo-Uta-Android.apk`，支持 Android 9 以上的 ARM64 和 x86_64 设备，建议更新系统 WebView。内置 Node.js Mobile 运行库按 4 KB 分页构建，16 KB 分页设备可能需要兼容模式。卸载应用会移除本机数据。暂未提供 Android 后台前台服务，系统可能在后台暂停播放。
 - 线上网页使用 [uta.anistart.cn](https://uta.anistart.cn)，不提供客户端安装包下载。
 
 ### 升级与合并旧曲库
 
-1. 电脑上先关闭旧应用，将新版 ZIP 解压到新目录后运行。安卓直接覆盖安装新版 APK，不要卸载旧版或清除应用数据。
+1. Windows 先从托盘选择“退出 Demo-Uta”，再运行新版安装器覆盖升级，或将新版 ZIP 解压到新目录后运行。安装器沿用上次安装路径，拒绝用低版本覆盖高版本。卸载安装版或删除便携版目录都会保留用户数据。安卓直接覆盖安装新版 APK，不要卸载旧版或清除应用数据。
 2. 已有网页版账号可直接登录。仅有旧版客户端账号时，用原邮箱注册一次云端账号。随后在三端分别登录同一账号。
 3. 在每台保存了旧数据的设备上打开曲库，选择“合并旧版曲库”。旧密码只在本机验证，邮箱需与当前账号一致。原数据仍保存在本机，旧版音乐平台登录凭据不会上传。如有需要，请在新版重新绑定。
 4. 合并按歌曲编号去重收藏，保留较新的播放时间。不同设备的同名歌单分别保留，同一设备重复合并时跳过已导入的歌单。单次导入最多 1 MB、3000 首收藏、200 个歌单、每单 3000 首、最近 50 条历史。
@@ -17,6 +17,37 @@
 
 ### 从源代码构建
 
+#### Windows x64 安装包与便携版
+
+使用 PowerShell 7、Node.js 24.24.0 x64（与随包许可对应）及系统 .NET Framework 4.8 编译器。安装项目依赖后在仓库根目录运行：
+
+```powershell
+./native/windows/build.ps1
+./native/windows/verify-packages.ps1
+```
+
+脚本自动调用 `native/prepare.ps1 -WindowsOnly`，在 `build/windows/tooling` 缓存并校验 Windows 工具。完整构建还会以便携模式准备 Inno Setup 6.7.4 和中文语言文件。每次在新临时目录运行共享打包脚本，无需 Android SDK、Python、JDK 或预先生成的 `build/runtime`。解压后运行 `Demo-Uta.exe --smoke` 可用临时配置检查播放器、搜索框和桌面偏好接口。
+
+完整产物在 `dist/windows/<版本>/`，包含安装版、便携版和 `SHA256SUMS.txt`。两种包都未进行代码签名。安装版默认路径为 `%LOCALAPPDATA%\Programs\Demo-Uta`，不需要管理员权限。日常只需 ZIP 时运行 `./native/windows/build.ps1 -PortableOnly`，输出在版本目录的 `portable/` 下，不改完整发布清单。
+
+#### Windows 版本与发布
+
+独立修改 [windows/version.json](windows/version.json) 中的版本，运行 `./native/windows/version.ps1` 查看标签及文件版本。支持 `X.Y.Z-beta.N` 和 `X.Y.Z`。前三段范围为 0–65534，Beta 序号为 1–65533，正式版文件版本第四段固定为 65534。升级时递增版本，保持安装器 AppId 不变。不要为桌面版本修改根项目的 Web 版本。
+
+[Windows Desktop 工作流](../.github/workflows/windows.yml) 在相关 PR 和手动触发时只构建并保存产物。发布须在合入 main 后推送匹配的独立标签，例如 `windows-v0.1.0-beta.1`。只有该标签推送能触发发布，工作流检查提交来源、版本、文件及 SHA-256，使用同一套构建产物创建 GitHub Release。Beta 标记为预发布，Windows 发布不占用仓库 Latest，也不触发 Web 部署。
+
+再次启动会唤醒现有窗口。Windows 将背景模式、搜索历史和按账号区分的歌单排序与置顶写入 `%LOCALAPPDATA%\Demo-Uta\settings.json`。旧版分散在各随机端口下的浏览器偏好不会自动导入。账号会话、旧曲库和本地密钥仍使用原位置。
+
+拖动标题栏空白处移动窗口，双击切换最大化与还原，也可使用 Windows 贴靠快捷键。正常退出时，客户端将显示器、相对工作区的位置、窗口尺寸、DPI 和最大化状态写入同目录的 `window.json`。重启时按目标显示器缩放并限制在可用区域内。原显示器断开后会在主屏居中。关闭应用后移走该文件即可重置窗口布局。
+
+#### 托盘与媒体按键
+
+默认点击关闭按钮或按 Alt+F4 会隐藏到系统托盘，播放、倍速及练唱循环继续运行。单击托盘图标或再次启动应用即可恢复。右键菜单可切换歌曲、播放、暂停或选择“退出 Demo-Uta”彻底退出。希望关闭窗口时直接退出，可在音乐库 → 设置中关闭“关闭窗口时最小化到托盘”。该选项保存在本机 `settings.json`，无需登录。
+
+播放时 Windows 系统媒体控件显示曲名、歌手、专辑和进度，支持播放、暂停、上一曲、下一曲和定位。媒体按键由 Windows 路由给当前媒体会话，其他播放器正在使用时可能需要先切换会话。所有命令都由主窗口已有的播放器执行。编译时使用 Windows 10/11 自带的 WinRT 元数据，不需要另装 Windows SDK。
+
+#### Android WebView 版与共享同步检查
+
 Windows x64 下准备 Node 24、PowerShell 7、Python 3 和 JDK 17 或更高版本，让 java、javac、jar、keytool 位于同一个 JDK 的 PATH 内。安装项目依赖后运行以下命令。构建会在 `build/tooling` 下载并校验工具，不修改全局 SDK。客户端打包使用 esbuild、Tailwind、Prisma JS 客户端与 SQL.js，保持原有 Next.js 开发流程。
 
 ```powershell
@@ -24,12 +55,11 @@ Windows x64 下准备 Node 24、PowerShell 7、Python 3 和 JDK 17 或更高版�
 node native/bundle.mjs
 node native/bundle.mjs --web
 node native/smoke.mjs
-./native/windows/build.ps1
 ./native/android/bridge.ps1
 ./native/android/build.ps1
 ```
 
-Android 首次构建会在 `native/android/.signing` 生成签名密钥和随机密码。请单独安全备份并限制访问，切勿提交、上传或打入安装包。后续覆盖安装需要原密钥，并应提高清单中的版本号。Windows ZIP 是便携版，没有代码签名。
+Android 首次构建会在 `native/android/.signing` 生成签名密钥和随机密码。请单独安全备份并限制访问，切勿提交、上传或打入安装包。后续覆盖安装需要原密钥，并应提高清单中的版本号。
 
 同步测试使用临时数据库，在本机 34187 端口模拟网站，不访问生产账号。可在 smoke.mjs 后传入 Node 18.20.4 可执行文件的路径来模拟安卓运行时。
 

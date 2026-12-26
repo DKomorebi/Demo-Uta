@@ -1,0 +1,93 @@
+name: Windows Desktop
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'native/windows/**'
+      - 'native/runtime/**'
+      - 'native/*.mjs'
+      - 'native/prepare.ps1'
+      - 'native/client.jsx'
+      - 'native/index.html'
+      - 'src/**'
+      - 'public/**'
+      - 'assets/**'
+      - 'prisma/schema.prisma'
+      - 'package*.json'
+      - 'tsconfig.json'
+      - 'tailwind.config.ts'
+      - '.github/workflows/windows.yml'
+  push:
+    tags: ['windows-v[0-9]*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.desktop.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 核验 Windows 版本和发布来源
+        id: desktop
+        shell: pwsh
+        run: |
+          $version = ./native/windows/version.ps1
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $version = ./native/windows/version.ps1 -Tag $env:GITHUB_REF_NAME
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE) { throw 'Windows 发布提交尚未合入 main' }
+          }
+          "version=$($version.Version)" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - name: 构建 Windows x64 安装包和便携版
+        shell: pwsh
+        run: ./native/windows/build.ps1
+      - name: 校验发布文件
+        shell: pwsh
+        run: ./native/windows/verify-packages.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            dist/windows/${{ steps.desktop.outputs.version }}/*-Setup.exe
+            dist/windows/${{ steps.desktop.outputs.version }}/*-Portable.zip
+            dist/windows/${{ steps.desktop.outputs.version }}/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/windows-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: 仅发布已验证的 Windows 文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          flags=(--latest=false)
+          if [[ "$VERSION" == *-beta.* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "Demo-Uta Windows v$VERSION" --notes "Windows x64 · 需要 Microsoft Edge WebView2。升级前请从托盘退出，卸载保留用户数据。安装包未签名。" \
+            "${flags[@]}" "Demo-Uta-Windows-x64-$VERSION-Setup.exe" \
+            "Demo-Uta-Windows-x64-$VERSION-Portable.zip" SHA256SUMS.txt

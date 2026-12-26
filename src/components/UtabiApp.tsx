@@ -46,6 +46,7 @@ import { SongSearch } from "./SongSearch";
 import { LyricsView } from "./LyricsView";
 import { useHeroWallpaper } from "@/hooks/useHeroWallpaper";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
+import { useDesktopPlayback } from "@/platform/useDesktopPlayback";
 import { useLibrary } from "@/hooks/useLibrary";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useLyricTimeline } from "@/hooks/useLyricTimeline";
@@ -616,6 +617,7 @@ export function UtabiApp() {
     [loadTrackAndPlay, seekToSec, startPlayback]
   );
 
+  useDesktopPlayback(player, stepPlaylist, seekToSec);
   const dockQueue = playlist.length ? playlist : displayHeroSongs;
   function initialDockIndex(delta = 0) {
     if (playModeRef.current === "shuffle") return Math.floor(Math.random() * dockQueue.length);

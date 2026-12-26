@@ -1,3 +1,4 @@
+import { preferenceStorage } from "../platform/preferences.ts";
 import type { PlaylistRecord } from "@/types/music";
 
 export const playlistOrders = {
@@ -14,7 +15,7 @@ export interface PlaylistPreferences {
 
 export function readPlaylistPreferences(key: string): PlaylistPreferences {
   try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    const saved = JSON.parse(preferenceStorage().getItem(key) ?? "null");
     if (saved && Object.hasOwn(playlistOrders, saved.order) && Array.isArray(saved.pinned)) {
       return { order: saved.order, pinned: saved.pinned.filter(Number.isSafeInteger) };
     }

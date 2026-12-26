@@ -1,0 +1,10 @@
+/* 仅追加到 Windows 包，衔接原生标题栏与动态背景，不遮盖交互层。 */
+#root > [data-player-background]::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: min(88px, 12vh);
+  z-index: 1;
+  background: linear-gradient(to bottom, var(--page-bg), transparent);
+  pointer-events: none;
+}

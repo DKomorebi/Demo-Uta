@@ -1,3 +1,4 @@
+import { preferenceStorage } from "../platform/preferences.ts";
 import { useEffect, useMemo, useState } from "react";
 import { User, ArrowDownUp, Check, Ellipsis, Pin, PinOff, Play, Shuffle, Trash2, ChevronRight, Clock3, Heart, Plus, Settings2, X } from "lucide-react";
 import type { useLibrary } from "@/hooks/useLibrary";
@@ -118,7 +119,7 @@ export function LibraryOverview({
   function save(next: PlaylistPreferences) {
     setPreferences(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      preferenceStorage().setItem(storageKey, JSON.stringify(next));
     } catch {
       showToast("浏览器无法保存偏好，本次打开期间有效");
     }

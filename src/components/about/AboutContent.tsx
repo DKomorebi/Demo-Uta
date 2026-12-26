@@ -57,6 +57,7 @@ export const titles = {
 export type Page = keyof typeof titles;
 
 export interface BuildInfo {
+  windowsVersion?: string;
   contributors?: { total: number; avatars: { login: string; avatar: string }[] };
   version: string;
   commit?: string;

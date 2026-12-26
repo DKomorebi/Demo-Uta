@@ -95,6 +95,25 @@ function AccountEditModal({ user, sync, mode, close, showToast }: Props & {
 
 const settingRow = "grid w-full grid-cols-[auto_minmax(0,1fr)_1rem] items-center gap-2 rounded-xl px-2 py-4 text-left sm:px-4";
 
+function CloseToTraySetting() {
+  const store = typeof window === "undefined" ? undefined : window.demoUtaPreferences;
+  const [enabled, setEnabled] = useState(() => store?.getItem("desktop:close-to-tray") !== "false");
+  if (!store) return null;
+  return (
+    <button type="button" role="switch" aria-checked={enabled}
+      className="mb-2 flex w-full items-center justify-between gap-3 rounded-xl px-2 py-4 hover:bg-surface/[.06] sm:px-4"
+      onClick={() => {
+        store.setItem("desktop:close-to-tray", String(!enabled));
+        setEnabled(!enabled);
+      }}>
+      关闭窗口时最小化到托盘
+      <span className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${enabled ? "bg-action" : "bg-surface/20"}`}>
+        <span className={`h-4 w-4 rounded-full transition-transform ${enabled ? "translate-x-4 bg-canvas" : "bg-content"}`} />
+      </span>
+    </button>
+  );
+}
+
 export function AccountSettings({ sync, onAbout, onLogout, showToast }: Omit<Props, "user"> & {
   onAbout: () => void;
   onLogout: () => void;
@@ -119,6 +138,7 @@ export function AccountSettings({ sync, onAbout, onLogout, showToast }: Omit<Pro
           修改密码<ChevronRight className="col-start-3 text-content/55" size={16} />
         </button>
       </>}
+      <CloseToTraySetting />
       <button data-page="about" className="library-link mb-4 bg-surface/5" onClick={onAbout}>
         <Info size={18} />关于 Demo-Uta<ChevronRight className="ml-auto" size={16} />
       </button>

@@ -1,18 +1,96 @@
-$ErrorActionPreference='Stop'
-Set-Location (Join-Path $PSScriptRoot '../..')
-$web='build/tooling/webview2'
-$out='build/windows/Demo-Uta'
-New-Item -Path $out,'dist' -ItemType Directory -Force | Out-Null
-node native/icon.mjs
-if($LASTEXITCODE){ throw 'Icon build failed' }
-Copy-Item -LiteralPath build/runtime -Destination $out -Recurse -Force
-Copy-Item -LiteralPath "$web/../node-license.txt" -Destination $out
-Copy-Item -LiteralPath (Get-Command node.exe).Source -Destination "$out\node.exe"
-Copy-Item -LiteralPath "$web/runtimes/win-x64/native/WebView2Loader.dll","$web/lib/net462/Microsoft.Web.WebView2.Core.dll","$web/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$web/LICENSE.txt","$web/NOTICE.txt" -Destination $out
-$csc="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-$out = (Resolve-Path -LiteralPath $out).Path
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:build\icon.ico /win32manifest:native\windows\app.manifest /out:"$out\Demo-Uta.exe" /reference:"$out\Microsoft.Web.WebView2.Core.dll" /reference:"$out\Microsoft.Web.WebView2.WinForms.dll" native\windows\DemoUta.cs
-if($LASTEXITCODE){throw 'Windows compile failed'}
-tar.exe -a -cf dist/Demo-Uta-Windows-x64.zip -C build/windows Demo-Uta
-if($LASTEXITCODE){throw 'Archive failed'}
-Get-Item dist/Demo-Uta-Windows-x64.zip | Format-Table Name,Length
+param([switch]$PortableOnly)
+$ErrorActionPreference = 'Stop'
+$desktop = & "$PSScriptRoot/version.ps1"
+$root = (Resolve-Path "$PSScriptRoot/../..").Path
+$node = (Get-Command node.exe).Source
+$version = & $node -p 'process.version + "/" + process.arch'
+if ($version -ne 'v24.24.0/x64') {
+    throw "Windows 打包需要 Node.js v24.24.0 x64，与随包许可一致。当前为 $version"
+}
+
+$stage = $null
+Push-Location $root
+try {
+    & "$root/native/prepare.ps1" -WindowsOnly
+    $tools = "$root/build/windows/tooling"
+    if (!$PortableOnly) { $iscc = & "$PSScriptRoot/prepare-installer.ps1" }
+    $web = "$tools/webview2"
+    $stage = (New-Item -ItemType Directory -Path "build/windows/stage-$([guid]::NewGuid().ToString('N'))").FullName
+    $out = Join-Path $stage 'Demo-Uta'
+    New-Item -ItemType Directory -Path $out, "$stage/native", "$stage/build/tooling", "$stage/prisma", "$stage/public", "$stage/assets" | Out-Null
+
+    # 在独立工作目录运行共享脚本，Prisma、图标和 runtime 都不会写入其他目标。
+    Copy-Item src, package.json, tsconfig.json, tailwind.config.ts -Destination $stage -Recurse
+    Copy-Item native/runtime, native/*.mjs, native/client.jsx, native/index.html -Destination "$stage/native" -Recurse
+    Copy-Item prisma/schema.prisma "$stage/prisma"
+    Copy-Item public/brand, public/vocal-reduction.js -Destination "$stage/public" -Recurse
+    Copy-Item assets/mail-vinyl.gif "$stage/assets"
+    Copy-Item "$tools/esbuild", "$tools/sqljs" -Destination "$stage/build/tooling" -Recurse
+    $modules = New-Item -ItemType Junction -Path "$stage/node_modules" -Target "$root/node_modules"
+    Push-Location $stage
+    try {
+        & $node native/bundle.mjs
+        if ($LASTEXITCODE) { throw 'Windows runtime 打包失败' }
+    } finally {
+        Pop-Location
+        $modules.Delete()
+    }
+    Move-Item -LiteralPath "$stage/build/runtime" -Destination "$out/runtime"
+    $about = Get-Content "$out/runtime/about.json" -Raw | ConvertFrom-Json -AsHashtable
+    $about.windowsVersion = $desktop.Version
+    $about | ConvertTo-Json -Depth 20 -Compress | Set-Content "$out/runtime/about.json" -Encoding utf8
+    @"
+using System.Reflection;
+[assembly: AssemblyTitle("Demo-Uta")]
+[assembly: AssemblyProduct("Demo-Uta for Windows")]
+[assembly: AssemblyVersion("$($desktop.FileVersion)")]
+[assembly: AssemblyFileVersion("$($desktop.FileVersion)")]
+[assembly: AssemblyInformationalVersion("$($desktop.Version)")]
+"@ | Set-Content "$stage/Version.cs" -Encoding utf8
+    Get-Content "$PSScriptRoot/titlebar.css" -Raw | Add-Content "$out/runtime/app.css" -Encoding utf8
+    Copy-Item $node, "$tools/node-license.txt", "$web/runtimes/win-x64/native/WebView2Loader.dll",
+        "$web/lib/net462/Microsoft.Web.WebView2.Core.dll", "$web/lib/net462/Microsoft.Web.WebView2.WinForms.dll",
+        "$web/LICENSE.txt", "$web/NOTICE.txt" -Destination $out
+
+    $compiler = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    $sources = (Get-ChildItem "$PSScriptRoot/*.cs" -File).FullName + @((Join-Path $stage 'Version.cs'))
+    $framework = Split-Path $compiler
+    $metadata = "$env:WINDIR/System32/WinMetadata"
+    $mediaRefs = @(
+        "/reference:$framework/System.Runtime.InteropServices.WindowsRuntime.dll",
+        "/reference:$framework/System.Runtime.dll", "/reference:$framework/System.Runtime.WindowsRuntime.dll",
+        "/reference:$metadata/Windows.Foundation.winmd", "/reference:$metadata/Windows.Media.winmd",
+        "/reference:$metadata/Windows.Storage.winmd"
+    )
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/resource:$PSScriptRoot/preferences.js,preferences.js" `
+        /win32icon:"$stage/build/icon.ico" /win32manifest:"$PSScriptRoot/app.manifest" `
+        /out:"$out/Demo-Uta.exe" /reference:System.Web.Extensions.dll `
+        /reference:"$out/Microsoft.Web.WebView2.Core.dll" /reference:"$out/Microsoft.Web.WebView2.WinForms.dll" $mediaRefs $sources
+    if ($LASTEXITCODE) { throw 'Windows 编译失败' }
+
+    $packages = New-Item -ItemType Directory -Path "$stage/packages"
+    $archive = "$($desktop.Name)-Portable.zip"
+    tar.exe -a -cf "$packages/$archive" -C $stage Demo-Uta
+    if ($LASTEXITCODE) { throw 'Windows 压缩失败' }
+    if (!$PortableOnly) {
+        & $iscc /Q "/DDesktopVersion=$($desktop.Version)" "/DFileVersion=$($desktop.FileVersion)" `
+            "/DSourceRoot=$out" "/DOutputRoot=$packages" "/DPackageName=$($desktop.Name)" `
+            "/DChineseLanguage=$tools/ChineseSimplified.isl" "$PSScriptRoot/installer.iss"
+        if ($LASTEXITCODE) { throw 'Windows 安装器构建失败' }
+    }
+    $dest = "dist/windows/$($desktop.Version)"
+    if ($PortableOnly) { $dest += '/portable' }
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Get-ChildItem $packages -File | Sort-Object Name | ForEach-Object {
+        "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"
+    } | Set-Content "$packages/SHA256SUMS.txt" -Encoding ascii
+    Get-ChildItem $packages -File | Move-Item -Destination $dest -Force
+    Get-ChildItem $dest -File | Format-Table Name, Length
+} finally {
+    Pop-Location
+    # 仅清除此轮新建的临时目录，不跟随项目依赖的目录联接。
+    if ($stage -and (Split-Path $stage) -eq (Join-Path $root 'build/windows') -and
+        !(Test-Path "$stage/node_modules") -and (Split-Path $stage -Leaf) -match '^stage-[a-f0-9]{32}$') {
+        Remove-Item -LiteralPath $stage -Recurse -Force
+    }
+}

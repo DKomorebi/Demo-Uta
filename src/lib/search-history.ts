@@ -1,3 +1,4 @@
+import { preferenceStorage } from "../platform/preferences.ts";
 export const SEARCH_HISTORY_KEY = "demo-uta:search-history";
 export const MAX_SEARCH_HISTORY = 10;
 
@@ -14,7 +15,7 @@ export function removeSearchHistory(history: string[], keyword: string): string[
 export function loadSearchHistory(): string[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(SEARCH_HISTORY_KEY);
+    const raw = preferenceStorage().getItem(SEARCH_HISTORY_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -30,7 +31,7 @@ export function loadSearchHistory(): string[] {
 export function saveSearchHistory(history: string[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(history.slice(0, MAX_SEARCH_HISTORY)));
+    preferenceStorage().setItem(SEARCH_HISTORY_KEY, JSON.stringify(history.slice(0, MAX_SEARCH_HISTORY)));
   } catch {
     // 浏览器禁止访问本地存储时，搜索仍可继续。
   }
