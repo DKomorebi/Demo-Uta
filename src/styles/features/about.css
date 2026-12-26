@@ -17,12 +17,11 @@
 .about-contributor img {
   border-radius: inherit;
   box-shadow: 0 0 0 1.5px var(--library-bg);
-  opacity: .65;
-  filter: saturate(.65);
-  transition: opacity 180ms ease, filter 180ms ease;
+  opacity: .9;
+  transition: opacity 180ms ease;
 }
 .about-contributor:is(:hover, :focus-visible) { z-index: 1; }
-.about-contributor:is(:hover, :focus-visible) img { opacity: 1; filter: none; }
+.about-contributor:is(:hover, :focus-visible) img { opacity: 1; }
 @media (pointer: coarse) {
   .about-contributor { width: 32px; min-height: var(--touch-height); }
 }
@@ -51,6 +50,9 @@
 }
 
 .about-group > a { justify-content: center; gap: 8px; }
+@media (max-width: 360px) {
+  .about-body .about-group > a { padding-inline: 6px; gap: 6px; white-space: nowrap; }
+}
 .about-group svg { flex-shrink: 0; }
 .about-group svg:first-child, .about-group a svg { stroke-width: 1.75; }
 .about-group svg:first-child { color: var(--accent-lit); }
@@ -138,7 +140,6 @@
 .about-record {
   touch-action: manipulation;
   user-select: none;
-  color: var(--accent-lit);
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   /* 悬停角度留在外层，避免 GSAP 重置唱片变换时一并清除。 */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  ArrowUpRight, BookOpen, ChevronRight, CircleHelp, Copy, FileText, Github,
+  ArrowUpRight, BookOpen, Check, ChevronRight, CircleHelp, Copy, FileText, Github,
   History, Keyboard, MessageSquare, Music2, ShieldCheck, UsersRound,
 } from "lucide-react";
 import packageInfo from "../../../package.json";
@@ -51,35 +51,31 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
     return () => clearTimeout(timer);
   }, [copyStatus]);
 
+  const commit = webBuild ? webBuild.commit : info?.version === version ? info.commit : undefined;
+  const buildDetails = [webBuild?.channel, commit && shortCommit(commit),
+    webBuild && new Date(webBuild.buildTime).toLocaleString("zh-CN", { hour12: false })].filter(Boolean).join(" · ");
+
   async function copyVersion() {
-    const commit = webBuild ? webBuild.commit : info?.version === version ? info.commit : undefined;
-    const value = `Demo-Uta Web v${version}${commit ? " · " + shortCommit(commit) : ""}`;
+    const value = [`Demo-Uta Web v${version}`, buildDetails].filter(Boolean).join(" · ");
     try {
       await navigator.clipboard.writeText(value);
       setCopyStatus("已复制版本信息");
     } catch {
-      setCopyStatus(value);
+      setCopyStatus("请选中版本信息手动复制");
     }
   }
 
   return (
     <div className="about-body px-5 pb-8 sm:px-8">
       {page === "home" ? <>
-        <div className="mb-3 flex flex-col items-center text-center">
-          <AboutRecord />
-          <button className="mt-1 flex min-h-8 select-text items-center gap-1.5 rounded-pill px-3 text-xs text-[var(--accent-lit)] hover:bg-surface/5"
-            onClick={copyVersion} title="复制版本信息" aria-label={`复制版本信息 v${version}`}>
-            <span aria-live="polite">{copyStatus || `v${version}`}</span>
-            {!copyStatus && <Copy size={12} />}
-          </button>
-          {webBuild && <p className="mt-1 text-xs text-content/60">
-            {[webBuild.channel, shortCommit(webBuild.commit), new Date(webBuild.buildTime).toLocaleString()].filter(Boolean).join(" · ")}
-          </p>}
-          {info && differentBuild(info) && <p className="mt-2 text-xs">网页已更新，刷新后使用新版本。</p>}
-        </div>
+        <AboutRecord />
+        {info && differentBuild(info) && <p className="mb-3 text-xs">网页已更新，刷新后使用新版本。</p>}
         {groups.map(group => <div className="about-group" key={group[0][0]}>
           {group.map(([key, Icon]) => <button key={key} data-page={key} onClick={() => setPage(key)}>
-            <Icon size={17} />{titles[key]}<ChevronRight className="ml-auto text-content/55" size={16} />
+            <Icon size={17} />
+            <span className="mr-auto">{titles[key]}</span>
+            {key === "changes" && <span className="text-xs tabular-nums text-content/60">v{version}</span>}
+            <ChevronRight className="text-content/55" size={16} />
           </button>)}
           {group === groups[1] && (
             <div className="about-contributors">
@@ -105,6 +101,19 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
           <a href={repository} target="_blank" rel="noopener noreferrer"><Github size={17} />GitHub<ArrowUpRight size={14} /></a>
         </div>
       </> : <div className="about-article">
+        {page === "changes" && (
+          <div className="mb-5 flex items-center gap-3 rounded-2xl bg-surface/5 px-4 py-3">
+            <div className="min-w-0 flex-1 select-text">
+              <p className="font-medium text-content">当前版本 v{version}</p>
+              {buildDetails && <p className="mt-1 break-words text-xs leading-5 text-content/60">{buildDetails}</p>}
+            </div>
+            <button className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--accent-lit)] hover:bg-surface/5"
+              onClick={copyVersion} title={copyStatus || "复制版本信息"} aria-label="复制版本信息">
+              {copyStatus === "已复制版本信息" ? <Check size={16} /> : <Copy size={16} />}
+              <span role="status" className="sr-only">{copyStatus}</span>
+            </button>
+          </div>
+        )}
         {page === "licenses" && info && (differentBuild(info) || info.version !== version) && <p className="mb-3 text-xs">以下许可来自 v{info.version} 的构建记录。</p>}
         {page === "licenses" && !info && (failed
           ? <button onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>许可列表加载失败，点此重试</button>

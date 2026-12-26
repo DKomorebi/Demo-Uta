@@ -44,7 +44,7 @@ function Changes({ changes }: { changes: typeof unreleased }) {
 }
 
 export const titles = {
-  home: "关于 Demo-Uta",
+  home: "关于",
   changes: "更新记录",
   help: "使用帮助",
   keys: "快捷键与手势",

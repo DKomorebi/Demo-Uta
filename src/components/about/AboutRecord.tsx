@@ -4,6 +4,7 @@ import gsap from "gsap";
 
 const trackSeconds = 8;
 const degreesPerSecond = 180;
+const coastSeconds = 1.2;
 
 export function AboutRecord() {
   const root = useRef<HTMLDivElement>(null);
@@ -20,7 +21,7 @@ export function AboutRecord() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const now = performance.now();
     taps.current = [...taps.current.filter(time => now - time < 1500), now];
-    const disc = root.current!.querySelector("img")!;
+    const disc = root.current!.querySelector<HTMLElement>(".record-disc")!;
     gsap.killTweensOf(disc);
     if (taps.current.length < 3) {
       if (reduced) return;
@@ -38,33 +39,40 @@ export function AboutRecord() {
     targetAngle.current = 0;
     const track = gsap.timeline({ defaults: { ease: "sine.inOut" } });
     trackRef.current = track;
-    // 接着前两次点击的角度匀速旋转，补足最后一圈再归位。
+    // 匀减速段的平均速度为巡航速度的一半，提前留出这段角度，保证整圈停稳。
     const angle = Number(gsap.getProperty(disc, "rotation"));
-    const endAngle = Math.ceil((angle + trackSeconds * degreesPerSecond) / 360) * 360;
-    const duration = reduced ? trackSeconds : (endAngle - angle) / degreesPerSecond;
-    track.to(".record-caption", { opacity: 0, duration: .22 }, .25)
-      .to(".record-message", { opacity: 1, duration: .36 }, .47)
-      .to(".record-message", { opacity: 0, duration: .32 }, duration - .64)
-      .to(".record-caption", { opacity: 1, duration: .32 }, duration - .32);
+    const coastAngle = degreesPerSecond * coastSeconds / 2;
+    const endAngle = Math.ceil((angle + trackSeconds * degreesPerSecond - coastAngle) / 360) * 360;
+    const cruise = (endAngle - coastAngle - angle) / degreesPerSecond;
+    const duration = reduced ? trackSeconds : cruise + coastSeconds;
+    track.to(".record-caption", { opacity: 0, duration: .36 }, .25)
+      .to(".record-message", { opacity: 1, duration: .36 }, .25)
+      .to(".record-message", { opacity: 0, duration: .6 }, duration - .8)
+      .to(".record-caption", { opacity: 1, duration: .6 }, duration - .8);
 
     if (reduced) {
       gsap.set(disc, { clearProps: "transform" });
       return;
     }
-    track.to(disc, { scale: 1, duration: .2 }, 0)
-      .to(disc, { rotation: endAngle, duration, ease: "none", clearProps: "transform" }, 0);
+    // 保留最终变换，下一次点击从停下的整圈角度继续顺时针转。
+    targetAngle.current = endAngle;
+    track.set(disc, { scale: 1, force3D: true }, 0)
+      .to(disc, { rotation: endAngle - coastAngle, duration: cruise, ease: "none" }, 0)
+      .to(disc, { rotation: endAngle, duration: coastSeconds, ease: "power1.out" }, cruise);
   });
 
-  return <div ref={root} className="flex flex-col items-center">
-    <button type="button" aria-label="转动黑胶" className="about-record relative rounded-full" onClick={turn}>
-      <span className="record-sleeve block">
-        <img width="76" height="76" alt="" src="/brand/logo.png" draggable={false} />
+  return <div ref={root} className="about-brand mb-3 flex min-h-[108px] items-center justify-center gap-4">
+    <button type="button" aria-label="转动黑胶" className="about-record size-[72px] shrink-0 rounded-full" onClick={turn}>
+      <span className="record-sleeve block size-full">
+        <img className="record-disc w-full" width="72" height="72" alt="" src="/brand/logo.png" draggable={false} />
       </span>
     </button>
-    <h3 className="mt-2 text-2xl font-bold tracking-tight">Demo-Uta</h3>
-    <p className="mt-1 grid text-sm" lang="ja">
-      <span className="record-caption col-start-1 row-start-1 text-content/70">でも、歌。</span>
-      <span aria-hidden="true" className="record-message col-start-1 row-start-1 text-[var(--accent-lit)] opacity-0">まだ、聴こえる。</span>
-    </p>
+    <div>
+      <h3 className="text-3xl font-bold tracking-tight">Demo-Uta</h3>
+      <p className="mt-1 grid text-sm tracking-widest" lang="ja">
+        <span className="record-caption col-start-1 row-start-1 text-content/70">でも、歌。</span>
+        <span aria-hidden="true" className="record-message col-start-1 row-start-1 text-[var(--accent-lit)] opacity-0">まだ、聴こえる。</span>
+      </p>
+    </div>
   </div>;
 }
