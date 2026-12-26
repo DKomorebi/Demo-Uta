@@ -38,17 +38,30 @@ internal static class Program
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using (var window = new MainWindow(smoke))
+            // 保持单实例锁。完整释放旧窗口和本机服务后才重新创建，短时间内只自动恢复一次。
+            var recoveryClock = new Stopwatch();
+            while (true)
             {
-                var handle = window.Handle;
-                var wait = ThreadPool.RegisterWaitForSingleObject(wake, delegate {
-                    try { window.BeginInvoke(new Action(window.RestoreWindow)); }
-                    catch (InvalidOperationException) { /* 窗口已经退出 */ }
-                }, null, Timeout.Infinite, false);
-                try { Application.Run(window); }
-                finally { wait.Unregister(null); }
+                using (var window = new MainWindow(smoke))
+                {
+                    window.RecoveryClock = recoveryClock;
+                    RunWindow(window, wake);
+                    if (!window.RestartRequested) break;
+                    recoveryClock.Restart();
+                }
             }
             return Environment.ExitCode;
         }
+    }
+
+    private static void RunWindow(MainWindow window, EventWaitHandle wake)
+    {
+        var handle = window.Handle;
+        var wait = ThreadPool.RegisterWaitForSingleObject(wake, delegate {
+            try { window.BeginInvoke(new Action(window.RestoreWindow)); }
+            catch (InvalidOperationException) { /* 窗口已经退出 */ }
+        }, null, Timeout.Infinite, false);
+        try { Application.Run(window); }
+        finally { wait.Unregister(null); }
     }
 }

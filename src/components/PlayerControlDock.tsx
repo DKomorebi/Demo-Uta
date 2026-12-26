@@ -54,7 +54,6 @@ export function BackgroundSelector({ background, onBackgroundChange }: Pick<Play
         <button
           key={mode}
           type="button"
-          title={label}
           aria-label={label}
           aria-pressed={background === mode}
           onClick={() => onBackgroundChange(mode)}
@@ -224,15 +223,15 @@ export function PlayerControlDock({
             <CoverImage key={coverTrack.id} cover={coverTrack.cover} name={coverTrack.name} alt=""
               className="size-[var(--dock-cover-size)] shrink-0 rounded-xl bg-surface/5 object-cover" />
             <div className="min-w-0 flex-1">
-              <div title={coverTrack.name} className="truncate text-base font-semibold leading-6 text-content">
+              <div className="truncate text-base font-semibold leading-6 text-content">
                 {coverTrack.name}
               </div>
               {coverTrack.album && (
-                <div title={coverTrack.album} className="truncate text-xs leading-5 text-content/55">
+                <div className="truncate text-xs leading-5 text-content/55">
                   {coverTrack.album}
                 </div>
               )}
-              <div title={coverTrack.artists} className="truncate text-[13px] leading-5 text-content/80">
+              <div className="truncate text-[13px] leading-5 text-content/80">
                 {coverTrack.artists}
               </div>
             </div>
@@ -244,7 +243,6 @@ export function PlayerControlDock({
           <button
             type="button"
             onClick={() => setSubView("controls")}
-            title="播放控制"
             aria-label="播放控制" aria-pressed={subView === "controls"}
             className={tabButtonClass}
           >
@@ -253,7 +251,6 @@ export function PlayerControlDock({
           <button
             type="button"
             onClick={() => setSubView("queue")}
-            title="当前播放列表"
             aria-label="当前播放列表" aria-pressed={subView === "queue"}
             className={tabButtonClass}
           >
@@ -263,7 +260,6 @@ export function PlayerControlDock({
             type="button"
             onClick={addToPlaylist}
             disabled={!currentTrack}
-            title="添加至歌单"
             aria-label="添加至歌单" aria-pressed={subView === "playlist"}
             className={tabButtonClass}
           >
@@ -291,7 +287,6 @@ export function PlayerControlDock({
                 type="button"
                 onClick={onCyclePlayMode}
                 aria-label={modeNames[playMode]}
-                title={modeNames[playMode]}
                 className="dock-action"
                 data-active={playMode !== "list"}
               >
@@ -310,7 +305,6 @@ export function PlayerControlDock({
                   }
                 }}
                 aria-label={isCurrentFavorite ? "取消喜爱" : "喜爱"}
-                title={isCurrentFavorite ? "已喜爱" : "喜爱"}
                 className="dock-action"
                 aria-pressed={isCurrentFavorite}
               >
@@ -327,7 +321,6 @@ export function PlayerControlDock({
                   target="_blank"
                   rel="noreferrer"
                   aria-label="下载音频"
-                  title="下载音频"
                   className="dock-action"
                 >
                   <Download size={18} strokeWidth={1.9} />
@@ -476,7 +469,6 @@ export function PlayerControlDock({
           aria-expanded={open}
           aria-controls="player-dock"
           aria-label={open ? "收起控制面板" : "打开播放控制面板"}
-          title={open ? "收起控制面板" : "播放控制与列表"}
           className="dock-toggle group pointer-events-auto ml-1 grid size-10 place-items-center rounded-full text-content/60 transition-colors duration-150 hover:text-content focus-visible:ring-2 focus-visible:ring-line/75 aria-expanded:text-[var(--accent-lit)]"
         >
           <span className="grid size-8 place-items-center rounded-full transition-colors duration-150 group-hover:bg-surface/10 group-aria-expanded:bg-surface/10">

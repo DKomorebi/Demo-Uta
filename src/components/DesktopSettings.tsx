@@ -1,49 +1,93 @@
-import { useState, type ReactNode } from "react";
-import { ChevronRight, Info } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Maximize, Minimize } from "lucide-react";
 import { preferenceStorage } from "@/platform/preferences";
 
-function CloseToTraySetting() {
-  const store = preferenceStorage();
-  const [enabled, setEnabled] = useState(() => store.getItem("desktop:close-to-tray") !== "false");
+declare global {
+  interface Window {
+    demoUtaWindow?: {
+      fullscreen: boolean;
+      startup: boolean;
+      toggleFullscreen(): void;
+      setStartup(enabled: boolean): void;
+      settingsVisible(visible: boolean): void;
+    };
+  }
+}
+
+function SwitchRow({ label, enabled, change }: {
+  label: string;
+  enabled: boolean;
+  change: (value: boolean) => void;
+}) {
   return (
     <button type="button" role="switch" aria-checked={enabled}
-      className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-4 hover:bg-surface/[.06] sm:px-4"
-      onClick={() => {
-        store.setItem("desktop:close-to-tray", String(!enabled));
-        setEnabled(!enabled);
-      }}>
-      关闭窗口时最小化到托盘
-      <span className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${enabled ? "bg-action" : "bg-surface/20"}`}>
-        <span className={`h-4 w-4 rounded-full transition-transform ${enabled ? "translate-x-4 bg-canvas" : "bg-content"}`} />
+      className="flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2 hover:bg-surface/[.06]"
+      onClick={() => change(!enabled)}>
+      {label}
+      <span className={`flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors ${enabled ? "bg-action" : "bg-surface/20"}`}>
+        <span className={`size-3 rounded-full transition-transform ${enabled ? "translate-x-3 bg-canvas" : "bg-content"}`} />
       </span>
     </button>
   );
 }
 
-function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+export function DesktopSettings({ children }: { children: ReactNode }) {
+  const store = preferenceStorage();
+  const host = window.demoUtaWindow;
+  const [tray, setTray] = useState(() => store.getItem("desktop:close-to-tray") !== "false");
+  const [startup, setStartup] = useState(!!host?.startup);
+  const [fullscreen, setFullscreen] = useState(!!host?.fullscreen);
+
+  useEffect(() => {
+    function refresh() {
+      setTray(store.getItem("desktop:close-to-tray") !== "false");
+      setStartup(!!host?.startup);
+      setFullscreen(!!host?.fullscreen);
+    }
+    window.addEventListener("demo-uta:preferences-ready", refresh);
+    window.addEventListener("demo-uta:window", refresh);
+    host?.settingsVisible(true);
+    return () => {
+      host?.settingsVisible(false);
+      window.removeEventListener("demo-uta:preferences-ready", refresh);
+      window.removeEventListener("demo-uta:window", refresh);
+    };
+  }, [host, store]);
+
+  const FullscreenIcon = fullscreen ? Minimize : Maximize;
   return (
-    <section>
-      <h3 className="mb-2 px-2 text-xs font-medium text-content/50 sm:px-4">{title}</h3>
-      {children}
-    </section>
+    <div className="desktop-settings flex flex-col p-2 text-xs">
+      <div className="mb-1 flex items-center gap-1.5">
+        <div className="flex-1">{children}</div>
+        <button type="button" aria-label={fullscreen ? "退出全屏" : "全屏"} aria-pressed={fullscreen}
+          className="grid size-8 place-items-center rounded-[10px] bg-surface/[.06] text-content/75 hover:bg-surface/10 hover:text-content"
+          onClick={() => host?.toggleFullscreen()}>
+          <FullscreenIcon size={14} />
+        </button>
+      </div>
+      <SwitchRow label="关闭时最小化到托盘" enabled={tray} change={value => {
+        store.setItem("desktop:close-to-tray", String(value));
+        setTray(value);
+      }} />
+      <SwitchRow label="开机自启动" enabled={startup} change={value => host?.setStartup(value)} />
+    </div>
   );
 }
 
-export function DesktopSettings({ children, onAbout }: { children: ReactNode; onAbout: () => void }) {
+export function FullscreenExit() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!window.demoUtaWindow) return;
+    const sync = () => setVisible(!!window.demoUtaWindow?.fullscreen);
+    sync();
+    window.addEventListener("demo-uta:window", sync);
+    return () => window.removeEventListener("demo-uta:window", sync);
+  }, []);
+  if (!visible) return null;
   return (
-    <div className="flex min-h-full flex-col gap-6 px-5 pb-5 pt-2 text-sm sm:px-8">
-      <SettingsGroup title="外观">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-2 py-4 sm:px-4">
-          背景模式
-          <div className="w-48 max-w-full">{children}</div>
-        </div>
-      </SettingsGroup>
-      <SettingsGroup title="窗口">
-        <CloseToTraySetting />
-      </SettingsGroup>
-      <button data-page="about" className="library-link mt-auto bg-surface/5" onClick={onAbout}>
-        <Info size={18} />关于 Demo-Uta<ChevronRight className="ml-auto" size={16} />
-      </button>
-    </div>
+    <button className="fullscreen-exit fixed left-1/2 top-0 z-toast grid size-11 -translate-x-1/2 place-items-center rounded-pill bg-scrim/60 text-content"
+      aria-label="退出全屏" onClick={() => window.demoUtaWindow?.toggleFullscreen()}>
+      <Minimize size={18} />
+    </button>
   );
 }

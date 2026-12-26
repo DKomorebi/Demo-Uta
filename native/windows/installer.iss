@@ -72,6 +72,8 @@ Name: "{userdesktop}\Demo-Uta"; Filename: "{app}\Demo-Uta.exe"; WorkingDir: "{ap
 Filename: "{app}\Demo-Uta.exe"; Description: "{cm:LaunchProgram,Demo-Uta}"; Flags: nowait postinstall skipifsilent
 
 [CustomMessages]
+zhCN.WebViewMissing=未检测到 Microsoft Edge WebView2 运行时。请从 Microsoft 官网安装后重试。%nhttps://developer.microsoft.com/microsoft-edge/webview2/
+en.WebViewMissing=Install the Microsoft Edge WebView2 Runtime and retry.%nhttps://developer.microsoft.com/microsoft-edge/webview2/
 zhCN.Upgrade=将更新到 Windows 版 {#DesktopVersion}，保留登录信息、曲库和设置。%n%n安装位置%n%1%n%n如需更换位置，请先卸载原版本。卸载会保留用户数据。
 en.Upgrade=Setup will install {#DesktopVersion} and keep your sign-in, library and preferences.%n%nLocation%n%1%n%nTo change locations, uninstall the existing copy first. Your data will be kept.
 zhCN.NewerInstalled=已安装更新版本的 Demo-Uta，请使用相同或更高版本的安装包。
@@ -80,6 +82,17 @@ zhCN.DataDirectory=不能将程序安装到用户数据目录。
 en.DataDirectory=The application cannot be installed in its user data directory.
 
 [Code]
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Command: String;
+  Key: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Run';
+  if (Step = usUninstall) and RegQueryStringValue(HKCU, Key, 'Demo-Uta', Command)
+    and (CompareText(Command, '"' + ExpandConstant('{app}\Demo-Uta.exe') + '"') = 0) then
+    RegDeleteValue(HKCU, Key, 'Demo-Uta');
+end;
+
 procedure InitializeWizard;
 begin
   if WizardForm.PrevAppDir <> '' then
@@ -90,6 +103,15 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = wpSelectTasks then
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+end;
+
+function HasWebView2(Root: Integer): Boolean;
+var
+  Version: String;
+begin
+  Result := RegQueryStringValue(Root,
+    'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version)
+    and (Version <> '') and (Version <> '0.0.0.0');
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -103,5 +125,7 @@ begin
     Result := CustomMessage('DataDirectory')
   else if GetPackedVersion(Target + 'Demo-Uta.exe', Installed) and
     StrToVersion('{#FileVersion}', Incoming) and (ComparePackedVersion(Installed, Incoming) > 0) then
-    Result := CustomMessage('NewerInstalled');
+    Result := CustomMessage('NewerInstalled')
+  else if not (HasWebView2(HKLM32) or HasWebView2(HKCU32) or HasWebView2(HKCU64)) then
+    Result := CustomMessage('WebViewMissing');
 end;

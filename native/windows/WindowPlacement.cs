@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using Microsoft.Win32;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
@@ -29,16 +30,37 @@ internal sealed class WindowPlacement
         return GetDpiForMonitor(monitor, 0, out x, out y) == 0 ? (int)x : 96;
     }
 
+    // WebView2 的 CSS 像素还会跟随 Windows 辅助功能中的文字缩放。
+    public static int TextScale()
+    {
+        try
+        {
+            object scale = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Accessibility", "TextScaleFactor", 100);
+            if (scale is int) return Math.Max(100, Math.Min(225, (int)scale));
+        }
+        catch (System.Security.SecurityException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (IOException) { }
+        return 100;
+    }
+
     public static Size Minimum(int dpi, Rectangle area)
     {
-        return new Size(Math.Min(400 * dpi / 96, area.Width), Math.Min(460 * dpi / 96, area.Height));
+        // 预留非客户区边框，避免 WebView 进入 768px 以下的手机布局。
+        double scale = dpi * TextScale() / 9600.0;
+        int width = Math.Min((int)Math.Ceiling(800 * scale), area.Width);
+        int height = Math.Min((int)Math.Ceiling(560 * scale), area.Height);
+        return new Size(width, Math.Min(height, MaxHeight(width)));
     }
+
+    // 普通窗口最窄为 4:3，最大化、贴靠和全屏由系统分配可用空间。
+    public static int MaxHeight(int width) { return width * 3 / 4; }
 
     public static Rectangle Fit(Rectangle bounds, Rectangle area, int dpi)
     {
         Size min = Minimum(dpi, area);
         int width = Math.Max(min.Width, Math.Min(area.Width, bounds.Width));
-        int height = Math.Max(min.Height, Math.Min(area.Height, bounds.Height));
+        int height = Math.Max(min.Height, Math.Min(MaxHeight(width), Math.Min(area.Height, bounds.Height)));
         int x = Math.Max(area.Left, Math.Min(bounds.Left, area.Right - width));
         int y = Math.Max(area.Top, Math.Min(bounds.Top, area.Bottom - height));
         return new Rectangle(x, y, width, height);

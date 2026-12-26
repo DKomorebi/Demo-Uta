@@ -244,7 +244,6 @@ export function PlatformSyncModal({
                   disabled={!userId || syncingPlatform !== null}
                   onClick={event => userId && setConfirmation({ account: neteaseBound, userId, trigger: event.currentTarget })}
                   className="p-1.5 text-content/45 hover:text-error"
-                  title="解绑"
                   aria-label="解绑网易云音乐"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -276,7 +275,6 @@ export function PlatformSyncModal({
                   disabled={!userId || syncingPlatform !== null}
                   onClick={event => userId && setConfirmation({ account: qqBound, userId, trigger: event.currentTarget })}
                   className="p-1.5 text-content/45 hover:text-error"
-                  title="解绑"
                   aria-label="解绑 QQ 音乐"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

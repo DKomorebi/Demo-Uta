@@ -9,7 +9,7 @@ export function LibrarySyncStatus({ sync }: { sync: Pick<Sync, "online" | "refre
   return (
     <button type="button"
       className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-md text-left text-[11px] leading-tight transition hover:text-content max-[359px]:order-last max-[359px]:col-span-2 ${sync.online ? "text-content/60" : "text-warning"}`}
-      title="刷新云端曲库"
+      aria-description="刷新云端曲库"
       onClick={() => void sync.refreshUserLibrary()}>
       <Icon size={13} aria-hidden="true" className={`shrink-0 ${sync.online ? "text-success/75" : ""}`} />
       <span aria-live="polite">{sync.online ? "云端同步已开启" : "连接中断，正在重试"}</span>

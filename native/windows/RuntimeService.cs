@@ -29,6 +29,7 @@ internal sealed class RuntimeService : IDisposable
         if (await Task.WhenAny(ready, Task.Delay(20000)) != ready)
             throw new TimeoutException("本机音乐服务启动超时");
         string address = await ready;
+        if (service == null) throw new OperationCanceledException();
         Uri start;
         if (address == null || !Regex.IsMatch(address, @"\Ahttp://127\.0\.0\.1:[1-9]\d{0,4}/open/[a-f0-9]{64}\z") ||
             !Uri.TryCreate(address, UriKind.Absolute, out start))

@@ -34,7 +34,7 @@ export function BackToTop({ target }: { target: RefObject<HTMLDivElement | null>
   }
 
   return (
-    <button type="button" aria-label="回到顶部" title="回到顶部" disabled={!visible}
+    <button type="button" aria-label="回到顶部" disabled={!visible}
       className="back-to-top surface-shadow absolute right-5 grid size-9 place-items-center rounded-full bg-menu text-content backdrop-blur-md"
       onClick={scrollToTop}>
       <ArrowUp size={18} />

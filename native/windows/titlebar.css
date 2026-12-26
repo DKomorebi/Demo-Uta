@@ -1,5 +1,5 @@
 /* 仅追加到 Windows 包，衔接原生标题栏与动态背景，不遮盖交互层。 */
-#root > [data-player-background]::before {
+:root:not([data-fullscreen]) #root > [data-player-background]::before {
   content: "";
   position: fixed;
   inset: 0 0 auto;
@@ -8,3 +8,40 @@
   background: linear-gradient(to bottom, var(--page-bg), transparent);
   pointer-events: none;
 }
+
+/* 窄窗口仍使用鼠标和键盘，保留浮动面板边距与可见焦点。 */
+@media (max-width: 639px) and (pointer: fine) {
+  [data-side-panel] .library-panel {
+    inset: 8px;
+    width: auto;
+    border: 1px solid rgb(var(--line-rgb) / 9%);
+    border-radius: var(--radius-dialog);
+  }
+  [data-side-panel] .library-header { padding-top: 16px; }
+  .phone-controls button:not(.phone-play):hover { background: rgb(var(--surface-rgb) / 6%); border-radius: var(--radius-control); }
+}
+[data-side-panel][data-quick] .library-panel {
+  inset: 8px 14px auto auto;
+  width: min(208px, calc(100% - 28px));
+  max-height: calc(100dvh - 20px);
+  border-radius: var(--radius-card);
+}
+[data-side-panel][data-quick] > :first-child {
+  background: transparent;
+  backdrop-filter: none;
+}
+.desktop-settings .dock-tabs {
+  --tab-inset: 3px;
+  --radius-segment: 10px;
+}
+.desktop-settings .dock-tabs button { height: 26px; }
+.desktop-settings .dock-tabs svg { width: 14px; height: 14px; }
+[data-side-panel] button:focus-visible {
+  outline: 2px solid var(--accent-lit);
+  outline-offset: -2px;
+}
+.fullscreen-exit {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.fullscreen-exit:is(:hover, :focus-visible) { opacity: 1; }

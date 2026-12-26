@@ -20,6 +20,7 @@ import { StaticBackground } from "./StaticBackground";
 import { HomeIntro } from "./HomeIntro";
 import { usePlayerBackground } from "@/hooks/usePlayerBackground";
 import { useSidePanel } from "@/platform/useSidePanel";
+import { FullscreenExit } from "./DesktopSettings";
 import { LibraryDrawer } from "./LibraryDrawer";
 import { PlatformSyncModal } from "./PlatformSyncModal";
 import { TrackNavigation } from "./TrackNavigation";
@@ -167,6 +168,12 @@ export function UtabiApp() {
   const closeDock = useCallback(() => setDockOpen(false), []);
 
   const { drawerOpen, desktop, openLibrary: handleAccount, closePanel } = useSidePanel(closeDock);
+  useEffect(() => {
+    if (drawerOpen || !window.demoUtaPreferences) return;
+    const failed = () => notifySong("偏好未能保存到本机");
+    window.addEventListener("demo-uta:save-error", failed);
+    return () => window.removeEventListener("demo-uta:save-error", failed);
+  }, [drawerOpen, notifySong]);
 
   useEffect(() => {
     playlistRef.current = playlist;
@@ -1492,6 +1499,7 @@ export function UtabiApp() {
         )}
       </div>
 
+      <FullscreenExit />
       <LibraryDrawer
         key={desktop ? "desktop" : "library"}
         desktopSettings={desktop && <BackgroundSelector background={background ?? "immersive"} onBackgroundChange={selectBackground} />}

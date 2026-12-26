@@ -14,6 +14,12 @@ export function useSidePanel(closeDock: () => void) {
     function toggle() {
       // 不打断正在编辑的表单或二次确认。
       if (document.querySelector("dialog[open]:not([data-side-panel])")) return;
+      const draft = document.querySelector<HTMLInputElement>("dialog[open] [data-playlist-draft] input");
+      if (draft?.value || draft?.readOnly) {
+        draft.focus();
+        window.dispatchEvent(new Event("demo-uta:editing"));
+        return;
+      }
       closeDock();
       setPanel(current => ({ open: !(current.open && current.desktop), desktop: true }));
     }

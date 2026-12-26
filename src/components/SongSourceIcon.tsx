@@ -19,7 +19,6 @@ export function SongSourceIcon({
   return (
     <span
       role="img"
-      title={meta.label}
       aria-label={meta.label}
       className={`inline-block shrink-0 bg-contain bg-center bg-no-repeat ${source === "all" ? "opacity-90" : ""} ${className}`}
       style={{ backgroundImage: `url(${meta.icon})` }}

@@ -87,7 +87,7 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
                 {avatars.map(({ login, avatar }) => (
                   <a key={login} href={`https://github.com/${encodeURIComponent(login)}`}
-                    target="_blank" rel="noopener noreferrer" title={login}
+                    target="_blank" rel="noopener noreferrer"
                     aria-label={`访问 ${login} 的 GitHub 主页`} className="about-contributor">
                     <img src={avatar} width={20} height={20} alt="" />
                   </a>
@@ -110,7 +110,7 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
               {buildDetails && <p className="mt-1 break-words text-xs leading-5 text-content/60">{buildDetails}</p>}
             </div>
             <button className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--accent-lit)] hover:bg-surface/5"
-              onClick={copyVersion} title={copyStatus || "复制版本信息"} aria-label="复制版本信息">
+              onClick={copyVersion} aria-label="复制版本信息">
               {copyStatus === "已复制版本信息" ? <Check size={16} /> : <Copy size={16} />}
               <span role="status" className="sr-only">{copyStatus}</span>
             </button>

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
@@ -14,10 +15,37 @@ internal sealed partial class MainWindow : Form
     private readonly string home;
     private bool closing;
     private bool failed;
+    internal System.Diagnostics.Stopwatch RecoveryClock { private get; set; }
+    internal bool RestartRequested { get; private set; }
+    private CoreWebView2 activeBrowser;
+    private bool lowMemory;
     private bool exiting;
     private TrayService tray;
     private DesktopBridge bridge;
     private SystemMedia media;
+
+    private static bool IsGitHubLink(string address)
+    {
+        Uri uri;
+        return Uri.TryCreate(address, UriKind.Absolute, out uri)
+            && uri.Scheme == Uri.UriSchemeHttps && uri.Host == "github.com"
+            && uri.IsDefaultPort && uri.UserInfo.Length == 0;
+    }
+
+    private void OpenGitHubLink(string address)
+    {
+        if (closing) return;
+        try
+        {
+            var browser = Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
+            if (browser != null) browser.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(this, "无法打开链接，请检查系统默认浏览器设置。", "Demo-Uta",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
 
     internal MainWindow(bool smoke)
     {
@@ -46,7 +74,8 @@ internal sealed partial class MainWindow : Form
         if (closing || smoke) return;
         Show();
         if (WindowState == FormWindowState.Minimized)
-            WindowState = maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+            WindowState = maximized && !fullscreen ? FormWindowState.Maximized : FormWindowState.Normal;
+        if (fullscreen) Bounds = Screen.FromHandle(Handle).Bounds;
         Activate();
     }
 
@@ -75,10 +104,30 @@ internal sealed partial class MainWindow : Form
         try
         {
             BeginInvoke(new Action(() => {
-                if (!closing && bridge != null) bridge.SendCommand(command, position);
+                if (closing || bridge == null) return;
+                try { bridge.SendCommand(command, position); }
+                catch (InvalidOperationException) { Recover("播放界面已断开"); }
+                catch (System.Runtime.InteropServices.COMException) { Recover("播放界面已断开"); }
             }));
         }
         catch (InvalidOperationException) { /* 窗口已释放 */ }
+    }
+
+    private void UpdateMemoryTarget()
+    {
+        if (closing || activeBrowser == null) return;
+        bool minimized = WindowState == FormWindowState.Minimized;
+        if (minimized == lowMemory) return;
+        try
+        {
+            activeBrowser.MemoryUsageTargetLevel = minimized
+                ? CoreWebView2MemoryUsageTargetLevel.Low
+                : CoreWebView2MemoryUsageTargetLevel.Normal;
+            lowMemory = minimized;
+        }
+        catch (NotImplementedException) { /* 旧版 WebView2 */ }
+        catch (InvalidOperationException) { /* 浏览器正在退出 */ }
+        catch (System.Runtime.InteropServices.COMException) { }
     }
 
     private void UpdatePlayback(PlaybackState state)
@@ -88,7 +137,8 @@ internal sealed partial class MainWindow : Form
         try { media.Update(state); }
         catch (System.Runtime.InteropServices.COMException)
         {
-            media.Dispose();
+            try { media.Dispose(); }
+            catch (System.Runtime.InteropServices.COMException) { }
             media = null;
         }
     }
@@ -121,6 +171,8 @@ internal sealed partial class MainWindow : Form
             string page = start.GetLeftPart(UriPartial.Authority) + "/";
             browser.Settings.AreDevToolsEnabled = false;
             browser.Settings.IsStatusBarEnabled = false;
+            browser.Settings.IsZoomControlEnabled = false;
+            browser.Settings.IsPinchZoomEnabled = false;
             browser.Settings.AreDefaultContextMenusEnabled = false;
             browser.Settings.AreHostObjectsAllowed = false;
             browser.Settings.IsWebMessageEnabled = true;
@@ -130,28 +182,42 @@ internal sealed partial class MainWindow : Form
             browser.NewWindowRequested += (s, e) => {
                 e.Handled = true;
                 if (e.Uri.StartsWith(page + "api/download/", StringComparison.Ordinal)) browser.Navigate(e.Uri);
+                else if (e.IsUserInitiated && IsGitHubLink(e.Uri))
+                {
+                    string address = e.Uri;
+                    BeginInvoke(new Action(() => OpenGitHubLink(address)));
+                }
             };
             browser.PermissionRequested += (s, e) => { e.State = CoreWebView2PermissionState.Deny; };
             browser.ProcessFailed += (s, e) => {
                 if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited ||
                     e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
-                    Fail("WebView2 界面进程意外退出");
+                    Recover("WebView2 界面进程意外退出");
             };
             step = "加载桌面偏好";
             bridge = new DesktopBridge(home, page);
             bridge.PlaybackChanged += UpdatePlayback;
+            bridge.WindowCommand += WindowCommand;
             await bridge.AttachAsync(browser);
             if (closing) return;
             if (!smoke) tray = new TrayService(Icon, RestoreWindow, ExitApplication, SendPlaybackCommand);
             browser.NavigationStarting += (s, e) => {
                 if (!e.Cancel && e.Uri == page) UpdatePlayback(new PlaybackState { Title = "", Artist = "" });
             };
+            activeBrowser = browser;
+            FitDesktopViewport();
+            UpdateMemoryTarget();
             step = "加载应用界面";
             browser.Navigate(start.AbsoluteUri);
             if (smoke) await CheckPageAsync(browser);
         }
         catch (Exception e)
         {
+            if (e is WebView2RuntimeNotFoundException)
+            {
+                Fail("未检测到 Microsoft Edge WebView2 运行时，请安装后重试。\nhttps://developer.microsoft.com/microsoft-edge/webview2/");
+                return;
+            }
             Fail(step + "失败\n" + e.Message);
         }
     }
@@ -175,8 +241,28 @@ internal sealed partial class MainWindow : Form
 
     private void RuntimeExited(object sender, EventArgs args)
     {
-        try { BeginInvoke(new Action(() => Fail("本机音乐服务意外退出"))); }
+        try { BeginInvoke(new Action(() => Recover("本机音乐服务意外退出"))); }
         catch (InvalidOperationException) { }
+    }
+
+    // 延后到宿主消息循环，避免在 WebView2 回调中关闭控件或弹出模态框。
+    private void Recover(string message)
+    {
+        if (closing || failed || RestartRequested || exiting) return;
+        activeBrowser = null;
+        bridge = null;
+        BeginInvoke(new Action(() => {
+            if (closing || failed || exiting) return;
+            bool repeated = RecoveryClock != null && RecoveryClock.IsRunning &&
+                RecoveryClock.Elapsed < TimeSpan.FromMinutes(2);
+            if (smoke || repeated || tray == null)
+            {
+                Fail(message);
+                return;
+            }
+            RestartRequested = true;
+            ExitApplication();
+        }));
     }
 
     private void Fail(string message)
@@ -200,7 +286,8 @@ internal sealed partial class MainWindow : Form
         try
         {
             if (tray != null) tray.Dispose();
-            if (media != null) media.Dispose();
+            try { if (media != null) media.Dispose(); }
+            catch (System.Runtime.InteropServices.COMException) { }
             if (!smoke && initialized && !failed) WindowPlacement.Save(home, normalBounds, maximized);
             web.Dispose();
         }

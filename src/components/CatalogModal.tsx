@@ -317,7 +317,6 @@ export function CatalogModal({
                             fromArtist: { id: artistData.artist.id, name: artistData.artist.name },
                           })
                         }
-                        title={al.name}
                         className="group flex min-w-0 flex-col gap-2 rounded-2xl p-2 text-left transition hover:bg-surface/[0.07]"
                       >
                         <div className="aspect-square w-full overflow-hidden rounded-lg border border-line/10 bg-surface/5">

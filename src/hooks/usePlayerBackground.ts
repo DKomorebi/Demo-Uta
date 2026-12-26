@@ -24,12 +24,17 @@ export function usePlayerBackground(reduceMotion: boolean) {
   useEffect(() => {
     // 按主要输入方式判断，横竖屏切换和桌面辅助触屏不改变渲染路径。
     setStaticBackground(window.matchMedia("(pointer: coarse) and (hover: none)").matches);
-    try {
-      const saved = preferenceStorage().getItem(storageKey);
-      setBackground(saved === "focus" || saved === "soft" ? saved : "immersive");
-    } catch {
-      setBackground("immersive");
+    function refresh() {
+      try {
+        const saved = preferenceStorage().getItem(storageKey);
+        setBackground(saved === "focus" || saved === "soft" ? saved : "immersive");
+      } catch {
+        setBackground("immersive");
+      }
     }
+    refresh();
+    window.addEventListener("demo-uta:preferences-ready", refresh);
+    return () => window.removeEventListener("demo-uta:preferences-ready", refresh);
   }, []);
 
   useLayoutEffect(() => {

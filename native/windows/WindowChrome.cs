@@ -12,9 +12,12 @@ internal sealed partial class MainWindow
     private const int WM_NCCALCSIZE = 0x83, WM_NCHITTEST = 0x84, WM_NCACTIVATE = 0x86;
     private const int WM_NCMOUSEMOVE = 0xA0, WM_NCLBUTTONDOWN = 0xA1, WM_NCMOUSELEAVE = 0x2A2;
     private const int WM_DPICHANGED = 0x02E0, WM_DISPLAYCHANGE = 0x7E, WM_SETTINGCHANGE = 0x1A;
+    private const int WM_SIZING = 0x0214; // WMSZ_LEFT 到 WMSZ_BOTTOMRIGHT
     private const int WM_WINDOWPOSCHANGED = 0x47;
     private readonly Bitmap settingsIcon = new Bitmap(typeof(MainWindow), "settings.png");
     private int dpi = 96;
+    private int textScale = 100;
+    private double viewportScale = 1;
     private int hover, pressed;
     private bool maximized;
     private bool initialized;
@@ -62,8 +65,10 @@ internal sealed partial class MainWindow
     private void ApplyScale(int newDpi, Rectangle area)
     {
         dpi = newDpi;
+        textScale = WindowPlacement.TextScale();
         MinimumSize = WindowPlacement.Minimum(dpi, area);
-        Padding = new Padding(0, TitleHeight, 0, 0);
+        Padding = fullscreen ? Padding.Empty : new Padding(0, TitleHeight, 0, 0);
+        FitDesktopViewport();
         Invalidate();
     }
 
@@ -85,23 +90,47 @@ internal sealed partial class MainWindow
         if (closing || WindowState == FormWindowState.Minimized) return;
         var screen = Screen.FromHandle(Handle);
         ApplyScale(GetDpiForWindow(Handle), screen.WorkingArea);
-        if (WindowState == FormWindowState.Normal)
+        if (fullscreen) Bounds = screen.Bounds;
+        else if (WindowState == FormWindowState.Normal)
             Bounds = WindowPlacement.Fit(Bounds, screen.WorkingArea, dpi);
     }
 
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        if (!initialized || WindowState == FormWindowState.Minimized) return;
+        UpdateMemoryTarget();
+        FitDesktopViewport();
+        if (!initialized || changingMode || fullscreen || WindowState == FormWindowState.Minimized) return;
         maximized = WindowState == FormWindowState.Maximized;
         if (!maximized) normalBounds = Bounds;
         Invalidate();
     }
 
+    // 按 WebView 内容区的逻辑尺寸统一缩放，原生标题栏仍跟随系统 DPI。
+    private void FitDesktopViewport()
+    {
+        if (closing || activeBrowser == null || WindowState == FormWindowState.Minimized ||
+            web.Width < 1 || web.Height < 1) return;
+        double pixelsPerUnit = dpi * textScale / 9600.0;
+        double width = web.Width / pixelsPerUnit;
+        double height = web.Height / pixelsPerUnit;
+        double fit = Math.Min(1.0, Math.Min(width / 1280, height / 720));
+        // 矮窗口优先保留可读性。极窄贴靠时仍为八张封面留足宽度。
+        fit = Math.Min(width / 1112, Math.Max(0.70, fit));
+        if (Math.Abs(viewportScale - fit) <= 0.001) return;
+        try
+        {
+            web.ZoomFactor = fit;
+            viewportScale = fit;
+        }
+        catch (InvalidOperationException) { /* WebView 正在销毁 */ }
+        catch (COMException) { /* 浏览器异常退出由 ProcessFailed 处理 */ }
+    }
+
     protected override void OnMove(EventArgs e)
     {
         base.OnMove(e);
-        if (initialized && WindowState == FormWindowState.Normal && !IsZoomed(Handle))
+        if (initialized && !fullscreen && !changingMode && WindowState == FormWindowState.Normal && !IsZoomed(Handle))
             normalBounds = Bounds;
     }
 
@@ -145,10 +174,36 @@ internal sealed partial class MainWindow
         Invalidate(new Rectangle(0, 0, ClientSize.Width, TitleHeight));
     }
 
+    private void ConstrainSizing(IntPtr address, int edge)
+    {
+        var rect = (NativeRect)Marshal.PtrToStructure(address, typeof(NativeRect));
+        int width = rect.Right - rect.Left;
+        int height = rect.Bottom - rect.Top;
+        int limit = WindowPlacement.MaxHeight(width);
+        if (height <= limit) return;
+
+        // 横向拖动只约束宽度；上下边缘和四角保持对边固定。
+        if (edge == 1 || edge == 2)
+        {
+            int minimum = (height * 4 + 2) / 3;
+            if (edge == 1) rect.Left = rect.Right - minimum;
+            else rect.Right = rect.Left + minimum;
+        }
+        else if (edge >= 3 && edge <= 5) rect.Top = rect.Bottom - limit;
+        else rect.Bottom = rect.Top + limit;
+        Marshal.StructureToPtr(rect, address, false);
+    }
+
     protected override void WndProc(ref Message m)
     {
         switch (m.Msg)
         {
+            case WM_SIZING:
+                base.WndProc(ref m);
+                if (!fullscreen && WindowState == FormWindowState.Normal)
+                    ConstrainSizing(m.LParam, m.WParam.ToInt32());
+                m.Result = new IntPtr(1);
+                return;
             case WM_WINDOWPOSCHANGED:
                 bool previous = updatingWindowPosition;
                 updatingWindowPosition = true;
@@ -156,6 +211,7 @@ internal sealed partial class MainWindow
                 finally { updatingWindowPosition = previous; }
                 return;
             case WM_NCCALCSIZE:
+                if (fullscreen) { m.Result = IntPtr.Zero; return; }
                 // 保留系统左右、底部缩放边框和最大化时的工作区补偿，只收回标题栏。
                 int top = Marshal.ReadInt32(m.LParam, 4);
                 base.WndProc(ref m);
@@ -171,6 +227,7 @@ internal sealed partial class MainWindow
                 m.LParam = new IntPtr(-1);
                 break;
             case WM_NCHITTEST:
+                if (fullscreen) { m.Result = new IntPtr(1); return; }
                 int packed = unchecked((int)m.LParam.ToInt64());
                 var screenPoint = new Point((short)packed, (short)(packed >> 16));
                 m.Result = new IntPtr(HitTest(PointToClient(screenPoint)));
@@ -199,11 +256,11 @@ internal sealed partial class MainWindow
                 var rect = (NativeRect)Marshal.PtrToStructure(m.LParam, typeof(NativeRect));
                 var bounds = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
                 ApplyScale(m.WParam.ToInt32() & 0xffff, Screen.FromRectangle(bounds).WorkingArea);
-                if (initialized) Bounds = bounds;
+                if (initialized) Bounds = fullscreen ? Screen.FromRectangle(bounds).Bounds : bounds;
                 return;
             case WM_DISPLAYCHANGE:
             case WM_SETTINGCHANGE:
-                if (initialized && (m.Msg == WM_DISPLAYCHANGE || m.WParam.ToInt32() == 47))
+                if (initialized && (m.Msg == WM_DISPLAYCHANGE || m.WParam.ToInt32() == 47 || m.WParam.ToInt32() == 0))
                     BeginInvoke(new Action(CheckWorkingArea));
                 break;
         }
@@ -231,7 +288,10 @@ internal sealed partial class MainWindow
         if (e.Button != MouseButtons.Left || button == 0 || HitTest(e.Location) != button) return;
         if (button == HTSETTINGS)
         {
-            if (bridge != null) bridge.ToggleSettings();
+            if (closing || bridge == null) return;
+            try { bridge.ToggleSettings(); }
+            catch (InvalidOperationException) { Recover("设置界面已断开"); }
+            catch (System.Runtime.InteropServices.COMException) { Recover("设置界面已断开"); }
         }
         else if (button == HTCLOSE) Close();
         else if (button == HTMINBUTTON) WindowState = FormWindowState.Minimized;
@@ -240,7 +300,7 @@ internal sealed partial class MainWindow
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        if (closing || Disposing || IsDisposed) return;
+        if (fullscreen || closing || Disposing || IsDisposed) return;
         base.OnPaint(e);
         int icon = ScaleDip(18);
         e.Graphics.DrawIcon(Icon, new Rectangle(ScaleDip(12), (TitleHeight - icon) / 2, icon, icon));
@@ -260,7 +320,7 @@ internal sealed partial class MainWindow
     private void DrawButton(Graphics graphics, Font font, int column, int hit, string glyph)
     {
         var box = new Rectangle(ClientSize.Width - column * ButtonWidth, 0, ButtonWidth, TitleHeight);
-        if (hover == hit)
+        if (hover == hit || (hit == HTSETTINGS && settingsVisible))
         {
             var color = hit == HTCLOSE ? Color.FromArgb(198, 48, 59) : Color.FromArgb(pressed == hit ? 42 : 25, Color.White);
             using (var brush = new SolidBrush(color)) graphics.FillRectangle(brush, box);

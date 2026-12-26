@@ -16,6 +16,7 @@ internal sealed class DesktopBridge
     private readonly string page;
 
     private CoreWebView2 browser;
+    public event Action<string, bool> WindowCommand;
     public event Action<PlaybackState> PlaybackChanged;
 
     public bool CloseToTray
@@ -58,6 +59,12 @@ internal sealed class DesktopBridge
             "if (window === window.top && location.href === " + json.Serialize(page) + ") {\n" + script + "\n}");
     }
 
+    public void SendWindowState(bool fullscreen, bool startup, bool error)
+    {
+        if (browser == null || browser.Source != page) return;
+        browser.PostWebMessageAsJson(json.Serialize(new { type = "window.state", fullscreen, startup, error }));
+    }
+
     public void ToggleSettings()
     {
         if (browser == null || browser.Source != page) return;
@@ -97,12 +104,25 @@ internal sealed class DesktopBridge
         var browser = (CoreWebView2)sender;
         if (args.Source != page || browser.Source != page) return;
         string raw = args.WebMessageAsJson;
-        if (raw.Length > 65536) return;
+        if (raw.Length > 131072) return;
+        bool saving = false;
         try
         {
             var message = json.DeserializeObject(raw) as Dictionary<string, object>;
             object type, key, value;
             if (message == null || !message.TryGetValue("type", out type)) return;
+            var command = type as string;
+            if (command == "window.sync" && message.Count == 1)
+            {
+                if (WindowCommand != null) WindowCommand(command, false);
+                return;
+            }
+            if (command == "window.fullscreen" || command == "settings.visible" || command == "startup.set")
+            {
+                if (message.Count == 2 && message.TryGetValue("enabled", out value) && value is bool && WindowCommand != null)
+                    WindowCommand(command, (bool)value);
+                return;
+            }
             if (type as string == "media.state")
             {
                 var state = PlaybackState.Parse(message);
@@ -116,12 +136,15 @@ internal sealed class DesktopBridge
             }
             if (type as string != "preferences.set" || message.Count != 3 ||
                 !message.TryGetValue("key", out key) || !message.TryGetValue("value", out value) ||
-                !Valid(key as string, value as string)) return;
+                !(key is string) || !(value is string)) return;
+            saving = true;
+            if (!Valid((string)key, (string)value)) throw new ArgumentException();
 
             var next = new Dictionary<string, string>(values);
             next[(string)key] = (string)value;
             string content = json.Serialize(next);
-            if (System.Text.Encoding.UTF8.GetByteCount(content) > MaxFileSize) return;
+            if (System.Text.Encoding.UTF8.GetByteCount(content) > MaxFileSize) throw new IOException();
+            // 只读目录仍允许本次会话使用偏好，同时通知界面保存失败。
             values[(string)key] = (string)value;
             File.WriteAllText(file + ".tmp", content);
             if (File.Exists(file)) File.Replace(file + ".tmp", file, null);
@@ -130,7 +153,7 @@ internal sealed class DesktopBridge
         catch (Exception e)
         {
             if (!(e is ArgumentException || e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException)) throw;
-            // 非法消息或只读目录不能中断播放。
+            if (saving) browser.PostWebMessageAsString("preferences.failed");
         }
     }
 }
