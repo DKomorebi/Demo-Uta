@@ -42,8 +42,21 @@
 
 用同一账号登录，收藏、歌单和最近 50 条播放记录会在设备间同步。路上用手机收藏的歌，回家打开电脑就能接着练。
 
+## 在 Windows 上听歌
+
+按 `F11` 全屏看歌词。想边做别的事边听，直接关掉窗口就好。默认会收起到系统托盘，倍速和练唱循环也会保留。用键盘上的媒体键就能暂停或切歌，单击托盘图标可以回到播放页。
+
+从 [Windows 发布页](https://github.com/DKomorebi/Demo-Uta/releases?q=windows-v) 下载适合你的文件。
+
+| 使用方式 | 下载文件 | 如何启动 |
+| --- | --- | --- |
+| 日常使用 | `*-Setup.exe` | 安装后从开始菜单打开 |
+| 免安装 | `*-Portable.zip` | 完整解压后运行 `Demo-Uta.exe` |
+
+支持 Windows 10 1809 及以上的 x64 系统，需要 Edge WebView2。两种方式共用本机数据，便携版的登录状态和设置不会随解压目录一起移动。安装包暂未签名，详见[下载与校验说明](native/README.md#windows-下载与检查更新)。
+
 ---
 
-[网页版](https://uta.anistart.cn) · [Windows 与 Android WebView 版](native/README.md) · [Android 原生版 Beta](native/mobile/README.md) · [旧曲库迁移](native/README.md#升级与合并旧曲库) · [本地开发与部署](docs/development.md)
+[网页版](https://uta.anistart.cn) · [Windows 使用指南](native/README.md#托盘与媒体按键) · [Android WebView 版](native/README.md#android-webview-版与共享同步检查) · [Android 原生版 Beta](native/mobile/README.md) · [旧曲库迁移](native/README.md#升级与合并旧曲库) · [本地开发与部署](docs/development.md)
 
 歌曲、歌词和译文的可用性取决于音乐平台及账号权限。自动注音可能有误。歌词页使用原创示例歌词和不同配色的示例封面。控制面板展示的是[ヨルシカ《春ひさぎ》](https://yorushika.com/discography/detail/12/)的单曲封面。
