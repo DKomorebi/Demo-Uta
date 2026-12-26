@@ -50,6 +50,8 @@ jobs:
           node-version: '24.24.0'
           cache: npm
       - run: npm ci
+      - name: 生成测试和类型检查所需的 Prisma Client
+        run: npm run db:generate
       - run: npm test
       - run: npm run typecheck
       - name: 构建 Windows x64 安装包和便携版
