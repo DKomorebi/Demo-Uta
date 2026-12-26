@@ -2,110 +2,107 @@
 
 ## 版本同步规则
 
-从下次发版开始，Web 与 Windows 统一主版本号和次版本号（`X.Y`），各自维护补丁号（`Z`）。已发布的 Web `2.1.0` 和 Windows `0.1.0` 保留原版本号和标签。Android 版本规则不变。
+Web 与 Windows 共享主次版本 `X.Y`，独立维护补丁号 `Z`、日志和标签。Android 继续使用原流程。日常小改只需提交代码，Web 需要上线时可手动部署 main。纯文档修改无需部署。
 
-- **首次对齐**时，若 Windows 先单独发版，直接采用当时 Web 的 `X.Y`，从该系列的 `X.Y.0` 开始。若先发布共同功能，两端直接采用新的 `X.Y.0`。
-- **共同功能升级**时，两端约定同一个目标版本。兼容的新功能递增次版本号，不兼容变更递增主版本号并将次版本号归零。进入新系列时两端补丁号都归零，可分别构建和发布。
-- **单端修复**只递增该端的补丁号，另一端无需改号或发版。两端补丁号可以不同。两端都需要修复时，分别在各自上次发布的补丁号上递增。
+| 场景 | 命令参数 | Web 标签 | Windows 标签 |
+| --- | --- | --- | --- |
+| 从现有正式版本开始 | — | v2.1.0 | windows-v0.1.0 |
+| Windows 先单独发布，首次对齐 | windows patch | 保持 | windows-v2.1.0 |
+| 共同新增兼容功能 | all minor | v2.2.0 | windows-v2.2.0 |
+| Windows 修复托盘问题 | windows patch | 保持 | windows-v2.2.1 |
+| Web 修复网页问题 | web patch | v2.2.1 | 保持 |
+| 共同引入不兼容改动 | all major | v3.0.0 | windows-v3.0.0 |
 
-以下示例假设下一次发布是共同功能升级，实际版本按改动确定。
-
-| 发布场景 | Web 标签 | Windows 标签 |
-| --- | --- | --- |
-| 首次共同升级 | `v2.2.0` | `windows-v2.2.0` |
-| Windows 修复托盘问题 | 保持 `v2.2.0` | `windows-v2.2.1` |
-| Web 修复网页问题 | `v2.2.1` | 保持 `windows-v2.2.1` |
-| 下一次共同升级 | `v2.3.0` | `windows-v2.3.0` |
-
-发版前分别核对两端最近的正式标签、目标版本和更新记录。Web 使用根目录 `package.json` 和 `vX.Y.Z`，Windows 使用 [version.json](../native/windows/version.json) 和 `windows-vX.Y.Z`。两端独立打标签，预发布在目标版本后追加 `-beta.N`。Windows 构建、校验与发布步骤见 [Windows 版本与发布](../native/README.md#windows-版本与发布)。
-
-## Web 发布工具
-
-Web 使用根目录 `package.json` 的版本号。补丁修复用 `patch`，兼容的新功能用 `minor`，不兼容变更用 `major`。预发布可指定 `2.1.0-beta.1`。这些命令不生成 Android 或 Windows 安装包。
+如果先共同发布，可直接从 Web 2.1.0 和 Windows 0.1.0 进入 2.2.0。Windows 首次单独发布使用当时 Web 的 X.Y.0。单端发版允许暂时错开系列，工具会提示。共同发布以较高版本计算下一系列，补丁号必须为零。两端各自补丁应分别发布。已发布标签不移动。
 
 ## 日常开发
 
-使用 Node.js 24.2 或更高的 24.x 和 npm。运行 `npm ci` 安装项目依赖。Windows 的 Web 生产打包复用 `native/prepare.ps1` 准备的 esbuild，也可通过 `UTA_ESBUILD` 指定可执行文件。冒烟测试需要本机 34187 端口空闲。
+使用 Node.js 24.x（至少 24.2）及 npm，首次运行 `npm ci`。Web 打包在 Windows 下复用 `native/prepare.ps1` 准备的 esbuild，也可通过 `UTA_ESBUILD` 指定可执行文件。Web 冒烟测试需要本机 34187 端口空闲。包含 Windows 发布时使用 Windows x64、PowerShell 7 和 Node.js 24.24.0 x64，详见 [Windows 构建与发布](../native/README.md#windows-版本与发布)。
 
-1. 将用户能感受到的改动写入 [unreleased](../src/content/changelog.ts)，执行 `npm run changelog` 并一起提交生成的 Markdown。
-2. 用 `npm run version:info` 查看本地版本、最近标签、提交、未发布条数和线上版本。线上查询失败不影响本地验证。
-3. `npm run version:check` 只读检查 npm 锁文件、发布记录和 Markdown。`npm run verify:web` 还会执行现有测试、类型检查、Web 生产打包和冒烟测试。PR 和 main 推送使用相同检查。
-
-## 准备发布
-
-预览参数 `--dry-run` 不会写入文件、提交或打标签。
-
-正式准备时才去掉 `--dry-run`。脚本要求工作区干净、目标版本更高、标签未被占用。它按北京时间归档记录、清空 unreleased 并运行完整验证。验证失败会还原四个版本文件。没有待归档条目时，仅允许同版本预发布转正式版，此时沿用上一次预发布的说明。
-
-验证成功后只创建本地提交和附注标签。Git 钩子或签名失败时先查看 `git status`、`git log -1` 和本地标签，再处理未完成的提交或标签。验证包生成于提交之前，仅供检查，部署时会重新构建。
+1. Web 在 [changelog.ts](../src/content/changelog.ts) 的 `unreleased` 中记录用户可感知的变化，运行 `npm run changelog`，一并提交 Markdown。
+2. Windows 在 [unreleased.json](../native/windows/unreleased.json) 中填写字符串数组，如 `["修复托盘菜单位置。"]`。共同功能分别填写两端说明。
+3. 运行 `npm run version:info` 查看本地已合入的正式标签、待归档条数、同步状态和线上 Web 提交。必要时先用 `git fetch upstream --tags` 同步本地标签。
+4. `npm run version:check` 核对两端日志、版本格式、npm 锁文件和 Markdown。`npm run version:check -- --aligned` 严格要求两端 X.Y 一致。首次对齐前只有严格模式会因系列不同而失败。
+5. PR 与 main 推送执行 Web CI，对应本地 `npm run verify:web`。Windows Desktop 在相关 PR 或手动触发时构建、校验及启动便携版，不发 Release。
 
 ## 从提交到上线
 
-以下用已经发布的 `v2.1.0` 演示从 `2.0.0` 升级的流程。下次发布请替换标题、升版参数和目标标签。已发布版本只需执行部署与核验，跳过升版和推送。
+### 1. 预览并创建本地发布提交
 
-### 1. 创建本地发布提交
-
-在最新 main 上完成日常开发步骤，确认 `git status --short` 没有输出。检查预览中的目标版本和条数，再执行第二条命令。
+以下命令任选其一预览。原来的 `npm run release -- patch` 等写法默认仅处理 Web。预览不会修改文件或查询远程标签。
 
 ```sh
-npm run release -- minor --dry-run --title="练唱工具与日语注音"
-npm run release -- minor --title="练唱工具与日语注音"
+npm run release -- web patch --dry-run
+npm run release -- windows patch --dry-run
+npm run release -- all minor --dry-run --title="练唱体验升级"
+npm run release -- all 2.2.0-beta.1 --dry-run
 ```
 
-确认以下两个 Git 命令返回同一提交，且版本检查通过。
+确认目标后，在干净的分支上去掉 `--dry-run`。例如共同发布时执行以下命令。
+
+```sh
+npm run release -- all minor --title="练唱体验升级"
+```
+
+- 脚本检查本地与跟踪远程标签、目标递增和更新记录。没有新条目时只允许从预发布转为同一版本的正式版，沿用上次说明。Windows 支持 X.Y.Z 和 X.Y.Z-beta.N。
+- Web 同步根目录版本与锁文件，按北京时间归档说明并生成 Markdown。Windows 同步 [版本](../native/windows/version.json) 和 [历史记录](../native/windows/releases.json)。每端仅清空自身已归档的待发布内容。
+- 运行单元测试、类型检查及所选端的完整构建和冒烟检查。共同发布只创建一个提交，两个附注标签指向该提交。验证失败时还原所改版本文件。提交或标签操作失败时先检查工作区、提交和本地标签，避免重复升版。
+- 脚本不会推送、创建远程 Release 或部署。提交前产生的本地包仅供验证。Windows 发版前还需检查实际安装、升级与卸载。
+
+### 2. 推送并验证 GitHub Release
+
+以下示例假设共同目标为 2.2.0。单端只执行对应标签的检查和推送。
 
 ```sh
 git rev-parse HEAD
-git rev-parse "v2.1.0^{commit}"
-npm run version:check -- v2.1.0
+git rev-parse "v2.2.0^{commit}"
+git rev-parse "windows-v2.2.0^{commit}"
+npm run version:check -- v2.2.0
+npm run version:check -- windows-v2.2.0
 ```
 
-### 2. 推送并核验 GitHub Release
-
-本仓库远程名为 `upstream`。先推送 main，在 [Web CI](https://github.com/DKomorebi/Demo-Uta/actions/workflows/ci.yml) 核对提交并等待成功。
+核对提交一致。先让发布提交进入 main，直接发布时用 `git push upstream main`。使用 PR 时保留发布提交历史，如 squash 导致提交变化，须先核对并调整尚未推送的本地标签。等待 [Web CI](https://github.com/DKomorebi/Demo-Uta/actions/workflows/ci.yml) 成功后，分别推送目标标签。两端可以分日发布。
 
 ```sh
-git push upstream main
+git push upstream refs/tags/v2.2.0
+git push upstream refs/tags/windows-v2.2.0
 ```
 
-只推送本次标签，等待 [Web Release](https://github.com/DKomorebi/Demo-Uta/actions/workflows/release.yml) 成功，再检查发布页、版本类型和说明。
+[Web Release](../.github/workflows/release.yml) 和 [Windows Desktop](../.github/workflows/windows.yml) 分别校验来源、版本和构建。成功后用 `gh release view <标签>` 核对说明、类型及下载文件。临时失败先查看 Actions 日志，修复后重跑失败任务。
+
+只有 Windows 正式版申请 GitHub Latest。Web 及所有预发布都显式关闭 Latest。可用 `gh api repos/DKomorebi/Demo-Uta/releases/latest --jq .tag_name` 核对。Windows 客户端按 windows-v 标签、版本顺序和安装包筛选更新，正式版忽略 Beta，Beta 也可接收更新的正式版。Web 单独检查线上版本文件。
+
+### 3. Web 部署与回滚预演
+
+发布 GitHub Release 不会部署服务器。[Deploy](https://github.com/DKomorebi/Demo-Uta/actions/workflows/deploy.yml) 只允许从 main 手动触发。留空 version 构建触发时的 main，填写标签则选择已合入 main 的对应提交。
 
 ```sh
-git push upstream refs/tags/v2.1.0
-gh release view v2.1.0 --json url,isDraft,isPrerelease,body
-```
-
-正式版的两个布尔值都应为 false。失败时先在 Actions 查看日志，修复临时故障后重跑失败任务，避免重复升版。
-
-### 3. 手动部署指定标签
-
-确认服务器配置和数据库兼容性后，在 [Deploy](https://github.com/DKomorebi/Demo-Uta/actions/workflows/deploy.yml) 选择 Run workflow、main 和目标标签，或执行以下命令。两种方式只需选一种。
-
-```sh
-gh workflow run deploy.yml --ref main -f version=v2.1.0
+# 仅验证指定版本，不进入生产环境，不配置 SSH，不重启服务
+gh workflow run deploy.yml --ref main -f version=v2.1.0 -f verify_only=true
 gh run list --workflow deploy.yml --limit 3
 ```
 
-用本次运行的数字 ID 执行 `gh run watch <ID> --exit-status`。工作流使用 main 的部署逻辑，构建内容来自指定标签。仅修改文档后，main 与标签的提交可能不同。
+用 `gh run watch <运行ID> --exit-status` 查看进度。预演会验证部署包。确认目标、数据库兼容性和备份后，按需选择一条正式部署命令。
+
+```sh
+# 部署 main 的日常改动
+gh workflow run deploy.yml --ref main
+
+# 部署或回滚到指定的已发布标签，示例为 2.1.0
+gh workflow run deploy.yml --ref main -f version=v2.1.0
+```
 
 ### 4. 核验上线结果
 
-```sh
-npm run version:info
-git rev-parse "v2.1.0^{commit}"
-```
+运行 `npm run version:info`，核对 [线上构建](https://uta.anistart.cn/version.json) 与 [关于信息](https://uta.anistart.cn/about.json) 的版本及完整提交号。指定标签时与 `git rev-parse "v2.1.0^{commit}"` 的输出比较。打开首页和「音乐库 → 设置 → 关于 Demo-Uta」复核。页面只显示前 7 位，v2.1.0 对应 f930300。
 
-核对 [线上构建](https://uta.anistart.cn/version.json) 与 [关于信息](https://uta.anistart.cn/about.json) 的版本和完整提交号，打开首页及「音乐库 → 设置 → 关于 Demo-Uta」复核。版本文件保存 40 位完整提交号，页面显示前 7 位。以标签提交为准，v2.1.0 对应 `f930300`。首次从没有更新检测的旧页面升级时需手动刷新。
+## 归档与故障恢复
 
-## 发布约束与回滚
-
-- 版本提交要先进入 main，再推送对应的 `vX.Y.Z` 标签。通过 PR 时保留标签指向的提交历史。若使用 squash，请在推送标签前核对最终合入提交并让本地标签指向它。不要改写已发布标签。
-- 推送标签后 Web Release 校验 main 祖先关系、标签与版本、未归档记录及完整构建。它只把本版说明写入 GitHub Release，带预发布后缀的版本会标记为预发布。发布任务需有仓库内容写权限。
-- Deploy 仅手动触发，工作流分支选 main。留空 version 部署触发时的 main，填写标签则从对应提交重新构建。命令示例为 `gh workflow run deploy.yml --ref main -f version=v2.1.0`。发布 GitHub Release 不会触发部署。
-- 原部署脚本兼容相同的 SHA 压缩包格式，健康检查只验证首页。要启用下述重启失败回滚和本机版本核验，由服务器管理员按 [服务器配置](../native/README.md#网页部署) 更新 `/usr/local/bin/demo-uta-deploy`。工作流不会替换服务器上的特权脚本。保留既有 SSH 密钥和 sudoers 配置。
-- 服务器核验包名和完整提交号，重启后检查首页及版本文件。切换、重启或本机健康检查失败时尝试恢复 web.prev。工作流另行核对公网版本并写入摘要。公网检查失败只报告错误，不自动回滚。
-- 主动回滚时，确认数据库兼容并备份，再用 Deploy 选择较早的兼容标签。只支持包含本套构建脚本和版本文件的标签，原有 v1.0.0 和 v2.0.0 不能直接使用此流程。程序回滚不会还原数据库或会话密钥。
+- Web Release 将验证过的部署包与 SHA256SUMS.txt 作为 Actions 产物保存 90 天，名称为 `web-release-<完整提交号>`。归档只包含构建输出，禁止加入密钥、用户数据或环境文件。公开仓库的 Actions 产物不适合保密资料。
+- 指定标签优先使用该提交成功发布任务的可用归档，校验摘要和构建元数据。归档缺失或过期时从标签重建。下载、权限或校验失败时停止。旧版 v2.1.0 会在临时构建目录核对短哈希并在前端打包前补全，保留原标签。v1.0.0 和 v2.0.0 缺少构建机制，不支持直接回滚。
+- 服务器管理员按 [服务器配置](../native/README.md#网页部署) 安装仓库中的 `native/deploy/demo-uta-deploy.sh` 后，服务器核验包名和完整提交号，重启后检查首页和两个版本文件。切换、重启或本机健康检查失败时尝试恢复 web.prev。工作流不替换服务器上的特权脚本。旧脚本可能只检查首页。
+- 公网检查失败只报告错误。先核对实际运行版本，再决定是否重试或回滚。主动回滚按第 3 步选择较早的兼容标签。程序回滚不还原数据库和会话密钥。
 
 ## 页面更新
 
-Web 在打包时嵌入构建信息，同时生成 `/version.json` 和带许可证的 `/about.json`。页面启动、重新可见、获得焦点和每 15 分钟检查一次轻量文件，两次检查至少间隔一分钟。版本号或提交变化时提示刷新，同一提交重新构建不提示。选择稍后仅忽略本页的这次更新，点击刷新会中断播放。
+Web 在打包时嵌入构建信息，同时生成 `/version.json` 和带许可证的 `/about.json`。页面启动、重新可见、获得焦点和每 15 分钟检查一次轻量文件，两次检查至少间隔一分钟。版本或提交变化时提示刷新，同一提交重新构建不提示。选择稍后仅忽略本页的这次更新，点击刷新会中断播放。

@@ -50,6 +50,14 @@ jobs:
           node-version: '24.24.0'
           cache: npm
       - run: npm ci
+      - name: 校验两端版本与 Windows 更新记录
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            node native/version.mjs check $env:GITHUB_REF_NAME
+          } else {
+            node native/version.mjs check
+          }
       - name: 生成测试和类型检查所需的 Prisma Client
         run: npm run db:generate
       - run: npm test
@@ -59,13 +67,7 @@ jobs:
         run: ./native/windows/build.ps1
       - name: 校验发布文件
         shell: pwsh
-        run: |
-          ./native/windows/verify-packages.ps1
-          $package = Get-Item 'dist/windows/${{ steps.desktop.outputs.version }}/*-Portable.zip'
-          $dir = Join-Path $env:RUNNER_TEMP 'desktop-smoke'
-          Expand-Archive -LiteralPath $package.FullName -DestinationPath $dir
-          $app = Start-Process "$dir/Demo-Uta/Demo-Uta.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
-          if (!$app.WaitForExit(60000) -or $app.ExitCode -ne 0) { throw 'Windows 启动检查失败' }
+        run: ./native/windows/verify-packages.ps1 -Smoke
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
@@ -94,8 +96,8 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           sha256sum --check SHA256SUMS.txt
-          flags=(--latest=false)
-          if [[ "$VERSION" == *-beta.* ]]; then flags+=(--prerelease); fi
+          flags=(--latest)
+          if [[ "$VERSION" == *-beta.* ]]; then flags=(--prerelease --latest=false); fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
             --title "Demo-Uta Windows v$VERSION" --notes-file RELEASE.md \
             "${flags[@]}" "Demo-Uta-Windows-x64-$VERSION-Setup.exe" \

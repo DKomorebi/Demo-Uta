@@ -54,11 +54,11 @@
 
 #### Windows 版本与发布
 
-按[版本同步规则](../docs/versioning.md#版本同步规则)确定目标版本。Windows 与 Web 共用主、次版本号，补丁号独立递增。将对应版本的说明放在 [windows/releases.json](windows/releases.json) 首项。构建时写入 Windows 关于页并生成 `RELEASE.md`，发布工作流将它用作 Release 正文。发布前运行完整构建与校验，在新目录解压便携包执行 `Demo-Uta.exe --smoke`，再检查安装、升级和卸载。不要把测试安装包直接发布。正式发布由标签工作流重新构建。
+按[版本同步规则](../docs/versioning.md#版本同步规则)确定目标版本。Windows 与 Web 共用主、次版本号，补丁号独立递增。日常在 [windows/unreleased.json](windows/unreleased.json) 记录变化并提交。运行 `npm run release -- windows patch --dry-run` 预览，去掉 `--dry-run` 后自动更新 [版本](windows/version.json)、归档到 [发布记录](windows/releases.json)、构建并执行 `verify-packages.ps1 -Smoke`。共同发布用 `npm run release -- all minor`。正式推送前还要检查安装、升级和卸载。不要直接发布本地验证包。
 
-独立修改 [windows/version.json](windows/version.json) 中的版本，运行 `./native/windows/version.ps1` 查看标签及文件版本。支持 `X.Y.Z-beta.N` 和 `X.Y.Z`。前三段范围为 0–65534，Beta 序号为 1–65533，正式版文件版本第四段固定为 65534。升级时递增版本，保持安装器 AppId 不变。不要为桌面版本修改根项目的 Web 版本。
+运行 `./native/windows/version.ps1` 查看标签及文件版本。支持 `X.Y.Z-beta.N` 和 `X.Y.Z`。前三段范围为 0–65534，Beta 序号为 1–65533，正式版文件版本第四段固定为 65534。升级时递增版本，保持安装器 AppId 不变。单端发版不会修改 Web 版本。
 
-[Windows Desktop 工作流](../.github/workflows/windows.yml) 在相关 PR 和手动触发时只构建并保存产物。发布须在合入 main 后推送匹配的独立标签，例如 `windows-v2.2.0-beta.1`。只有该标签推送能触发发布，工作流检查提交来源、版本、文件及 SHA-256，使用同一套构建产物创建 GitHub Release。Beta 标记为预发布，Windows 发布不占用仓库 Latest，也不触发 Web 部署。
+[Windows Desktop 工作流](../.github/workflows/windows.yml) 在相关 PR 和手动触发时只构建并保存产物。发布须在合入 main 后推送匹配的独立标签，例如 `windows-v2.2.0-beta.1`。只有该标签推送能触发发布，工作流检查提交来源、版本、文件及 SHA-256，使用同一套构建产物创建 GitHub Release。正式版设置为仓库 Latest，Beta 标记为预发布且不占用 Latest。两者都不会触发 Web 部署。客户端独立筛选 Windows 标签及可下载的安装包和便携包。
 
 再次启动会唤醒现有窗口。Windows 将背景模式、搜索历史和按账号区分的歌单排序与置顶写入 `%LOCALAPPDATA%\Demo-Uta\settings.json`。旧版分散在各随机端口下的浏览器偏好不会自动导入。账号会话、旧曲库和本地密钥仍使用原位置。
 

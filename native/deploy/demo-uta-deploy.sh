@@ -25,7 +25,8 @@ health_check() {
     if curl -fsS --max-time 3 -o /dev/null -H "Host: $HOST_HEADER" "$HEALTH_URL"; then
       # 首次升级失败时，旧版本可能还没有 version.json。
       if [ ! -f "$WEB/version.json" ]; then return 0; fi
-      if curl -fsS --max-time 3 -H "Host: $HOST_HEADER" "${HEALTH_URL}version.json" | cmp -s - "$WEB/version.json"; then
+      if curl -fsS --max-time 3 -H "Host: $HOST_HEADER" "${HEALTH_URL}version.json" | cmp -s - "$WEB/version.json" &&
+         curl -fsS --max-time 3 -H "Host: $HOST_HEADER" "${HEALTH_URL}about.json" | cmp -s - "$WEB/about.json"; then
         return 0
       fi
     fi
@@ -38,10 +39,12 @@ rm -rf "$NEXT"
 mkdir -p "$NEXT"
 tar -xzf "$ARCHIVE" -C "$NEXT" --no-same-owner
 [ -f "$NEXT/server.cjs" ] || { echo "包内缺少 server.cjs" >&2; rm -rf "$NEXT"; exit 3; }
-grep -Fq "\"commit\":\"${TARGET_SHA}\"" "$NEXT/version.json" || {
-  echo "部署包与目标提交不一致" >&2
-  exit 3
-}
+for file in version.json about.json; do
+  grep -Fq "\"commit\":\"${TARGET_SHA}\"" "$NEXT/$file" || {
+    echo "$file 与目标提交不一致" >&2
+    exit 3
+  }
+done
 # 服务以 demo-uta 用户只读运行，代码目录归 root 所有
 chown -R root:"$SERVICE" "$NEXT"
 chmod -R u=rwX,g=rX,o= "$NEXT"

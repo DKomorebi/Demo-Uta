@@ -1,3 +1,4 @@
+param([switch]$Smoke)
 $ErrorActionPreference = 'Stop'
 $desktop = & "$PSScriptRoot/version.ps1"
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -38,5 +39,23 @@ try {
 } finally {
     $zip.Dispose()
     Remove-Item -LiteralPath $temp.FullName
+}
+if ($Smoke) {
+    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+    $folder = [IO.Directory]::CreateTempSubdirectory('demo-uta-smoke-')
+    try {
+        Expand-Archive -LiteralPath "$dir/$portable" -DestinationPath $folder.FullName
+        $app = Start-Process "$($folder.FullName)/Demo-Uta/Demo-Uta.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
+        if (!$app.WaitForExit(60000)) {
+            $app.Kill($true)
+            $app.WaitForExit()
+            throw 'Windows 启动检查超时'
+        }
+        if ($app.ExitCode -ne 0) { throw 'Windows 启动检查失败' }
+    } finally {
+        if ($folder.Parent.FullName -eq $tempRoot -and $folder.Name.StartsWith('demo-uta-smoke-')) {
+            Remove-Item -LiteralPath $folder.FullName -Recurse -Force
+        }
+    }
 }
 "Windows $($desktop.Version) / Web $($about.version) · 文件和版本校验通过"

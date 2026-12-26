@@ -22,6 +22,17 @@ jobs:
         run: |
           node native/version.mjs check "$GITHUB_REF_NAME"
           node native/changelog.mjs --notes "${GITHUB_REF_NAME#v}" > notes.md
+          node native/deploy/web-package.mjs pack "$(git rev-parse HEAD)" "$GITHUB_REF_NAME"
+          echo "WEB_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-release-${{ env.WEB_SHA }}
+          path: |
+            demo-uta-web-*.tgz
+            SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         with:
           name: web-notes
@@ -41,7 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=()
+          flags=(--latest=false)
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Demo-Uta Web $GITHUB_REF_NAME" --notes-file notes.md "${flags[@]}"
