@@ -202,10 +202,16 @@ internal sealed partial class MainWindow : Form
             if (tray != null) tray.Dispose();
             if (media != null) media.Dispose();
             if (!smoke && initialized && !failed) WindowPlacement.Save(home, normalBounds, maximized);
-            settingsIcon.Dispose();
             web.Dispose();
         }
         finally { runtime.Dispose(); }
         base.OnFormClosed(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        // WebView2 和窗口句柄销毁期间仍可能重绘标题栏。
+        base.Dispose(disposing);
+        if (disposing) settingsIcon.Dispose();
     }
 }

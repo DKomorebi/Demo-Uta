@@ -240,6 +240,7 @@ internal sealed partial class MainWindow
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        if (closing || Disposing || IsDisposed) return;
         base.OnPaint(e);
         int icon = ScaleDip(18);
         e.Graphics.DrawIcon(Icon, new Rectangle(ScaleDip(12), (TitleHeight - icon) / 2, icon, icon));
