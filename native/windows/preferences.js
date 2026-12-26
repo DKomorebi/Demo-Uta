@@ -1,6 +1,15 @@
 // 由宿主仅在受信任的顶层页面注入。每次刷新都重新读取，避免使用过期快照。
 const channel = window.chrome.webview;
+window.demoUtaUpdates = {
+  state: { status: "idle", version: null, notify: false },
+  check: () => channel.postMessage({ type: "update.check" }),
+  snooze: () => channel.postMessage({ type: "update.snooze" }),
+};
 channel.addEventListener("message", ({ data }) => {
+  if (data?.type === "update.state") {
+    window.demoUtaUpdates.state = data;
+    window.dispatchEvent(new Event("demo-uta:update"));
+  }
   if (data === "settings.toggle") window.dispatchEvent(new Event("demo-uta:settings"));
 });
 const controls = window.demoUtaWindow = {

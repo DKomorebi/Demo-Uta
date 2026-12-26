@@ -5,6 +5,7 @@ $dir = "$root/dist/windows/$($desktop.Version)"
 $portable = "$($desktop.Name)-Portable.zip"
 $setup = "$($desktop.Name)-Setup.exe"
 $manifest = @(Get-Content "$dir/SHA256SUMS.txt")
+if (!(Test-Path "$dir/RELEASE.md")) { throw '缺少 Windows 发布说明' }
 if ($manifest.Count -ne 2) { throw 'Windows 发布清单应包含安装包和便携版' }
 foreach ($name in $portable, $setup) {
     $hash = (Get-FileHash -LiteralPath "$dir/$name").Hash.ToLowerInvariant()
@@ -30,7 +31,7 @@ try {
     Confirm-WindowsVersion $temp.FullName
     $reader = [IO.StreamReader]::new($zip.GetEntry('Demo-Uta/runtime/about.json').Open())
     try { $about = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
-    if ($about.windowsVersion -cne $desktop.Version -or $about.version -ne (Get-Content "$root/package.json" -Raw | ConvertFrom-Json).version) {
+    if ($about.windowsHistory[0].version -cne $desktop.Version -or $about.windowsVersion -cne $desktop.Version -or $about.version -ne (Get-Content "$root/package.json" -Raw | ConvertFrom-Json).version) {
         throw '关于页版本不匹配'
     }
     if ($env:GITHUB_ACTIONS -eq 'true' -and $about.commit -cne $env:GITHUB_SHA) { throw '构建提交不匹配' }

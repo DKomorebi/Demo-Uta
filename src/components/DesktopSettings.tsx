@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Maximize, Minimize } from "lucide-react";
 import { preferenceStorage } from "@/platform/preferences";
+import { DesktopUpdateRow } from "./DesktopUpdate";
 
 declare global {
   interface Window {
@@ -70,6 +71,7 @@ export function DesktopSettings({ children }: { children: ReactNode }) {
         setTray(value);
       }} />
       <SwitchRow label="开机自启动" enabled={startup} change={value => host?.setStartup(value)} />
+      <DesktopUpdateRow compact />
     </div>
   );
 }

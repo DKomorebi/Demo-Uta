@@ -57,7 +57,13 @@ jobs:
         run: ./native/windows/build.ps1
       - name: 校验发布文件
         shell: pwsh
-        run: ./native/windows/verify-packages.ps1
+        run: |
+          ./native/windows/verify-packages.ps1
+          $package = Get-Item 'dist/windows/${{ steps.desktop.outputs.version }}/*-Portable.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'desktop-smoke'
+          Expand-Archive -LiteralPath $package.FullName -DestinationPath $dir
+          $app = Start-Process "$dir/Demo-Uta/Demo-Uta.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
+          if (!$app.WaitForExit(60000) -or $app.ExitCode -ne 0) { throw 'Windows 启动检查失败' }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
@@ -65,6 +71,7 @@ jobs:
             dist/windows/${{ steps.desktop.outputs.version }}/*-Setup.exe
             dist/windows/${{ steps.desktop.outputs.version }}/*-Portable.zip
             dist/windows/${{ steps.desktop.outputs.version }}/SHA256SUMS.txt
+            dist/windows/${{ steps.desktop.outputs.version }}/RELEASE.md
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -88,6 +95,6 @@ jobs:
           flags=(--latest=false)
           if [[ "$VERSION" == *-beta.* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
-            --title "Demo-Uta Windows v$VERSION" --notes "Windows x64 · 需要 Microsoft Edge WebView2。升级前请从托盘退出，卸载保留用户数据。安装包未签名。" \
+            --title "Demo-Uta Windows v$VERSION" --notes-file RELEASE.md \
             "${flags[@]}" "Demo-Uta-Windows-x64-$VERSION-Setup.exe" \
             "Demo-Uta-Windows-x64-$VERSION-Portable.zip" SHA256SUMS.txt

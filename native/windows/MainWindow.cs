@@ -229,7 +229,7 @@ internal sealed partial class MainWindow : Form
             await Task.Delay(250);
             if (closing) return;
             string result = await browser.ExecuteScriptAsync(
-                "!!window.demoUtaPreferences && !!document.querySelector('audio') && !!document.querySelector('input[type=search]')");
+                "!!window.demoUtaPreferences && !!window.demoUtaUpdates && !!document.querySelector('audio') && !!document.querySelector('input[type=search]')");
             if (result == "true")
             {
                 Close();
@@ -282,6 +282,7 @@ internal sealed partial class MainWindow : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         closing = true;
+        if (bridge != null && bridge.Updates != null) bridge.Updates.Dispose();
         runtime.Exited -= RuntimeExited;
         try
         {

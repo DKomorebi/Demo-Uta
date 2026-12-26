@@ -6,6 +6,12 @@
 - 安卓安装 `dist/Demo-Uta-Android.apk`，支持 Android 9 以上的 ARM64 和 x86_64 设备，建议更新系统 WebView。内置 Node.js Mobile 运行库按 4 KB 分页构建，16 KB 分页设备可能需要兼容模式。卸载应用会移除本机数据。暂未提供 Android 后台前台服务，系统可能在后台暂停播放。
 - 线上网页使用 [uta.anistart.cn](https://uta.anistart.cn)，不提供客户端安装包下载。
 
+### Windows 下载与检查更新
+
+在 [Windows 发布列表](https://github.com/DKomorebi/Demo-Uta/releases?q=windows-v) 选择 Windows x64 版本。Windows 10 1809 或更高版本需要安装 Microsoft Edge WebView2 运行时。日常使用建议选择 `Setup.exe`，免安装使用请选择 `Portable.zip`。安装包暂未签名，Windows 可能提示未知发布者。请从项目发布页下载，在下载目录运行 `Get-FileHash .\Demo-Uta-Windows-x64-*`，将结果和该版本的 `SHA256SUMS.txt` 逐项核对。校验值只能帮助检查文件完整性，不能代替签名。
+
+标题栏齿轮和「关于 Demo-Uta」均可检查更新。应用启动约 10 秒后向 GitHub 查询公开发布列表，成功后 24 小时内不再自动查询。检查不发送曲库或账号信息。正式版只提示正式版，Beta 也能收到新版 Beta。播放中暂缓提醒，点击「稍后提醒」会将同一版本的提示推迟 24 小时。点击「查看更新」在默认浏览器打开该版本页面，由你选择下载和安装。网络失败时可以手动重试。
+
 ### 升级与合并旧曲库
 
 1. Windows 先从托盘选择“退出 Demo-Uta”，再运行新版安装器覆盖升级，或将新版 ZIP 解压到新目录后运行。安装器沿用上次安装路径，拒绝用低版本覆盖高版本。卸载安装版或删除便携版目录都会保留用户数据。安卓直接覆盖安装新版 APK，不要卸载旧版或清除应用数据。
@@ -31,6 +37,8 @@
 完整产物在 `dist/windows/<版本>/`，包含安装版、便携版和 `SHA256SUMS.txt`。两种包都未进行代码签名。安装版默认路径为 `%LOCALAPPDATA%\Programs\Demo-Uta`，不需要管理员权限。日常只需 ZIP 时运行 `./native/windows/build.ps1 -PortableOnly`，输出在版本目录的 `portable/` 下，不改完整发布清单。
 
 #### Windows 版本与发布
+
+同时将对应版本的说明放在 [windows/releases.json](windows/releases.json) 首项。构建时写入 Windows 关于页并生成 `RELEASE.md`，发布工作流将它用作 Release 正文。发布前运行完整构建与校验，在新目录解压便携包执行 `Demo-Uta.exe --smoke`，再检查安装、升级和卸载。不要把测试安装包直接发布。正式发布由标签工作流重新构建。
 
 独立修改 [windows/version.json](windows/version.json) 中的版本，运行 `./native/windows/version.ps1` 查看标签及文件版本。支持 `X.Y.Z-beta.N` 和 `X.Y.Z`。前三段范围为 0–65534，Beta 序号为 1–65533，正式版文件版本第四段固定为 65534。升级时递增版本，保持安装器 AppId 不变。不要为桌面版本修改根项目的 Web 版本。
 

@@ -3,7 +3,7 @@
   <h1>Demo-Uta</h1>
   <p><strong>でも、歌。</strong></p>
   <p>听日语歌，看着假名，一句一句唱会它。</p>
-  <p><a href="https://uta.anistart.cn"><strong>打开网页版</strong></a>　·　<a href="native/README.md">Windows</a>　·　<a href="native/mobile/README.md">Android 原生版 Beta</a></p>
+  <p><a href="https://uta.anistart.cn"><strong>打开网页版</strong></a>　·　<a href="https://github.com/DKomorebi/Demo-Uta/releases?q=windows-v">Windows 下载</a>　·　<a href="native/mobile/README.md">Android 原生版 Beta</a></p>
 </div>
 
 ![Demo-Uta 网页播放页，汉字上方标有假名，当前句逐字高亮，下方显示中文翻译](docs/images/player.jpg)

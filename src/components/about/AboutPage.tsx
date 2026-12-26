@@ -7,6 +7,7 @@ import packageInfo from "../../../package.json";
 import { differentBuild, shortCommit, webBuild } from "@/hooks/useWebUpdate";
 import { AboutContent, titles, type Page, type BuildInfo } from "./AboutContent";
 import { AboutRecord } from "./AboutRecord";
+import { DesktopUpdateRow } from "../DesktopUpdate";
 
 const repository = "https://github.com/DKomorebi/Demo-Uta";
 const contributorsUrl = repository + "/graphs/contributors";
@@ -79,6 +80,7 @@ export function AboutPage({ page, setPage, backgroundSelector }: {
             {key === "changes" && <span className="text-xs tabular-nums text-content/60">v{windowsVersion ?? version}</span>}
             <ChevronRight className="text-content/55" size={16} />
           </button>)}
+          {group === groups[0] && <DesktopUpdateRow />}
           {group === groups[1] && (
             <div className="about-contributors">
               <UsersRound size={17} />

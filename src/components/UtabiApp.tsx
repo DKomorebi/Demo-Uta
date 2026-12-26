@@ -2,6 +2,7 @@
 
 import { PLAYER_DEFAULTS } from "@/config/player";
 import { WebUpdateNotice } from "./WebUpdateNotice";
+import { DesktopUpdateNotice } from "./DesktopUpdate";
 import { GESTURE, NOTICE_MS, PLAYER_HIDE_MS } from "@/config/interaction";
 import { phoneQuery } from "@/lib/mobile";
 import { ShuffleOrder } from "@/lib/shuffle";
@@ -1500,6 +1501,7 @@ export function UtabiApp() {
       </div>
 
       <FullscreenExit />
+      <DesktopUpdateNotice playing={isPlaying} />
       <LibraryDrawer
         key={desktop ? "desktop" : "library"}
         desktopSettings={desktop && <BackgroundSelector background={background ?? "immersive"} onBackgroundChange={selectBackground} />}

@@ -16,6 +16,7 @@ internal sealed class DesktopBridge
     private readonly string page;
 
     private CoreWebView2 browser;
+    public UpdateService Updates { get; private set; }
     public event Action<string, bool> WindowCommand;
     public event Action<PlaybackState> PlaybackChanged;
 
@@ -51,12 +52,23 @@ internal sealed class DesktopBridge
     public async Task AttachAsync(CoreWebView2 browser)
     {
         this.browser = browser;
+        Updates = new UpdateService(Path.GetDirectoryName(file), SendUpdate);
         string script;
         using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("preferences.js")))
             script = reader.ReadToEnd();
         browser.WebMessageReceived += Receive;
         await browser.AddScriptToExecuteOnDocumentCreatedAsync(
             "if (window === window.top && location.href === " + json.Serialize(page) + ") {\n" + script + "\n}");
+    }
+
+    private void SendUpdate(object state)
+    {
+        try
+        {
+            if (browser.Source == page) browser.PostWebMessageAsJson(json.Serialize(state));
+        }
+        catch (InvalidOperationException) { }
+        catch (System.Runtime.InteropServices.COMException) { }
     }
 
     public void SendWindowState(bool fullscreen, bool startup, bool error)
@@ -112,8 +124,11 @@ internal sealed class DesktopBridge
             object type, key, value;
             if (message == null || !message.TryGetValue("type", out type)) return;
             var command = type as string;
+            if (message.Count == 1 && command == "update.check") { Updates.Check(true); return; }
+            if (message.Count == 1 && command == "update.snooze") { Updates.Snooze(); return; }
             if (command == "window.sync" && message.Count == 1)
             {
+                Updates.Sync();
                 if (WindowCommand != null) WindowCommand(command, false);
                 return;
             }

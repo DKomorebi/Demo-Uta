@@ -38,9 +38,15 @@ try {
     Move-Item -LiteralPath "$stage/build/runtime" -Destination "$out/runtime"
     $about = Get-Content "$out/runtime/about.json" -Raw | ConvertFrom-Json -AsHashtable
     $about.windowsVersion = $desktop.Version
+    $history = Get-Content "$PSScriptRoot/releases.json" -Raw | ConvertFrom-Json
+    if ($history[0].version -cne $desktop.Version -or !$history[0].changes.Count) {
+        throw '请在 native/windows/releases.json 首项填写当前 Windows 版本的更新内容'
+    }
+    $about.windowsHistory = @($history)
     $about | ConvertTo-Json -Depth 20 -Compress | Set-Content "$out/runtime/about.json" -Encoding utf8
     @"
 using System.Reflection;
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("Demo-Uta")]
 [assembly: AssemblyProduct("Demo-Uta for Windows")]
 [assembly: AssemblyVersion("$($desktop.FileVersion)")]
@@ -67,7 +73,7 @@ using System.Reflection;
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/resource:$PSScriptRoot/preferences.js,preferences.js" `
         "/resource:$stage/build/settings.png,settings.png" `
         /win32icon:"$stage/build/icon.ico" /win32manifest:"$PSScriptRoot/app.manifest" `
-        /out:"$out/Demo-Uta.exe" /reference:System.Web.Extensions.dll `
+        /out:"$out/Demo-Uta.exe" /reference:System.Web.Extensions.dll /reference:System.Net.Http.dll `
         /reference:"$out/Microsoft.Web.WebView2.Core.dll" /reference:"$out/Microsoft.Web.WebView2.WinForms.dll" $mediaRefs $sources
     if ($LASTEXITCODE) { throw 'Windows 编译失败' }
 
@@ -90,6 +96,13 @@ using System.Reflection;
         "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"
     } | Set-Content "$packages/SHA256SUMS.txt" -Encoding ascii
     Get-ChildItem $packages -File | Move-Item -Destination $dest -Force
+    @(
+        foreach ($change in $history[0].changes) { "- $change" }
+        ""
+        'Windows x64 · 需要 Microsoft Edge WebView2。'
+        '安装版请从托盘退出后运行 Setup.exe 覆盖安装，便携版请将 Portable.zip 解压到新目录。两者均保留当前用户的数据。'
+        '文件暂未签名。可使用 Get-FileHash 核对 SHA256SUMS.txt 中的 SHA-256。'
+    ) | Set-Content "$dest/RELEASE.md" -Encoding utf8
     Get-ChildItem $dest -File | Format-Table Name, Length
 } finally {
     Pop-Location
