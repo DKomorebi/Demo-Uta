@@ -73,6 +73,8 @@ using System.Reflection;
     tar.exe -a -cf "$packages/$archive" -C $stage Demo-Uta
     if ($LASTEXITCODE) { throw 'Windows 压缩失败' }
     if (!$PortableOnly) {
+        & $node "$PSScriptRoot/wizard.mjs" "$stage/build"
+        if ($LASTEXITCODE) { throw '安装向导图标生成失败' }
         & $iscc /Q "/DDesktopVersion=$($desktop.Version)" "/DFileVersion=$($desktop.FileVersion)" `
             "/DSourceRoot=$out" "/DOutputRoot=$packages" "/DPackageName=$($desktop.Name)" `
             "/DChineseLanguage=$tools/ChineseSimplified.isl" "$PSScriptRoot/installer.iss"
