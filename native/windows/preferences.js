@@ -1,5 +1,8 @@
 // 由宿主仅在受信任的顶层页面注入。每次刷新都重新读取，避免使用过期快照。
 const channel = window.chrome.webview;
+channel.addEventListener("message", ({ data }) => {
+  if (data === "settings.toggle") window.dispatchEvent(new Event("demo-uta:settings"));
+});
 window.demoUtaMedia = {
   subscribe(handler) {
     function receive({ data }) {
@@ -39,3 +42,9 @@ window.demoUtaPreferencesReady = new Promise(resolve => {
   channel.addEventListener("message", receive);
   channel.postMessage({ type: "preferences.load" });
 });
+
+// Windows 按钮已有读屏名称。保留截断文本的全文提示，避免扫描歌词等高频更新区域。
+document.addEventListener("pointerover", event => {
+  const control = event.target.closest("button[aria-label], a[aria-label], [role=button][aria-label]");
+  if (control?.hasAttribute("title")) control.removeAttribute("title");
+}, true);

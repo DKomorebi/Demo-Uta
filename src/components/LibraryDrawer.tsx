@@ -7,6 +7,7 @@ import { useGSAP } from "@gsap/react";
 import { ChevronLeft, Ellipsis, Plus, Settings, Trash2, X } from "lucide-react";
 import { AboutPage } from "./about/AboutPage";
 import { titles, type Page as AboutSection } from "./about/AboutContent";
+import { DesktopSettings } from "./DesktopSettings";
 import { AccountSettings } from "./AccountSettings";
 import type { LibraryActionResult, useLibrary } from "@/hooks/useLibrary";
 import type { PlaylistRecord, SongMeta } from "@/types/music";
@@ -18,6 +19,7 @@ import { LibraryDetail } from "./LibraryDetail";
 gsap.registerPlugin(useGSAP);
 
 interface LibraryDrawerProps {
+  desktopSettings: React.ReactNode;
   backgroundSelector: React.ReactNode;
   sync: ReturnType<typeof useLibrary>;
   open: boolean;
@@ -38,7 +40,7 @@ type Confirmation = { userId: number; trigger: HTMLButtonElement } & (
 );
 
 export function LibraryDrawer({
-  backgroundSelector, sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, guestHistory, onLogin, onPlayQueue, onClearHistory,
+  desktopSettings, backgroundSelector, sync, open, currentTrack, isPlaying, onClose, onOpenSyncModal, guestHistory, onLogin, onPlayQueue, onClearHistory,
 }: LibraryDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -53,7 +55,9 @@ export function LibraryDrawer({
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState(false);
   const [addingTo, setAddingTo] = useState<number | null>(null);
-  const [page, setPage] = useState<Page>("overview");
+  const desktop = Boolean(desktopSettings);
+  const rootPage = desktop ? "settings" : "overview";
+  const [page, setPage] = useState<Page>(rootPage);
   const [aboutSection, setAboutSection] = useState<AboutSection>("home");
   const returnTo = useRef<string | null>(null);
   const { user } = sync;
@@ -61,8 +65,9 @@ export function LibraryDrawer({
   const selection = typeof page === "number" ? playlist : page === "favorites" && !user ? null : page;
   const settings = selection === "settings";
   const about = selection === "about";
-  const title = settings ? "设置" : about ? titles[aboutSection] : "";
-  const backLabel = about ? (aboutSection === "home" ? "返回设置" : "返回关于首页") : "返回音乐库";
+  const settingsTitle = desktop ? "应用设置" : "设置";
+  const title = settings ? settingsTitle : about ? titles[aboutSection] : "";
+  const backLabel = about ? (aboutSection === "home" ? `返回${settingsTitle}` : "返回关于首页") : "返回音乐库";
 
   function back() {
     if (about) {
@@ -119,7 +124,7 @@ export function LibraryDrawer({
         setCreating(false);
         originRef.current = null;
         returnTo.current = null;
-        setPage("overview");
+        setPage(rootPage);
         setAboutSection("home");
         setMenu(false);
         setFeedbackMsg("");
@@ -180,12 +185,13 @@ export function LibraryDrawer({
 
   return (
     <>
-      <dialog ref={dialogRef} aria-label="音乐库" onCancel={event => {
+      <dialog ref={dialogRef} data-side-panel aria-label={desktop ? settingsTitle : "音乐库"} onCancel={event => {
         event.preventDefault();
         if (menu) {
           setMenu(false);
           menuRef.current?.focus();
-        } else if (!overview) back();
+        } else if (desktop && settings) onClose();
+        else if (!overview) back();
         else if (creating) setCreating(false);
         else onClose();
       }} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-clip border-0 bg-transparent p-0 text-content backdrop:bg-transparent">
@@ -213,9 +219,11 @@ export function LibraryDrawer({
               </>
             ) : (
               <>
-                <button className="library-icon" aria-label={backLabel} onClick={back}>
-                  <ChevronLeft size={21} />
-                </button>
+                {desktop && settings ? <span className="library-icon" aria-hidden="true" /> : (
+                  <button className="library-icon" aria-label={backLabel} onClick={back}>
+                    <ChevronLeft size={21} />
+                  </button>
+                )}
                 <div className="flex-1">{title && <h2 className="text-center font-semibold">{title}</h2>}</div>
               </>
             )}
@@ -252,11 +260,11 @@ export function LibraryDrawer({
                 )}
               </div>
             )}
-            <button ref={closeRef} className="library-icon" aria-label="关闭曲库" onClick={onClose}><X size={20} /></button>
+            <button ref={closeRef} className="library-icon" aria-label={desktop ? "关闭应用设置" : "关闭曲库"} onClick={onClose}><X size={20} /></button>
           </div>
           {/* 详情打开时保留概览节点，返回时沿用原滚动位置。 */}
           <div ref={overviewRef} hidden={!overview} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
-            {mounted && (
+            {mounted && !desktop && (
               <LibraryOverview key={user?.id ?? "guest"} guestHistoryCount={guestHistory.length} onLogin={onLogin} user={user} sync={sync} showToast={showToast}
                 onPlayQueue={playFromLibrary}
                 onDelete={(playlist, trigger) => user && setConfirmation({ type: "playlist", playlist, userId: user.id, trigger })}
@@ -269,7 +277,9 @@ export function LibraryDrawer({
           </div>
           {!overview && (
             <div ref={detailRef} tabIndex={-1} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain outline-none">
-              {selection === "settings" ? (
+              {settings && desktop ? (
+                <DesktopSettings onAbout={() => setPage("about")}>{desktopSettings}</DesktopSettings>
+              ) : selection === "settings" ? (
                 <AccountSettings key={user?.id ?? "guest"} sync={sync} showToast={showToast}
                   onAbout={() => setPage("about")}
                   onLogout={async () => {

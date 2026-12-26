@@ -58,6 +58,12 @@ internal sealed class DesktopBridge
             "if (window === window.top && location.href === " + json.Serialize(page) + ") {\n" + script + "\n}");
     }
 
+    public void ToggleSettings()
+    {
+        if (browser == null || browser.Source != page) return;
+        browser.PostWebMessageAsString("settings.toggle");
+    }
+
     public void SendCommand(string command, double position)
     {
         if (browser == null || browser.Source != page) return;

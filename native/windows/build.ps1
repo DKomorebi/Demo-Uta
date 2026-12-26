@@ -62,7 +62,10 @@ using System.Reflection;
         "/reference:$metadata/Windows.Foundation.winmd", "/reference:$metadata/Windows.Media.winmd",
         "/reference:$metadata/Windows.Storage.winmd"
     )
+    & $node "$PSScriptRoot/settings-icon.mjs" "$stage/build/settings.png"
+    if ($LASTEXITCODE) { throw '标题栏设置图标生成失败' }
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/resource:$PSScriptRoot/preferences.js,preferences.js" `
+        "/resource:$stage/build/settings.png,settings.png" `
         /win32icon:"$stage/build/icon.ico" /win32manifest:"$PSScriptRoot/app.manifest" `
         /out:"$out/Demo-Uta.exe" /reference:System.Web.Extensions.dll `
         /reference:"$out/Microsoft.Web.WebView2.Core.dll" /reference:"$out/Microsoft.Web.WebView2.WinForms.dll" $mediaRefs $sources

@@ -8,10 +8,12 @@ internal sealed partial class MainWindow
     private const int HTCAPTION = 2, HTSYSMENU = 3, HTMINBUTTON = 8, HTMAXBUTTON = 9;
     private const int HTLEFT = 10, HTRIGHT = 11, HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14;
     private const int HTBOTTOM = 15, HTBOTTOMLEFT = 16, HTBOTTOMRIGHT = 17, HTCLOSE = 20;
+    private const int HTSETTINGS = 21; // 使用 Windows 预留的标题栏帮助按钮区域
     private const int WM_NCCALCSIZE = 0x83, WM_NCHITTEST = 0x84, WM_NCACTIVATE = 0x86;
     private const int WM_NCMOUSEMOVE = 0xA0, WM_NCLBUTTONDOWN = 0xA1, WM_NCMOUSELEAVE = 0x2A2;
     private const int WM_DPICHANGED = 0x02E0, WM_DISPLAYCHANGE = 0x7E, WM_SETTINGCHANGE = 0x1A;
     private const int WM_WINDOWPOSCHANGED = 0x47;
+    private readonly Bitmap settingsIcon = new Bitmap(typeof(MainWindow), "settings.png");
     private int dpi = 96;
     private int hover, pressed;
     private bool maximized;
@@ -126,12 +128,13 @@ internal sealed partial class MainWindow
         if (point.X >= width - ButtonWidth) return HTCLOSE;
         if (point.X >= width - ButtonWidth * 2) return HTMAXBUTTON;
         if (point.X >= width - ButtonWidth * 3) return HTMINBUTTON;
+        if (point.X >= width - ButtonWidth * 4) return HTSETTINGS;
         return point.X < ScaleDip(36) ? HTSYSMENU : HTCAPTION;
     }
 
     private static bool IsButton(int hit)
     {
-        return hit == HTMINBUTTON || hit == HTMAXBUTTON || hit == HTCLOSE;
+        return hit == HTSETTINGS || hit == HTMINBUTTON || hit == HTMAXBUTTON || hit == HTCLOSE;
     }
 
     private void SetHover(int hit)
@@ -226,7 +229,11 @@ internal sealed partial class MainWindow
         Capture = false;
         base.OnMouseUp(e);
         if (e.Button != MouseButtons.Left || button == 0 || HitTest(e.Location) != button) return;
-        if (button == HTCLOSE) Close();
+        if (button == HTSETTINGS)
+        {
+            if (bridge != null) bridge.ToggleSettings();
+        }
+        else if (button == HTCLOSE) Close();
         else if (button == HTMINBUTTON) WindowState = FormWindowState.Minimized;
         else WindowState = maximized ? FormWindowState.Normal : FormWindowState.Maximized;
     }
@@ -238,10 +245,11 @@ internal sealed partial class MainWindow
         e.Graphics.DrawIcon(Icon, new Rectangle(ScaleDip(12), (TitleHeight - icon) / 2, icon, icon));
         using (var font = new Font("Segoe UI", ScaleDip(13), FontStyle.Regular, GraphicsUnit.Pixel))
             TextRenderer.DrawText(e.Graphics, "Demo-Uta", font,
-                new Rectangle(ScaleDip(37), 0, ClientSize.Width - 3 * ButtonWidth - ScaleDip(37), TitleHeight),
+                new Rectangle(ScaleDip(37), 0, ClientSize.Width - 4 * ButtonWidth - ScaleDip(37), TitleHeight),
                 Color.FromArgb(215, 220, 232), TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         using (var symbols = new Font("Segoe MDL2 Assets", ScaleDip(10), FontStyle.Regular, GraphicsUnit.Pixel))
         {
+            DrawButton(e.Graphics, symbols, 4, HTSETTINGS, null);
             DrawButton(e.Graphics, symbols, 3, HTMINBUTTON, "\uE921");
             DrawButton(e.Graphics, symbols, 2, HTMAXBUTTON, maximized ? "\uE923" : "\uE922");
             DrawButton(e.Graphics, symbols, 1, HTCLOSE, "\uE8BB");
@@ -255,6 +263,17 @@ internal sealed partial class MainWindow
         {
             var color = hit == HTCLOSE ? Color.FromArgb(198, 48, 59) : Color.FromArgb(pressed == hit ? 42 : 25, Color.White);
             using (var brush = new SolidBrush(color)) graphics.FillRectangle(brush, box);
+        }
+        if (hit == HTSETTINGS)
+        {
+            int size = ScaleDip(16);
+            var target = new Rectangle(box.X + (box.Width - size) / 2, (box.Height - size) / 2, size, size);
+            var state = graphics.Save();
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            graphics.DrawImage(settingsIcon, target);
+            graphics.Restore(state);
+            return;
         }
         TextRenderer.DrawText(graphics, glyph, font, box, Color.White,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);

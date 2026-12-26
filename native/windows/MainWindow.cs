@@ -202,6 +202,7 @@ internal sealed partial class MainWindow : Form
             if (tray != null) tray.Dispose();
             if (media != null) media.Dispose();
             if (!smoke && initialized && !failed) WindowPlacement.Save(home, normalBounds, maximized);
+            settingsIcon.Dispose();
             web.Dispose();
         }
         finally { runtime.Dispose(); }
